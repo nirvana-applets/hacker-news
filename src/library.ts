@@ -1,160 +1,74 @@
 /**
- * Saved stories and their categories, stored in the applet's bookmarks service.
- * The record shapes and invariants are unchanged from the first release, so existing data reads as is.
+ * Saved stories and their folders, kept by the shared `bookmarks` servelet under the namespace `hn`.
+ * One module store holds the folders, the counts and the saved ids, so every screen reads the same
+ * state and a save shows on every row in the same frame. Lists of saved stories are read page by
+ * page from the servelet, which also searches them.
  */
-import { useEffect, useMemo, useState } from "react";
-import { GenesisError, serviceMessage, type Storage, type StorageBatch, type StorageChange, type StoredDocument } from "@nirvanacp/sdk";
-import { useAppResume, useGenesis, useRecords, type Genesis } from "@nirvanacp/sdk/react";
-import { itemUrl, safeUrl, validItemId, type Story } from "./model";
+import { useEffect, useSyncExternalStore } from "react";
+import { GenesisError, serviceMessage } from "@nirvanacp/sdk";
+import { useAppResume, useGenesis, type Genesis } from "@nirvanacp/sdk/react";
+import { itemUrl, validItemId, type Story } from "./model";
 
-type Check = NonNullable<StorageBatch["checks"]>[number];
-
-/** The story fields a bookmark keeps, as the first release stored them. */
+/** The story fields a bookmark keeps. The servelet stores this object without reading it. */
 export interface StorySnapshot {
+  v: 1; kind: "hn.story";
   itemId: string; discussionUrl: string; articleUrl: string | null;
   title: string; submitter: string | null; truncated: boolean; capturedAtMs: number;
 }
-export interface BookmarkV1 extends StorySnapshot {
-  schemaVersion: 1; savedAtMs: number; categoryIds: string[]; orderKey: string;
-}
-export interface CategoryV1 {
-  schemaVersion: 1; id: string; name: string; normalizedName: string;
-  createdAtMs: number; deletedAtMs: number | null;
-}
-interface CategoryMeta { ids: string[] }
-interface NameEntry { categoryId: string }
-interface OrderEntry { bookmarkKey: string }
-export interface CategorySnapshot {
-  meta: StoredDocument<CategoryMeta> | null;
-  categories: StoredDocument<CategoryV1>[];
-  namespaceRevision: number;
+
+export interface Folder {
+  id: string; name: string; color: string; position: number; count: number;
+  revision: number; createdAtMs: number; updatedAtMs: number;
 }
 
-// ---- Service storage ------------------------------------------------------------------------
-
-const BACKEND_CODES = new Set(["CONFLICT", "INVALID_ARGUMENT", "NOT_FOUND", "QUOTA_EXCEEDED", "STORAGE_FAILURE"]);
-const stores = new WeakMap<Genesis, Storage & { refresh(): void }>();
-
-/** `Storage` over the service's `/v1/documents` protocol; one instance per Genesis session. */
-export function serviceStorage(genesis: Genesis): Storage & { refresh(): void } {
-  const existing = stores.get(genesis);
-  if (existing) return existing;
-  const listeners = new Set<(change: StorageChange) => void>();
-  const notify = (change: StorageChange) => queueMicrotask(() => {
-    for (const listener of listeners) {
-      try { listener(change); } catch (error) { console.error("Library change listener failed", error); }
-    }
-  });
-  async function call<T extends { namespaceRevision: number }>(operation: string, params: unknown): Promise<T> {
-    const response = await genesis.services.request<{
-      result?: T; changes?: StorageChange["changes"]; error?: { code: string; message: string };
-    }>("bookmarks", "/v1/documents", { method: "POST", body: { operation, params } });
-    const failure = response.body?.error;
-    if (response.status < 200 || response.status >= 300 || failure) {
-      const code = failure && BACKEND_CODES.has(failure.code) ? failure.code as "CONFLICT" : "SERVICE_FAILURE";
-      throw new GenesisError(code, failure?.message ?? "The bookmarks service refused the request. Reload before retrying.");
-    }
-    const result = response.body?.result;
-    if (!result || typeof result !== "object") throw new GenesisError("SERVICE_FAILURE", "The bookmarks service sent an invalid answer.");
-    if (operation === "commit") notify({ changes: response.body.changes ?? [], namespaceRevision: result.namespaceRevision });
-    return result;
-  }
-  const storage = {
-    get: (collection: string, key: string) => call("get", { collection, key }),
-    list: (collection: string, options: { afterKey?: string; limit?: number } = {}) =>
-      call("list", { collection, limit: 100, ...options }),
-    commit: (batch: StorageBatch) => call("commit", { checks: [], puts: [], deletes: [], ...batch }),
-    onChanged(listener: (change: StorageChange) => void) {
-      listeners.add(listener);
-      return () => { listeners.delete(listener); };
-    },
-    /** Tells every reader to reread, after the applet returns from elsewhere. */
-    refresh: () => notify({ changes: ["bookmarks", "categories", "category-meta"].map(collection => ({ collection, key: "" })), namespaceRevision: 0 }),
-  } as Storage & { refresh(): void };
-  genesis.onRetired(() => listeners.clear());
-  stores.set(genesis, storage);
-  return storage;
+export interface Bookmark {
+  itemId: string; url: string; snapshot: StorySnapshot; note: string; folderIds: string[];
+  revision: number; savedAtMs: number; updatedAtMs: number;
 }
 
-// ---- Validation -----------------------------------------------------------------------------
+export interface Counts { all: number; unfiled: number }
 
-const byteLength = (value: string) => new TextEncoder().encode(value).length;
-const timestamp = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
-const categoryId = (id: unknown): id is string =>
-  typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
-export const bookmarkKey = (id: string) => `hn:item:${id}`;
-const orderKey = (time: number, id: string) => `${String(Number.MAX_SAFE_INTEGER - time).padStart(16, "0")}:${id}`;
-const invalidCategories = () => new GenesisError("STORAGE_FAILURE", "Category data has an unsupported format. Its data has been preserved.");
-const categoriesChanged = () => new GenesisError("CONFLICT", "Categories changed. Review them before retrying.");
-const sameName = () => new GenesisError("CONFLICT", "A category with this name already exists.");
+/** The view of Saved a list shows: every story, the unfiled ones, or one folder's. */
+export type FolderFilter = "all" | "unfiled" | string;
 
-export function validateBookmark(value: unknown): BookmarkV1 {
-  const v = value as Partial<BookmarkV1> | null;
-  if (!v || v.schemaVersion !== 1 || !validItemId(v.itemId) || v.discussionUrl !== itemUrl(v.itemId)
-    || typeof v.title !== "string" || !v.title.trim() || byteLength(v.title) > 2048
-    || !(v.submitter === null || typeof v.submitter === "string" && byteLength(v.submitter) <= 256)
-    || !(v.articleUrl === null || typeof v.articleUrl === "string" && safeUrl(v.articleUrl) === v.articleUrl)
-    || typeof v.truncated !== "boolean" || !timestamp(v.savedAtMs) || !timestamp(v.capturedAtMs)
-    || !Array.isArray(v.categoryIds) || v.categoryIds.length > 50 || !v.categoryIds.every(categoryId)
-    || new Set(v.categoryIds).size !== v.categoryIds.length || v.orderKey !== orderKey(v.savedAtMs, v.itemId)) {
-    throw new GenesisError("STORAGE_FAILURE", "This saved story has an unsupported format. Its data has been preserved.");
-  }
-  return v as BookmarkV1;
+const SERVICE = "library";
+const BASE = "/v1/namespaces/hn";
+const LABEL = "Hacker News";
+export const NOTE_LIMIT = 280;
+const NAME_LIMIT = 80;
+
+// ---- Requests -------------------------------------------------------------------------------
+
+interface ErrorBody { error?: { code?: string; message?: string } }
+
+/** A failure the servelet answered, with its own code as `reason`. */
+export type LibraryError = GenesisError & { reason?: string };
+
+function failure(status: number, body: unknown): LibraryError {
+  const detail = (body as ErrorBody | null)?.error;
+  const code = status === 409 ? "CONFLICT" : status === 404 ? "NOT_FOUND" : status === 400 ? "INVALID_ARGUMENT" : "SERVICE_FAILURE";
+  const error = new GenesisError(code, detail?.message ?? "The bookmark store refused the request.") as LibraryError;
+  error.reason = detail?.code;
+  return error;
 }
 
-/** Trims the display name and derives the comparison form: NFKC, collapsed spaces, lowercase. */
-export function categoryName(raw: string): { name: string; normalizedName: string } {
-  const name = raw.trim();
-  const normalizedName = name.normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
-  if (!name || [...name].length > 40 || !normalizedName || byteLength(normalizedName) > 512) {
-    throw new GenesisError("INVALID_ARGUMENT", "Use a category name of 1 to 40 characters.");
-  }
-  if (["all", "uncategorized"].includes(normalizedName)) {
-    throw new GenesisError("INVALID_ARGUMENT", "All and Uncategorized are reserved filter names.");
-  }
-  return { name, normalizedName };
+let session: Genesis | null = null;
+
+async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+  if (!session) throw new GenesisError("SERVICE_FAILURE", "The library is not ready yet.");
+  const response = await session.services.request<T>(SERVICE, BASE + path, body === undefined ? { method } : { method, body });
+  if (response.status < 200 || response.status >= 300) throw failure(response.status, response.body);
+  return response.body;
 }
 
-function validateCategory(value: unknown): CategoryV1 {
-  const v = value as Partial<CategoryV1> | null;
-  try {
-    if (!v || v.schemaVersion !== 1 || !categoryId(v.id) || typeof v.name !== "string" || !timestamp(v.createdAtMs)
-      || !(v.deletedAtMs === null || timestamp(v.deletedAtMs) && v.deletedAtMs >= v.createdAtMs)) throw invalidCategories();
-    const name = categoryName(v.name);
-    if (v.name !== name.name || v.normalizedName !== name.normalizedName) throw invalidCategories();
-    return v as CategoryV1;
-  } catch { throw invalidCategories(); }
-}
+const reasonOf = (error: unknown) => (error as LibraryError | null)?.reason;
+const changedElsewhere = () => new GenesisError("CONFLICT", "This changed elsewhere. Try again.");
 
-function validateMeta(value: unknown): CategoryMeta {
-  const v = value as Partial<CategoryMeta> | null;
-  if (!v || !Array.isArray(v.ids) || v.ids.length > 50 || !v.ids.every(categoryId) || new Set(v.ids).size !== v.ids.length) {
-    throw invalidCategories();
-  }
-  return { ids: v.ids };
-}
-
-function validateName(document: StoredDocument<NameEntry> | null, id: string): void {
-  if (!document || document.value?.categoryId !== id) throw invalidCategories();
-}
-
-/** Revision checks that keep a bookmark from joining a category that was deleted meanwhile. */
-export function selectionChecks(snapshot: CategorySnapshot, ids: string[]): Check[] {
-  if (ids.length > 50 || new Set(ids).size !== ids.length) throw new GenesisError("INVALID_ARGUMENT", "Invalid category selection");
-  const checks: Check[] = [{ collection: "category-meta", key: "active", expectedRevision: snapshot.meta?.revision ?? null }];
-  for (const id of ids) {
-    const category = snapshot.categories.find(record => record.value.id === id);
-    if (!category) throw categoriesChanged();
-    checks.push({ collection: "categories", key: id, expectedRevision: category.revision });
-  }
-  return checks;
-}
-
-/** A bookmark's categories that still exist; deleted ones leave it uncategorized. */
-export const activeMembership = (ids: readonly string[], snapshot: CategorySnapshot): string[] =>
-  ids.filter(id => snapshot.categories.some(record => record.value.id === id));
+// ---- Snapshots ------------------------------------------------------------------------------
 
 export const snapshotOf = (story: Story): StorySnapshot => ({
+  v: 1,
+  kind: "hn.story",
   itemId: story.id,
   discussionUrl: itemUrl(story.id),
   articleUrl: story.articleUrl,
@@ -164,225 +78,314 @@ export const snapshotOf = (story: Story): StorySnapshot => ({
   capturedAtMs: Date.now(),
 });
 
-// ---- Repositories ---------------------------------------------------------------------------
+/** The article's host as HN shows it, without `www.`. */
+export function domainOf(url: string | null) {
+  if (!url) return null;
+  try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return null; }
+}
 
-export class BookmarkRepository {
-  constructor(readonly storage: Storage) {}
+const searchTextOf = (snapshot: StorySnapshot) =>
+  [snapshot.title, snapshot.submitter ?? "", domainOf(snapshot.articleUrl) ?? ""].join(" ").trim();
 
-  async get(id: string): Promise<StoredDocument<BookmarkV1> | null> {
-    if (!validItemId(id)) throw new GenesisError("INVALID_ARGUMENT", "Invalid story ID");
-    const { document } = await this.storage.get("bookmarks", bookmarkKey(id));
-    if (!document) return null;
-    const value = validateBookmark(document.value);
-    if (value.itemId !== id) throw new GenesisError("STORAGE_FAILURE", "Saved story identity mismatch. Data preserved.");
-    return { ...document, value };
-  }
+/** Reads a snapshot the applet wrote, or null for anything else. */
+export function readSnapshot(value: unknown): StorySnapshot | null {
+  const v = value as Partial<StorySnapshot> | null;
+  if (!v || typeof v !== "object" || !validItemId(v.itemId) || typeof v.title !== "string" || !v.title.trim()) return null;
+  return {
+    v: 1, kind: "hn.story", itemId: v.itemId, discussionUrl: itemUrl(v.itemId),
+    articleUrl: typeof v.articleUrl === "string" && v.articleUrl ? v.articleUrl : null,
+    title: v.title, submitter: typeof v.submitter === "string" && v.submitter ? v.submitter : null,
+    truncated: v.truncated === true, capturedAtMs: typeof v.capturedAtMs === "number" ? v.capturedAtMs : 0,
+  };
+}
 
-  /** Creates or updates a bookmark. `refresh` replaces the stored story fields with `snapshot`. */
-  async save(snapshot: StorySnapshot, previous: StoredDocument<BookmarkV1> | null, options: {
-    categoryIds?: string[]; checks?: Check[]; refresh?: boolean;
-  } = {}): Promise<void> {
-    if (previous && previous.value.itemId !== snapshot.itemId) throw new GenesisError("INVALID_ARGUMENT", "Story identity changed");
-    const time = previous?.value.savedAtMs ?? Date.now();
-    const key = bookmarkKey(snapshot.itemId);
-    const value = validateBookmark({
-      ...(previous && !options.refresh ? previous.value : snapshot),
-      schemaVersion: 1, savedAtMs: time, orderKey: orderKey(time, snapshot.itemId),
-      categoryIds: options.categoryIds ?? previous?.value.categoryIds ?? [],
-    });
-    const checks: Check[] = [{ collection: "bookmarks", key, expectedRevision: previous?.revision ?? null }, ...(options.checks ?? [])];
-    const puts = [{ collection: "bookmarks", key, value } as { collection: string; key: string; value: unknown }];
-    if (!previous) {
-      checks.push({ collection: "bookmark-order", key: value.orderKey, expectedRevision: null });
-      puts.push({ collection: "bookmark-order", key: value.orderKey, value: { bookmarkKey: key } });
-    }
-    await this.storage.commit({ checks, puts });
-  }
+function readBookmark(raw: Omit<Bookmark, "snapshot"> & { snapshot: unknown }): Bookmark | null {
+  const snapshot = readSnapshot(raw.snapshot);
+  return snapshot ? { ...raw, snapshot, folderIds: raw.folderIds ?? [] } : null;
+}
 
-  async remove(previous: StoredDocument<BookmarkV1>): Promise<void> {
-    const value = validateBookmark(previous.value);
-    const key = bookmarkKey(value.itemId);
-    const index = await this.storage.get<OrderEntry>("bookmark-order", value.orderKey);
-    if (index.document && index.document.value.bookmarkKey !== key) {
-      throw new GenesisError("STORAGE_FAILURE", "Bookmark index mismatch. Data preserved.");
-    }
-    await this.storage.commit({
-      checks: [
-        { collection: "bookmarks", key, expectedRevision: previous.revision },
-        { collection: "bookmark-order", key: value.orderKey, expectedRevision: index.document?.revision ?? null },
-      ],
-      deletes: [{ collection: "bookmarks", key }, { collection: "bookmark-order", key: value.orderKey }],
-    });
+/** Trims a folder name to the form the servelet keeps, or throws a message for the user. */
+export function folderName(raw: string): string {
+  const name = raw.trim().replace(/\s+/gu, " ");
+  if (!name || [...name].length > NAME_LIMIT) throw new GenesisError("INVALID_ARGUMENT", "Use a folder name of 1 to 80 characters.");
+  return name;
+}
+
+// ---- The store ------------------------------------------------------------------------------
+
+export interface LibraryState {
+  status: "idle" | "loading" | "ready" | "error";
+  error: unknown;
+  folders: Folder[];
+  counts: Counts;
+  savedIds: ReadonlySet<string>;
+  /** Rises on every change, so lists of saved stories read again. */
+  version: number;
+}
+
+/**
+ * The saved ids, kept in this applet's local storage so Home can fill its Save icons without
+ * starting the servelet (a WebAssembly runtime of about 50 MB). Only this applet writes its store,
+ * so every write here keeps the copy current. Without a copy, Home reads the store instead.
+ */
+const SAVED_IDS_KEY = "hn:saved-ids:v1";
+
+function readSavedIds(): Set<string> | null {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(SAVED_IDS_KEY) ?? "null");
+    return Array.isArray(raw) && raw.every(id => typeof id === "string") ? new Set(raw) : null;
+  } catch {
+    return null;
   }
 }
 
-export class CategoryRepository {
-  constructor(readonly storage: Storage) {}
+function writeSavedIds(ids: ReadonlySet<string>) {
+  try { localStorage.setItem(SAVED_IDS_KEY, JSON.stringify([...ids])); } catch { /* storage unavailable: Home reads the store */ }
+}
 
-  /** Reads the active categories, retrying when another write lands between the reads. */
-  async read(): Promise<CategorySnapshot> {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const metaResult = await this.storage.get<CategoryMeta>("category-meta", "active");
-      const meta = metaResult.document ? { ...metaResult.document, value: validateMeta(metaResult.document.value) } : null;
-      const results = [];
-      for (const id of meta?.value.ids ?? []) results.push(await this.storage.get("categories", id));
-      if (results.some(result => result.namespaceRevision !== metaResult.namespaceRevision)) continue;
-      const categories = results.map((result, index) => {
-        if (!result.document) throw invalidCategories();
-        const value = validateCategory(result.document.value);
-        if (value.id !== meta!.value.ids[index] || value.deletedAtMs !== null) throw invalidCategories();
-        return { ...result.document, value };
-      });
-      return { meta, categories, namespaceRevision: metaResult.namespaceRevision };
+const cachedIds = readSavedIds();
+let state: LibraryState = { status: "idle", error: null, folders: [], counts: { all: 0, unfiled: 0 }, savedIds: cachedIds ?? new Set(), version: 0 };
+const listeners = new Set<() => void>();
+
+function set(change: Partial<LibraryState>, bump = true) {
+  if (change.savedIds && change.savedIds !== state.savedIds) writeSavedIds(change.savedIds);
+  state = { ...state, ...change, version: bump ? state.version + 1 : state.version };
+  for (const listener of listeners) listener();
+}
+
+const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+
+interface LibraryBody { folders: Folder[]; counts: Counts }
+
+let loading: Promise<void> | null = null;
+let ensured = false;
+
+/** Reads the folders, the counts and every saved id. Calls made while one runs share it. */
+function load(): Promise<void> {
+  if (loading) return loading;
+  if (state.status !== "ready") set({ status: "loading" }, false);
+  loading = (async () => {
+    if (!ensured) {
+      await request(``, "PUT", { label: LABEL });
+      ensured = true;
     }
-    throw categoriesChanged();
-  }
+    const library = await request<LibraryBody>("");
+    const ids = new Set<string>();
+    let after: string | null = null;
+    do {
+      const page: { itemIds: string[]; next: string | null } =
+        await request(`/bookmark-ids?limit=2000${after ? `&after=${encodeURIComponent(after)}` : ""}`);
+      for (const id of page.itemIds) ids.add(id);
+      after = page.next;
+    } while (after);
+    set({ status: "ready", error: null, folders: library.folders, counts: library.counts, savedIds: ids });
+  })().catch(error => {
+    set({ status: state.status === "ready" ? "ready" : "error", error }, false);
+  }).finally(() => { loading = null; });
+  return loading;
+}
 
-  async create(raw: string): Promise<string> {
-    const name = categoryName(raw);
-    const snapshot = await this.read();
-    if (snapshot.categories.length >= 50) throw new GenesisError("QUOTA_EXCEEDED", "You can have up to 50 active categories.");
-    if ((await this.storage.get("category-names", name.normalizedName)).document) throw sameName();
-    const id = crypto.randomUUID();
-    const value: CategoryV1 = { schemaVersion: 1, id, ...name, createdAtMs: Date.now(), deletedAtMs: null };
-    await this.storage.commit({
-      checks: [
-        { collection: "category-meta", key: "active", expectedRevision: snapshot.meta?.revision ?? null },
-        { collection: "categories", key: id, expectedRevision: null },
-        { collection: "category-names", key: name.normalizedName, expectedRevision: null },
-      ],
-      puts: [
-        { collection: "categories", key: id, value },
-        { collection: "category-names", key: name.normalizedName, value: { categoryId: id } },
-        { collection: "category-meta", key: "active", value: { ids: [...(snapshot.meta?.value.ids ?? []), id] } },
-      ],
-    });
-    return id;
+/** Rereads the folders and counts only, after a write that changed them on the servelet. */
+async function reloadFolders() {
+  try {
+    const library = await request<LibraryBody>("");
+    set({ folders: library.folders, counts: library.counts });
+  } catch {
+    void load();
   }
+}
 
-  async rename(previous: StoredDocument<CategoryV1>, raw: string): Promise<void> {
-    const old = validateCategory(previous.value);
-    const name = categoryName(raw);
-    if (old.deletedAtMs !== null) throw categoriesChanged();
-    const current = await this.storage.get("categories", old.id);
-    if (current.document?.revision !== previous.revision) throw categoriesChanged();
-    if (old.normalizedName === name.normalizedName) {
-      await this.storage.commit({
-        checks: [{ collection: "categories", key: old.id, expectedRevision: previous.revision }],
-        puts: [{ collection: "categories", key: old.id, value: { ...old, ...name } }],
-      });
-      return;
-    }
-    const [oldIndex, destination] = await Promise.all([
-      this.storage.get<NameEntry>("category-names", old.normalizedName),
-      this.storage.get("category-names", name.normalizedName),
-    ]);
-    validateName(oldIndex.document, old.id);
-    if (destination.document) throw sameName();
-    await this.storage.commit({
-      checks: [
-        { collection: "categories", key: old.id, expectedRevision: previous.revision },
-        { collection: "category-names", key: old.normalizedName, expectedRevision: oldIndex.document!.revision },
-        { collection: "category-names", key: name.normalizedName, expectedRevision: null },
-      ],
-      puts: [
-        { collection: "categories", key: old.id, value: { ...old, ...name } },
-        { collection: "category-names", key: name.normalizedName, value: { categoryId: old.id } },
-      ],
-      deletes: [{ collection: "category-names", key: old.normalizedName }],
-    });
-  }
-
-  /** Soft delete: the category leaves the active list and its stories become uncategorized. */
-  async remove(previous: StoredDocument<CategoryV1>): Promise<void> {
-    const old = validateCategory(previous.value);
-    const snapshot = await this.read();
-    if (!snapshot.categories.some(record => record.value.id === old.id && record.revision === previous.revision)) throw categoriesChanged();
-    const index = await this.storage.get<NameEntry>("category-names", old.normalizedName);
-    validateName(index.document, old.id);
-    await this.storage.commit({
-      checks: [
-        { collection: "categories", key: old.id, expectedRevision: previous.revision },
-        { collection: "category-meta", key: "active", expectedRevision: snapshot.meta!.revision },
-        { collection: "category-names", key: old.normalizedName, expectedRevision: index.document!.revision },
-      ],
-      puts: [
-        { collection: "categories", key: old.id, value: { ...old, deletedAtMs: Math.max(Date.now(), old.createdAtMs) } },
-        { collection: "category-meta", key: "active", value: { ids: snapshot.meta!.value.ids.filter(id => id !== old.id) } },
-      ],
-      deletes: [{ collection: "category-names", key: old.normalizedName }],
-    });
-  }
+function markSaved(itemId: string, saved: boolean) {
+  const ids = new Set(state.savedIds);
+  if (saved) ids.add(itemId); else ids.delete(itemId);
+  set({ savedIds: ids });
 }
 
 // ---- Hook -----------------------------------------------------------------------------------
 
-export interface Library {
-  bookmarks: StoredDocument<BookmarkV1>[];
-  categories: CategorySnapshot | null;
-  loading: boolean;
-  /** The last read failure; the last good data stays visible beside it. */
-  error: unknown;
-  /** Reads the bookmarks and categories again. */
-  retry(): void;
-  bookmarkRepository: BookmarkRepository;
-  categoryRepository: CategoryRepository;
+export interface Library extends LibraryState {
+  isSaved(itemId: string): boolean;
+  retry(): Promise<void>;
 }
 
-/** The repositories over this session's service storage. */
-export function useRepositories() {
-  const storage = serviceStorage(useGenesis());
-  return useMemo(() => ({
-    storage,
-    bookmarkRepository: new BookmarkRepository(storage),
-    categoryRepository: new CategoryRepository(storage),
-  }), [storage]);
+/** The library store; the first use reads it, and each return to the app reads it again. */
+export function useLibrary(): Library {
+  const genesis = useGenesis();
+  session = genesis;
+  const current = useSyncExternalStore(subscribe, () => state);
+  useEffect(() => {
+    if (state.status === "idle") void load();
+  }, []);
+  useAppResume(() => void load());
+  return { ...current, isSaved: id => current.savedIds.has(id), retry: load };
 }
 
-/** A sentence for a library failure, pointing at Service connections when the service is not set up. */
+/**
+ * Whether one story is saved; a row that uses only this redraws only when its answer changes.
+ * It reads the local copy of the saved ids, and the store only when there is no copy.
+ */
+export function useIsSaved(itemId: string): boolean {
+  session = useGenesis();
+  useEffect(() => {
+    if (state.status === "idle" && !cachedIds) void load();
+  }, []);
+  return useSyncExternalStore(subscribe, () => state.savedIds.has(itemId));
+}
+
+/** A sentence for a library failure. */
 export function libraryMessage(error: unknown): string {
   if ((error as { code?: string } | null)?.code === "CONFIGURATION_REQUIRED") {
-    return "Saved stories need the bookmarks service. Connect it under Service connections in the Genesis menu.";
+    return "Saved stories need the bookmark store. Reinstall the applet, or connect it under Service connections in the Genesis menu.";
   }
   return serviceMessage(error);
 }
 
-/** Saved stories, newest first, and the active categories, reread after writes and on resume. */
-export function useLibrary(): Library {
-  const { storage, bookmarkRepository, categoryRepository } = useRepositories();
-  const records = useRecords<unknown>("bookmarks", { storage });
-  const [categories, setCategories] = useState<{ snapshot: CategorySnapshot | null; error: unknown }>({ snapshot: null, error: null });
+// ---- Reads ----------------------------------------------------------------------------------
 
-  useEffect(() => {
-    let active = true;
-    let serial = 0;
-    const load = () => {
-      const current = ++serial;
-      categoryRepository.read().then(
-        snapshot => { if (active && current === serial) setCategories({ snapshot, error: null }); },
-        error => { if (active && current === serial) setCategories(previous => ({ ...previous, error })); },
-      );
-    };
-    load();
-    const stop = storage.onChanged(change => {
-      if (change.changes.some(entry => entry.collection.startsWith("categor"))) load();
+/** One saved story, or null when it is not saved. */
+export async function getBookmark(itemId: string): Promise<Bookmark | null> {
+  try {
+    const bookmark = readBookmark(await request(`/bookmarks/${encodeURIComponent(itemId)}`));
+    if (!bookmark) throw new GenesisError("SERVICE_FAILURE", "This saved story has an unsupported format. Its data has been preserved.");
+    return bookmark;
+  } catch (error) {
+    if (reasonOf(error) === "BOOKMARK_NOT_FOUND") return null;
+    throw error;
+  }
+}
+
+export interface SavedPage { bookmarks: Bookmark[]; next: string | null }
+
+/** One page of saved stories, newest first, in a folder and matching a search. */
+export async function listSaved({ folder = "all", q = "", after = null, limit = 30 }: {
+  folder?: FolderFilter; q?: string; after?: string | null; limit?: number;
+}): Promise<SavedPage> {
+  const query = new URLSearchParams({ limit: String(limit) });
+  if (folder !== "all") query.set("folder", folder);
+  const text = q.trim();
+  if (text) query.set("q", [...text].slice(0, 100).join(""));
+  if (after) query.set("after", after);
+  const page = await request<{ bookmarks: (Omit<Bookmark, "snapshot"> & { snapshot: unknown })[]; next: string | null }>(`/bookmarks?${query}`);
+  return { bookmarks: page.bookmarks.flatMap(raw => readBookmark(raw) ?? []), next: page.next };
+}
+
+// ---- Writes ---------------------------------------------------------------------------------
+
+/** Saves a story that is not saved yet. The row shows it saved at once and undoes that on failure. */
+export async function saveStory(snapshot: StorySnapshot, options: { folderIds?: string[]; note?: string; savedAtMs?: number } = {}): Promise<Bookmark> {
+  markSaved(snapshot.itemId, true);
+  try {
+    const raw = await request<Omit<Bookmark, "snapshot"> & { snapshot: unknown }>(`/bookmarks/${encodeURIComponent(snapshot.itemId)}`, "PUT", {
+      url: snapshot.discussionUrl, snapshot, searchText: searchTextOf(snapshot),
+      ...(options.note ? { note: options.note } : {}),
+      ...(options.folderIds ? { folderIds: options.folderIds } : {}),
+      ...(options.savedAtMs !== undefined ? { savedAtMs: options.savedAtMs } : {}),
+      revision: null,
     });
-    return () => { active = false; stop(); };
-  }, [storage, categoryRepository]);
+    void reloadFolders();
+    return readBookmark(raw)!;
+  } catch (error) {
+    // The save may or may not have landed when the answer was lost; the reread settles the icon.
+    markSaved(snapshot.itemId, false);
+    void load();
+    throw error;
+  }
+}
 
-  useAppResume(() => storage.refresh());
+/**
+ * Changes a saved story: its folders, its note, and with `snapshot` its title and link. When the
+ * record changed since it was read, the change is applied once more over the current record.
+ */
+export async function updateStory(previous: Bookmark, change: { folderIds: string[]; note: string; snapshot?: StorySnapshot }): Promise<Bookmark> {
+  const put = (revision: number, snapshot: StorySnapshot) =>
+    request<Omit<Bookmark, "snapshot"> & { snapshot: unknown }>(`/bookmarks/${encodeURIComponent(previous.itemId)}`, "PUT", {
+      url: snapshot.discussionUrl, snapshot, searchText: searchTextOf(snapshot),
+      note: change.note, folderIds: change.folderIds, revision,
+    });
+  let raw;
+  try {
+    raw = await put(previous.revision, change.snapshot ?? previous.snapshot);
+  } catch (error) {
+    if (reasonOf(error) !== "REVISION_CONFLICT") throw error;
+    const current = await getBookmark(previous.itemId);
+    if (!current) { markSaved(previous.itemId, false); throw changedElsewhere(); }
+    try { raw = await put(current.revision, change.snapshot ?? current.snapshot); } catch (again) {
+      throw reasonOf(again) === "REVISION_CONFLICT" ? changedElsewhere() : again;
+    }
+  }
+  void reloadFolders();
+  return readBookmark(raw)!;
+}
 
-  const bookmarks = useMemo(() => records.records.flatMap(record => {
-    try { return [{ ...record, value: validateBookmark(record.value) }]; } catch { return []; }
-  }).sort((a, b) => b.value.savedAtMs - a.value.savedAtMs), [records.records]);
+/** Removes a saved story and returns what it was, for Undo. */
+export async function removeStory(itemId: string): Promise<Bookmark | null> {
+  markSaved(itemId, false);
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const current = await getBookmark(itemId);
+      if (!current) { void reloadFolders(); return null; }
+      try {
+        await request(`/bookmarks/${encodeURIComponent(itemId)}?revision=${current.revision}`, "DELETE");
+        void reloadFolders();
+        return current;
+      } catch (error) {
+        if (reasonOf(error) !== "REVISION_CONFLICT") throw error;
+      }
+    }
+    throw changedElsewhere();
+  } catch (error) {
+    markSaved(itemId, true);
+    throw error;
+  }
+}
 
-  return {
-    bookmarks,
-    categories: categories.snapshot,
-    loading: records.loading || (categories.snapshot === null && categories.error === null),
-    error: records.error ?? categories.error,
-    retry: storage.refresh,
-    bookmarkRepository,
-    categoryRepository,
-  };
+/** Saves a removed story again where it was: its time, its folders that still exist and its note. */
+export function restoreStory(removed: Bookmark): Promise<Bookmark> {
+  const folderIds = removed.folderIds.filter(id => state.folders.some(folder => folder.id === id));
+  return saveStory(removed.snapshot, { folderIds, note: removed.note, savedAtMs: removed.savedAtMs });
+}
+
+export async function createFolder(raw: string): Promise<Folder> {
+  const name = folderName(raw);
+  if (state.folders.some(folder => folder.name.toLowerCase() === name.toLowerCase())) {
+    throw new GenesisError("CONFLICT", "A folder with this name already exists.");
+  }
+  try {
+    const folder = await request<Folder>("/folders", "POST", { id: crypto.randomUUID(), name });
+    set({ folders: [...state.folders.filter(entry => entry.id !== folder.id), folder] });
+    return folder;
+  } catch (error) {
+    void load();
+    throw reasonOf(error) === "FOLDER_NAME_TAKEN" ? new GenesisError("CONFLICT", "A folder with this name already exists.") : error;
+  }
+}
+
+export async function renameFolder(folder: Folder, raw: string): Promise<void> {
+  const name = folderName(raw);
+  const previous = state.folders;
+  set({ folders: previous.map(entry => entry.id === folder.id ? { ...entry, name } : entry) });
+  try {
+    const saved = await request<Folder>(`/folders/${encodeURIComponent(folder.id)}`, "PUT", { name, color: folder.color, revision: folder.revision });
+    set({ folders: state.folders.map(entry => entry.id === saved.id ? { ...saved, count: entry.count } : entry) });
+  } catch (error) {
+    set({ folders: previous });
+    void load();
+    const reason = reasonOf(error);
+    throw reason === "FOLDER_NAME_TAKEN" ? new GenesisError("CONFLICT", "A folder with this name already exists.")
+      : reason === "REVISION_CONFLICT" ? changedElsewhere() : error;
+  }
+}
+
+/** Deletes a folder. Its stories stay saved; the ones in no other folder become Unfiled. */
+export async function deleteFolder(folder: Folder): Promise<void> {
+  const previous = state.folders;
+  set({ folders: previous.filter(entry => entry.id !== folder.id) });
+  try {
+    await request(`/folders/${encodeURIComponent(folder.id)}?revision=${folder.revision}`, "DELETE");
+    void reloadFolders();
+  } catch (error) {
+    set({ folders: previous });
+    void load();
+    throw reasonOf(error) === "REVISION_CONFLICT" ? changedElsewhere() : error;
+  }
 }

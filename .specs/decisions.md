@@ -104,3 +104,34 @@
 - Choice and rationale: Genesis now keeps each watch's last value and shows it at once, as stale, while the page reads again. Screens decide what to draw from each watch's data state (`watchStatus`): content whenever there is data, fresh or stale, so no screen shows a skeleton over data Genesis kept. Home's feed watches use `persist`, because Home is the first screen and HN's lists are public. When HN shows no account and the applet last saw one, the applet calls `forgetCached`, so a signed-out start never shows the last account's feed with its votes; the applet remembers only "signed in" or "signed out" in its own storage to avoid forgetting on every signed-out start. Saved draws more than 50 stories with `VirtualList`. Feeds stay plain lists: HN pages hold 30 rows. The discussion stays a plain list: its rows vary from one line to many paragraphs, Back must return to the exact comment (checked on a phone before), and a link to a comment on the same page scrolls to a row a virtual list might not have drawn. The thread already stops at 200 comments.
 - Rules and journeys: every routed screen's loading and empty states, cold start, Back, sign out, Saved.
 - Evidence and supersession: [screen helpers](../src/screen.ts), [feed](../src/screens/feed.tsx), [saved](../src/screens/saved.tsx), [app](../src/app.tsx). None superseded.
+
+## decision-0018: Keep saved stories in the shared bookmark store
+
+- Date and origin: 2026-12-03, user request to move Saved to the folder-based bookmark servelet shared by applets (`nirvana-applets/bookmark-servelet`), starting fresh.
+- Choice and rationale: `service.json` is `{ "serviceId": "library", "runtime": "local", "servelet": "bookmarks" }` and `applet.json` declares the service `library`. The new service id gives the store an empty database: nothing is imported, by the user's choice, and the old `bookmarks` database stays on a device that had the old version until the applet's data is cleared. The applet has no servelet code of its own; `servelets/hn-bookmarks` is deleted. The servelet still runs on the phone, so decision-0015's privacy and offline properties hold.
+- Evidence and supersession: [service.json](../service.json), [library](../src/library.ts). Supersedes decision-0015 in part (the servelet, its collections and record shapes); the servelet stays local.
+
+## decision-0019: Find the servelet in the shared servelets directory
+
+- Date and origin: 2026-12-03, agent choice from Let's lookup rule.
+- Choice and rationale: the Let tools look in one servelets directory: `--servelets`, then `LET_SERVELETS_DIR`, then the nearest ancestor directory named `servelets/`. The shared repository is cloned at `applets/servelets` in the workspace, so the applet must not have a `servelets/` directory of its own, not even leftover build output. CI checks out `nirvana-applets/bookmark-servelet` at a pinned commit with a pinned Go version.
+- Evidence and supersession: [genesis-check](../.github/workflows/genesis-check.yml), [genesis-release](../.github/workflows/genesis-release.yml). None superseded.
+
+## decision-0020: One library under the namespace `hn`
+
+- Date and origin: 2026-12-03, plan choice.
+- Choice and rationale: every request goes under `/v1/namespaces/hn/`, labeled `Hacker News`; the applet sends `PUT /v1/namespaces/hn` once per run before its first read. Hacker News keeps one library on the phone whatever HN account is signed in, as before. The item id is the bare HN item id as a decimal string (the old `hn:item:` key prefix is dropped). The snapshot is `{ v: 1, kind: "hn.story", … }`; it keeps the applet's existing field types (`itemId` a string, `articleUrl` and `submitter` null when absent) rather than the plan's number and empty strings, because the screens already handle those and the servelet never reads a snapshot. `searchText` is the title, the submitter and the article's host.
+- Evidence and supersession: [library](../src/library.ts) `snapshotOf`, `readSnapshot`. None superseded.
+
+## decision-0021: Folders and notes instead of categories
+
+- Date and origin: 2026-12-03, plan choice following the store's model.
+- Choice and rationale: categories become folders, as the store calls them, with its limit of 200 instead of 50; the screen is titled Folders and shows a count per folder. A story with no folder is Unfiled. Deleting a folder keeps its stories and keeps its confirm step. The Save screen gains one Note field of up to 280 characters, shown on the story's row in Saved; Saved's search runs in the store and matches titles, submitters, sites and notes. The Save icon on a story row is filled when the story is saved, and a tap on a filled icon opens the editor with Remove. Undo after Remove saves the story again with its old `savedAtMs`, folders that still exist and note, so it returns to its place.
+- Evidence and supersession: [save](../src/screens/save.tsx), [saved](../src/screens/saved.tsx), [categories](../src/screens/categories.tsx), [story components](../src/components/story.tsx). Supersedes decision-0014's "counts as newly saved"; its Undo otherwise stays.
+
+## decision-0022: Home reads saved ids from a local copy
+
+- Date and origin: 2026-12-03, agent choice after an emulator measurement.
+- Finding: filling Home's Save icons from the store started the servelet's WebAssembly runtime at every launch: native heap rose from 24 MB to 78 MB and idle PSS from 138 MB to 195 MB, far past the plan's 10 % budget.
+- Choice and rationale: the applet keeps the saved item ids in its own local storage (`hn:saved-ids:v1`), written whenever the set changes, and Home reads that copy. The servelet starts only when Saved, Folders or the Save screen opens, or on a write. Only this applet writes its store, so the copy stays current; with no copy (first run, cleared storage) Home reads the store as before. Saved, Folders and Save still read the store, and reread it on resume.
+- Evidence and supersession: [library](../src/library.ts) `SAVED_IDS_KEY`, `useIsSaved`; emulator bench, 2026-12-03. None superseded.

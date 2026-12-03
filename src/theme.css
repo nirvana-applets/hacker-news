@@ -327,3 +327,15 @@ button.vote.small::after { inset: -8px -6px 0; }
   *, *::before, *::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; scroll-behavior: auto !important; }
   .progress-bar.active::before { width: 100%; opacity: .5; animation: none !important; }
 }
+
+/* Shared bookmark store: folder counts, notes and paging in Saved. */
+.chip-count { margin-left: 4px; color: var(--ink-2); font-variant-numeric: tabular-nums; font-weight: 400; }
+.chip[aria-pressed="true"] .chip-count { color: inherit; opacity: .8; }
+.saved-note { margin: 4px 0 0; color: var(--ink); font-size: .85rem; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.note-field { display: flex; flex-direction: column; gap: 6px; margin: 16px 0 0; }
+.note-label { font-weight: 600; font-size: .95rem; }
+.note-field .counter { align-self: flex-end; font-variant-numeric: tabular-nums; }
+.note-field .counter.over { color: var(--danger); }
+textarea[aria-invalid="true"] { border-color: var(--danger); }
+.category .count { flex: none; min-width: 28px; text-align: center; font-variant-numeric: tabular-nums; }
+.more-trigger { display: flex; justify-content: center; align-items: center; min-height: 56px; color: var(--ink-2); }
