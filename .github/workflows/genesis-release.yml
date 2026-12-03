@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   release:
-    uses: nirvanacp/let/.github/workflows/applet-release.yml@v0.2.0
+    uses: nirvanacp/let/.github/workflows/applet-release.yml@v0.3.0
     # Only when an applet has a local service: the repository and full commit sha that hold its
     # servelets, and the exact Go version that built them (go version).
     # nirvana-applets/bookmark-servelet is private: make it public, or give CI a token for it, before enabling this.
