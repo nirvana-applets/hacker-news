@@ -26,6 +26,14 @@ export interface Bookmark {
   revision: number; savedAtMs: number; updatedAtMs: number;
 }
 
+/** A saved record whose snapshot this applet cannot read, such as one of a later format. */
+export interface UnreadableBookmark { itemId: string; unreadable: true; note: string; folderIds: string[]; savedAtMs: number }
+
+/** A row of Saved: a story, or a record kept as a placeholder because it cannot be read. */
+export type SavedEntry = Bookmark | UnreadableBookmark;
+
+type RawBookmark = Omit<Bookmark, "snapshot"> & { snapshot: unknown };
+
 export interface Counts { all: number; unfiled: number }
 
 /** The view of Saved a list shows: every story, the unfiled ones, or one folder's. */
@@ -99,7 +107,7 @@ export function readSnapshot(value: unknown): StorySnapshot | null {
   };
 }
 
-function readBookmark(raw: Omit<Bookmark, "snapshot"> & { snapshot: unknown }): Bookmark | null {
+function readBookmark(raw: RawBookmark): Bookmark | null {
   const snapshot = readSnapshot(raw.snapshot);
   return snapshot ? { ...raw, snapshot, folderIds: raw.folderIds ?? [] } : null;
 }
@@ -160,6 +168,39 @@ interface LibraryBody { folders: Folder[]; counts: Counts }
 let loading: Promise<void> | null = null;
 let ensured = false;
 
+/**
+ * Saves and removals the servelet may not have answered yet, by item id, and a count that rises
+ * whenever the saved ids change here. A reload reads the ids again when the count rose while it
+ * read, and keeps the shown state of ids still being written, so it never undoes a newer change.
+ */
+const writing = new Map<string, number>();
+let edits = 0;
+
+async function writingId<T>(itemId: string, work: () => Promise<T>): Promise<T> {
+  writing.set(itemId, (writing.get(itemId) ?? 0) + 1);
+  try {
+    return await work();
+  } finally {
+    const left = (writing.get(itemId) ?? 1) - 1;
+    if (left > 0) writing.set(itemId, left); else writing.delete(itemId);
+    edits++;
+  }
+}
+
+async function readIds(): Promise<Set<string>> {
+  const ids = new Set<string>();
+  let after: string | null = null;
+  do {
+    const page: { itemIds: string[]; next: string | null } =
+      await request(`/bookmark-ids?limit=2000${after ? `&after=${encodeURIComponent(after)}` : ""}`);
+    for (const id of page.itemIds) ids.add(id);
+    after = page.next;
+  } while (after);
+  return ids;
+}
+
+const sameIds = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every(id => b.has(id));
+
 /** Reads the folders, the counts and every saved id. Calls made while one runs share it. */
 function load(): Promise<void> {
   if (loading) return loading;
@@ -170,15 +211,19 @@ function load(): Promise<void> {
       ensured = true;
     }
     const library = await request<LibraryBody>("");
-    const ids = new Set<string>();
-    let after: string | null = null;
-    do {
-      const page: { itemIds: string[]; next: string | null } =
-        await request(`/bookmark-ids?limit=2000${after ? `&after=${encodeURIComponent(after)}` : ""}`);
-      for (const id of page.itemIds) ids.add(id);
-      after = page.next;
-    } while (after);
-    set({ status: "ready", error: null, folders: library.folders, counts: library.counts, savedIds: ids });
+    let ids: Set<string>;
+    for (let pass = 1; ; pass++) {
+      const seen = edits;
+      ids = await readIds();
+      if (seen === edits || pass === 3) break;
+    }
+    for (const id of writing.keys()) {
+      if (state.savedIds.has(id)) ids.add(id); else ids.delete(id);
+    }
+    // Nothing changed: the lists of saved stories keep what they show.
+    const same = sameIds(ids, state.savedIds) && library.counts.all === state.counts.all && library.counts.unfiled === state.counts.unfiled
+      && JSON.stringify(library.folders) === JSON.stringify(state.folders);
+    set(same ? { status: "ready", error: null } : { status: "ready", error: null, folders: library.folders, counts: library.counts, savedIds: ids }, !same);
   })().catch(error => {
     set({ status: state.status === "ready" ? "ready" : "error", error }, false);
   }).finally(() => { loading = null; });
@@ -198,6 +243,7 @@ async function reloadFolders() {
 function markSaved(itemId: string, saved: boolean) {
   const ids = new Set(state.savedIds);
   if (saved) ids.add(itemId); else ids.delete(itemId);
+  edits++;
   set({ savedIds: ids });
 }
 
@@ -244,17 +290,24 @@ export function libraryMessage(error: unknown): string {
 
 /** One saved story, or null when it is not saved. */
 export async function getBookmark(itemId: string): Promise<Bookmark | null> {
+  const raw = await getRaw(itemId);
+  if (!raw) return null;
+  const bookmark = readBookmark(raw);
+  if (!bookmark) throw new GenesisError("SERVICE_FAILURE", "This saved story has an unsupported format. Its data has been preserved.");
+  return bookmark;
+}
+
+/** The stored record as the servelet keeps it, or null when it is not saved. */
+async function getRaw(itemId: string): Promise<RawBookmark | null> {
   try {
-    const bookmark = readBookmark(await request(`/bookmarks/${encodeURIComponent(itemId)}`));
-    if (!bookmark) throw new GenesisError("SERVICE_FAILURE", "This saved story has an unsupported format. Its data has been preserved.");
-    return bookmark;
+    return await request<RawBookmark>(`/bookmarks/${encodeURIComponent(itemId)}`);
   } catch (error) {
     if (reasonOf(error) === "BOOKMARK_NOT_FOUND") return null;
     throw error;
   }
 }
 
-export interface SavedPage { bookmarks: Bookmark[]; next: string | null }
+export interface SavedPage { bookmarks: SavedEntry[]; next: string | null }
 
 /** One page of saved stories, newest first, in a folder and matching a search. */
 export async function listSaved({ folder = "all", q = "", after = null, limit = 30 }: {
@@ -265,17 +318,27 @@ export async function listSaved({ folder = "all", q = "", after = null, limit = 
   const text = q.trim();
   if (text) query.set("q", [...text].slice(0, 100).join(""));
   if (after) query.set("after", after);
-  const page = await request<{ bookmarks: (Omit<Bookmark, "snapshot"> & { snapshot: unknown })[]; next: string | null }>(`/bookmarks?${query}`);
-  return { bookmarks: page.bookmarks.flatMap(raw => readBookmark(raw) ?? []), next: page.next };
+  const page = await request<{ bookmarks: RawBookmark[]; next: string | null }>(`/bookmarks?${query}`);
+  // A record this applet cannot read stays in the list, so the rows match the counts.
+  return {
+    bookmarks: page.bookmarks.map(raw => readBookmark(raw) ?? {
+      itemId: raw.itemId, unreadable: true, note: raw.note ?? "", folderIds: raw.folderIds ?? [], savedAtMs: raw.savedAtMs,
+    }),
+    next: page.next,
+  };
 }
 
 // ---- Writes ---------------------------------------------------------------------------------
 
 /** Saves a story that is not saved yet. The row shows it saved at once and undoes that on failure. */
-export async function saveStory(snapshot: StorySnapshot, options: { folderIds?: string[]; note?: string; savedAtMs?: number } = {}): Promise<Bookmark> {
+export function saveStory(snapshot: StorySnapshot, options: { folderIds?: string[]; note?: string; savedAtMs?: number } = {}): Promise<Bookmark> {
   markSaved(snapshot.itemId, true);
+  return writingId(snapshot.itemId, () => putNew(snapshot, options));
+}
+
+async function putNew(snapshot: StorySnapshot, options: { folderIds?: string[]; note?: string; savedAtMs?: number }): Promise<Bookmark> {
   try {
-    const raw = await request<Omit<Bookmark, "snapshot"> & { snapshot: unknown }>(`/bookmarks/${encodeURIComponent(snapshot.itemId)}`, "PUT", {
+    const raw = await request<RawBookmark>(`/bookmarks/${encodeURIComponent(snapshot.itemId)}`, "PUT", {
       url: snapshot.discussionUrl, snapshot, searchText: searchTextOf(snapshot),
       ...(options.note ? { note: options.note } : {}),
       ...(options.folderIds ? { folderIds: options.folderIds } : {}),
@@ -283,7 +346,7 @@ export async function saveStory(snapshot: StorySnapshot, options: { folderIds?: 
       revision: null,
     });
     void reloadFolders();
-    return readBookmark(raw)!;
+    return readBookmark(raw) ?? { ...raw, snapshot, folderIds: raw.folderIds ?? [] };
   } catch (error) {
     // The save may or may not have landed when the answer was lost; the reread settles the icon.
     markSaved(snapshot.itemId, false);
@@ -298,36 +361,45 @@ export async function saveStory(snapshot: StorySnapshot, options: { folderIds?: 
  */
 export async function updateStory(previous: Bookmark, change: { folderIds: string[]; note: string; snapshot?: StorySnapshot }): Promise<Bookmark> {
   const put = (revision: number, snapshot: StorySnapshot) =>
-    request<Omit<Bookmark, "snapshot"> & { snapshot: unknown }>(`/bookmarks/${encodeURIComponent(previous.itemId)}`, "PUT", {
+    request<RawBookmark>(`/bookmarks/${encodeURIComponent(previous.itemId)}`, "PUT", {
       url: snapshot.discussionUrl, snapshot, searchText: searchTextOf(snapshot),
       note: change.note, folderIds: change.folderIds, revision,
     });
   let raw;
+  let sent = change.snapshot ?? previous.snapshot;
   try {
-    raw = await put(previous.revision, change.snapshot ?? previous.snapshot);
+    raw = await put(previous.revision, sent);
   } catch (error) {
     if (reasonOf(error) !== "REVISION_CONFLICT") throw error;
     const current = await getBookmark(previous.itemId);
     if (!current) { markSaved(previous.itemId, false); throw changedElsewhere(); }
-    try { raw = await put(current.revision, change.snapshot ?? current.snapshot); } catch (again) {
+    sent = change.snapshot ?? current.snapshot;
+    try { raw = await put(current.revision, sent); } catch (again) {
       throw reasonOf(again) === "REVISION_CONFLICT" ? changedElsewhere() : again;
     }
   }
   void reloadFolders();
-  return readBookmark(raw)!;
+  return readBookmark(raw) ?? { ...raw, snapshot: sent, folderIds: raw.folderIds ?? [] };
 }
 
-/** Removes a saved story and returns what it was, for Undo. */
-export async function removeStory(itemId: string): Promise<Bookmark | null> {
+/**
+ * Removes a saved story and returns what it was, for Undo; null when it was not saved, or when it
+ * was a record this applet cannot read, which Undo could not save again.
+ */
+export function removeStory(itemId: string): Promise<Bookmark | null> {
   markSaved(itemId, false);
+  return writingId(itemId, () => deleteSaved(itemId));
+}
+
+async function deleteSaved(itemId: string): Promise<Bookmark | null> {
   try {
     for (let attempt = 0; attempt < 2; attempt++) {
-      const current = await getBookmark(itemId);
+      const current = await getRaw(itemId);
       if (!current) { void reloadFolders(); return null; }
       try {
         await request(`/bookmarks/${encodeURIComponent(itemId)}?revision=${current.revision}`, "DELETE");
         void reloadFolders();
-        return current;
+        return readBookmark(current);
       } catch (error) {
         if (reasonOf(error) !== "REVISION_CONFLICT") throw error;
       }

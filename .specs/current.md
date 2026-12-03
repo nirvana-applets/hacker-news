@@ -110,7 +110,7 @@ Checked against the factory's native-feel guidance on 2026-11-15 (revamp, decisi
 | `library` service, `/v1/namespaces/hn/folders/{id}` | Shared `bookmarks` servelet, local | Random UUID | Store's | Name unique in the namespace, color, count; at most 200; deleting keeps the stories |
 | Local storage `hn:saved-ids:v1` | Applet | Fixed key | 1 | Every saved item id, for Home's Save icons; rewritten on each change |
 
-The namespace is created with `PUT /v1/namespaces/hn` once per run. Saved, Folders and Save read the folders, counts and every saved id when they first open, again on resume, and after a write. Saved lists pages of 30 from the store. Nothing from the earlier `bookmarks` service is imported (decision-0018). The store's routes and limits are in the servelet repository's `bookmarks/README.md`.
+The namespace is created with `PUT /v1/namespaces/hn` once per run. Saved, Folders and Save read the folders, counts and every saved id when they first open, again on resume, and after a write. Saved lists pages of 30 from the store; after a change or a return to the app it reads as many rows as it showed again, in pages of up to 100, and a reload that finds nothing changed leaves the list alone. A reload never undoes a save or removal made while it ran. A record whose snapshot the applet cannot read stays in the list as "Saved story in an unsupported format" with Remove, so the rows match the counts. Nothing from the earlier `bookmarks` service is imported (decision-0018). The store's routes and limits are in the servelet repository's `bookmarks/README.md`.
 
 ## Current work and verification
 
