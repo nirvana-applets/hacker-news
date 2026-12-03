@@ -19,5 +19,5 @@ jobs:
     # nirvana-applets/bookmark-servelet is private: make it public, or give CI a token for it, before enabling this.
     # with:
     #   servelets-repository: nirvana-applets/bookmark-servelet
-    #   servelets-ref: a44fb5ac1f0d486b3e4e743636860c4a9c2fdbba
+    #   servelets-ref: c12e729432fe79a356a63093d92c24ddc6870bc6
     #   go-version: 1.26.2
