@@ -1,10 +1,10 @@
 # Hacker News applet
 
-The `hn-bookmarks` applet: a native Hacker News app with Home, Search, Post, Saved and Me tabs, and a personal Saved library with categories. The current state is in [.specs/current.md](.specs/current.md), and the history of choices is in [.specs/decisions.md](.specs/decisions.md). Follow the Genesis applet builder instructions (`factory/applets/AGENTS.md` in the Let repository, checked out at `let/` in Genesis) when changing it.
+The `hn-bookmarks` applet: a native Hacker News app with Home, Search, Post, Saved and Me tabs, and a personal Saved library with categories. The current state is in [.specs/current.md](.specs/current.md), and the history of choices is in [.specs/decisions.md](.specs/decisions.md). Follow [AGENTS.md](AGENTS.md) when changing it.
 
 ## Build
 
-From this directory, after `npm install` at the Genesis root:
+From this directory, after installing the dependencies. Until the Let packages are on npm, install them from a Let checkout instead of the registry: in a workspace, `node ../let/scripts/link-framework.mjs applets/<repository>` from the workspace folder.
 
 ```sh
 npm run check
@@ -16,7 +16,7 @@ npx genesis-applet dev install . --device <serial>
 
 ## Operator setup
 
-None. Saved stories live in the `bookmarks` service, which runs on the phone as the `hn-bookmarks` servelet from the servelets collection (`servelets/hn-bookmarks` next to this collection in Genesis). `build` compiles it into the bundle; the build needs Go 1.24 or later on PATH. Its data stays in Genesis's private storage on the phone and is deleted when the applet is removed or its data is cleared. There is no port, token or tunnel. The earlier Node backend is under [legacy/](legacy/README.md), kept for history only.
+None. Saved stories live in the `bookmarks` service, which runs on the phone as the `hn-bookmarks` servelet in [servelets/hn-bookmarks](servelets/hn-bookmarks). `build` compiles it into the bundle; the build needs Go 1.24 or later on PATH. Its data stays in Genesis's private storage on the phone and is deleted when the applet is removed or its data is cleared. There is no port, token or tunnel. The earlier Node backend is under [legacy/](legacy/README.md), kept for history only.
 
 ## Limits
 
