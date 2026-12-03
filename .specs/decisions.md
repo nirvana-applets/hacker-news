@@ -135,3 +135,10 @@
 - Finding: filling Home's Save icons from the store started the servelet's WebAssembly runtime at every launch: native heap rose from 24 MB to 78 MB and idle PSS from 138 MB to 195 MB, far past the plan's 10 % budget.
 - Choice and rationale: the applet keeps the saved item ids in its own local storage (`hn:saved-ids:v1`), written whenever the set changes, and Home reads that copy. The servelet starts only when Saved, Folders or the Save screen opens, or on a write. Only this applet writes its store, so the copy stays current; with no copy (first run, cleared storage) Home reads the store as before. Saved, Folders and Save still read the store, and reread it on resume.
 - Evidence and supersession: [library](../src/library.ts) `SAVED_IDS_KEY`, `useIsSaved`; emulator bench, 2026-12-03. None superseded.
+
+## decision-0023: The launcher icon shows the site's favicon on the Nirvana gradient
+
+- Date and origin: 2026-12-04. The developer asked for every applet's icon to carry the site's own favicon (not the Nirvana mark) on a gradient like the Nirvana website's, or on white.
+- Choice and rationale: `shell.icon` is [assets/icon.png](../assets/icon.png), 512 × 512: Y Combinator's favicon (the white Y on an orange `#ff6600` tile, from news.ycombinator.com's `y18.svg`), as a rounded tile with a soft shadow, centered on the website's ember gradient (`#e8ba5c`, `#d8673f` 45 %, `#a0322f` 75 %, `#4e1430`) running from the top left to the bottom right. The icon is opaque, so the accent no longer shows behind it. The gradient keeps the applets recognizable as one family; the favicon makes each one recognizable as its site. The mark is the site owner's trademark: before a public release, check that the store's and the owner's brand rules allow it.
+- Evidence and supersession: [icon](../assets/icon.png), [manifest](../applet.json). Supersedes earlier icon choices where they differ.
+
