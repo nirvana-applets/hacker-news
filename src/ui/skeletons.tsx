@@ -120,7 +120,7 @@ export function SavedSkeleton() {
 
 /** Categories: the new category field and a row per category. */
 export function CategoriesSkeleton() {
-  return <Frame label="Loading categories">
+  return <Frame label="Loading folders">
     <div className="sk-field-row" aria-hidden="true"><span className="sk sk-input" /><span className="sk sk-pill" /></div>
     {rows(4, index => <div className="sk-category">{line(index % 2 ? "44%" : "32%")}<span className="sk sk-dot" /></div>)}
   </Frame>;

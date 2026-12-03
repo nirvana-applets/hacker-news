@@ -27,7 +27,7 @@
   "capabilities": {
     "services": [
       {
-        "id": "bookmarks",
+        "id": "library",
         "config": "service.json"
       }
     ]

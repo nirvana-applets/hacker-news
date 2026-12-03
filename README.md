@@ -1,6 +1,6 @@
 # Hacker News applet
 
-The `hn-bookmarks` applet: a native Hacker News app with Home, Search, Post, Saved and Me tabs, and a personal Saved library with categories. The current state is in [.specs/current.md](.specs/current.md), and the history of choices is in [.specs/decisions.md](.specs/decisions.md). Follow [AGENTS.md](AGENTS.md) when changing it.
+The `hn-bookmarks` applet: a native Hacker News app with Home, Search, Post, Saved and Me tabs, and a personal Saved library with folders and notes. The current state is in [.specs/current.md](.specs/current.md), and the history of choices is in [.specs/decisions.md](.specs/decisions.md). Follow [AGENTS.md](AGENTS.md) when changing it.
 
 ## Build
 
@@ -16,7 +16,13 @@ npx genesis-applet dev install . --device <serial>
 
 ## Operator setup
 
-None. Saved stories live in the `bookmarks` service, which runs on the phone as the `hn-bookmarks` servelet in [servelets/hn-bookmarks](servelets/hn-bookmarks). `build` compiles it into the bundle; the build needs Go 1.24 or later on PATH. Its data stays in Genesis's private storage on the phone and is deleted when the applet is removed or its data is cleared. There is no port, token or tunnel. The earlier Node backend is under [legacy/](legacy/README.md), kept for history only.
+Saved stories live in the `library` service: the shared `bookmarks` servelet from [nirvana-applets/bookmark-servelet](https://github.com/nirvana-applets/bookmark-servelet), run on the phone under the namespace `hn`. This repository has no servelet code and must have no `servelets/` directory.
+
+- `build` and `check` look for the servelet in `--servelets`, then `LET_SERVELETS_DIR`, then the nearest ancestor directory named `servelets/`. In a workspace, clone the servelet repository as `applets/servelets`; elsewhere set `LET_SERVELETS_DIR` to its checkout.
+- The build compiles it to WebAssembly and needs Go 1.24 or later on PATH.
+- CI checks out the servelet repository at the commit pinned in the workflows. It is private today, so CI needs it made public or a token with read access.
+
+Its data stays in Genesis's private storage on the phone and is deleted when the applet is removed or its data is cleared. There is no port, token or tunnel. The earlier Node backend is under [legacy/](legacy/README.md), kept for history only.
 
 ## Limits
 

@@ -1,6 +1,6 @@
 # SDK reference
 
-This kit matches `@nirvanacp/sdk` `0.2.0`, `@nirvanacp/applet-tools` `0.2.0`, manifest schema `6`, bundle format `3`, protocol `2` and page control API `1` (`adapterApi` in the compatibility table). The SDK has four public entry points:
+This kit matches `@nirvanacp/sdk` `0.3.0`, `@nirvanacp/applet-tools` `0.3.0`, manifest schema `6`, bundle format `3`, protocol `2` and page control API `1` (`adapterApi` in the compatibility table). The SDK has four public entry points:
 
 | Import | Runs in | Use it for |
 | --- | --- | --- |
@@ -32,9 +32,9 @@ Nothing else is public. The page module must not import `@nirvanacp/sdk/react` o
 
 | Field | Rule |
 | --- | --- |
-| `id` | `[a-z0-9-]+`. Never change it after install, because storage and service credentials are keyed by it. |
+| `id` | `[a-z0-9-]+`, at most 64 characters, as are context and service ids. Never change it after install, because storage and service credentials are keyed by it. |
 | `name` | Shown in the launcher and on the launch splash. |
-| `origins` | Exact `https://host` origins with an optional port and no path. The page agent runs only on these. |
+| `origins` | Exact `https://host` origins with an optional port and no path, in the form a browser writes them: lowercase, without the default port `:443`. The page agent runs only on these. |
 | `foreground` | `kind` is always `web`. `entry` is the UI's HTML file inside the bundle, usually `index.html`. |
 | `contexts` | One to three website sessions, each `{ id, startUrl }` with `startUrl` on a declared origin. The first context is active at launch. Each context keeps its own history. |
 | `capabilities.storage` | Enables document storage for this applet. |
@@ -281,7 +281,7 @@ The router helper keeps the Genesis presentation rules in code. Per context it d
 | `RouterOptions` | `{ routes, screens?, account?, decide?, viewTransitions? }` | The route table, the overlay screen ids, how to tell the signed-in state (`{ signedIn: ReadSpec, signInUrl?(url) }`), an optional replacement for the presentation rules, and `viewTransitions: true` to cross-fade screen changes with the View Transitions API. Off by default; it never runs under reduced motion or while the website shows. Leave it off when the applet animates screens itself. |
 | `RouterRoute` | `{ id, pattern, query?, screen?, context?, ready?, requiresAccount?, website?, onError? }` | One route. The first route whose pattern and query keys match a URL wins. `ready` is a read whose truthy value means the page is ready. `screen` defaults to the route id. |
 | `Router` | interface | `state`, `version`, `subscribe`, `screen()`, `status(contextId?)`, `presentation(contextId?)`, `revealed()`, `navigate`, `select`, `back`, `reload`, `viewWebsite`, `done`, `setLeaveGuard`, `onConfirmLeave`, `onScrollToTop`, `onDone` and `destroy`. |
-| `NavigateTarget` | `{ url, context?, mode? }` or `{ screen, params?, mode? }` | A website URL in a context, or an overlay screen (`push`, `replace` or `root`). |
+| `NavigateTarget` | `{ url, context?, mode?, sameDocument?, skipGuard? }` or `{ screen, params?, mode?, skipGuard? }` | A website URL in a context, or an overlay screen (`push`, `replace` or `root`). `skipGuard: true` navigates without asking the leave guard, which the navigation clears. |
 | `CurrentScreen` | `{ key, id, params, context, overlay }` | The screen to render. |
 | `RouteStatus` | `{ status, routeId, params, stale, error, signedIn, url }` | A context's route status, one of `loading`, `ready`, `error`, `auth` or `unsupported`. |
 | `CoordinatorState` | `{ active, overlay, contexts, leaveGuard }` | `router.state`. |
@@ -363,7 +363,7 @@ const { records, put, remove } = useRecords<Bookmark>("bookmarks");
 await put(item.id, { title: item.title, savedAt: Date.now() });
 ```
 
-Every write is checked against a revision and fails with `CONFLICT` when the document changed since it was read. `put(key, value)` and `remove(key)` check against the revision the hook last loaded. `put(key, value, expectedRevision)` checks against the one given, where `null` means the document must not exist yet. `commit(batch)` sends a batch as it is, so it must carry a check for each document it changes. Each document is at most 32 KiB of JSON.
+Every write is checked against a revision and fails with `CONFLICT` when the document changed since it was read. `put(key, value)` and `remove(key)` check against the revision the hook last loaded, or the one the hook's own last write to that key left until a reload shows it, so quick successive writes to one key succeed; writes to one key run one after another. `put(key, value, expectedRevision)` checks against the one given, where `null` means the document must not exist yet. `commit(batch)` sends a batch as it is, so it must carry a check for each document it changes. Each document is at most 32 KiB of JSON.
 
 ### `useService`
 
@@ -406,7 +406,7 @@ return <>
 
 - `files.pick({ accept?, multiple? })` opens Android's photo picker for image and video types and the document picker for others. `accept` holds up to 16 MIME types (`image/*`) or `.ext` suffixes. It resolves with up to 16 files of at most 64 MiB each, or none when the user cancels. A file's `id` stays valid until `files.release(ids)`, until the UI is retired or the applet's window closes, or for 30 minutes. `previewUrl` shows the file in the applet UI, for example as an `<img>` or `<video>` source; website pages cannot load it. The bytes stay with Genesis: never put an `id` in storage. An `<input type="file">` in the applet UI opens no picker, and `genesis-applet build` warns about one.
 - `context.attachFiles(target, files, { via? })` gives picked files, by id or as `PickedFile`s, to a hidden page (see the [page control guide](page-control.md#attaching-files)).
-- `downloads.save({ context, url, filename? })` saves an https URL with the cookies of the context's website, or a `data:` URL up to 2 MiB, to Downloads.
+- `downloads.save({ context, url, filename? })` saves an https URL with the cookies of the context's website, or a `data:` URL up to 240 KiB, to Downloads.
 - `share({ title?, text?, url? })` opens Android's share sheet.
 - `links.openExternal(url)` opens a `mailto`, `tel`, `sms`, `smsto`, `geo`, `intent` or `https` URL in another app. An `https` URL opens only in an app that is not a browser, and rejects with `NOT_FOUND` when none takes it.
 - `notifications.enable()` asks Android for permission to notify when needed and turns the applet's notifications on; it resolves with whether they are on.
@@ -472,6 +472,6 @@ Every part checks the others before it runs:
 | Bundle format | 3 |
 | Protocol | 2 |
 | Page control API (`adapterApi`) | 1 |
-| SDK and tools | 0.2.0 |
+| SDK and tools | 0.3.0 |
 
 `check` and `build` compare `applet.json` and the `@nirvanacp/sdk` dependency with the tools and fail with `APPLET_INCOMPATIBLE`, listing each `field applet → current`. Update the applet to the current SDK and run `check` again. A bundle records its values in `bundle.json`. Genesis refuses to open an applet built for another version and marks it in the launcher as "Needs update" or "Needs a newer Genesis". `dev install` and `dev status` report the same mismatch. `connect` rejects with `PROTOCOL_MISMATCH` when the UI was built for another protocol. Protocol 2 changed how watches reach the UI, so an applet built against an SDK that speaks protocol 1 shows "Needs update" until it is rebuilt with the current SDK and installed again.

@@ -1,6 +1,6 @@
 import { memo, type CSSProperties } from "react";
 import { useCommand, usePending, useRouter, type PendingInput } from "@nirvanacp/sdk/react";
-import { snapshotOf } from "../library";
+import { snapshotOf, useIsSaved } from "../library";
 import { itemUrl, ORIGIN, userUrl, type CommentEntry, type Story } from "../model";
 import { useToast } from "../ui/feedback";
 import { useOpenUrl } from "../ui/frame";
@@ -80,6 +80,7 @@ export const StoryRow = memo(function StoryRow({ story, signedIn, heading = fals
 }) {
   const vote = useVote(story.id, story.voted);
   const save = useSaveStory();
+  const saved = useIsSaved(story.id);
   const discussion = itemUrl(story.id);
   return <article className={`story${heading ? " heading" : ""}`}>
     {rank && !heading && <span className="rank" aria-hidden="true">{story.rank ?? ""}</span>}
@@ -93,8 +94,9 @@ export const StoryRow = memo(function StoryRow({ story, signedIn, heading = fals
         story.comments && !heading && <Link url={discussion}>{story.comments}</Link>,
       ]} />
     </div>
-    <button type="button" className="icon-button save-button" aria-label={`Save story: ${story.title}`} onClick={() => save(story)}>
-      <Icon name="bookmark" />
+    <button type="button" className="icon-button save-button" aria-pressed={saved}
+      aria-label={saved ? `Saved, edit or remove: ${story.title}` : `Save story: ${story.title}`} onClick={() => save(story)}>
+      <Icon name="bookmark" filled={saved} />
     </button>
   </article>;
 });

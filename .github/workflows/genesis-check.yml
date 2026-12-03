@@ -13,10 +13,11 @@ permissions:
 
 jobs:
   check:
-    uses: nirvanacp/let/.github/workflows/applet-check.yml@v0.2.0
+    uses: nirvanacp/let/.github/workflows/applet-check.yml@v0.3.0
     # Only when an applet has a local service: the repository and full commit sha that hold its
     # servelets, and the exact Go version that built them (go version).
+    # nirvana-applets/bookmark-servelet is private: make it public, or give CI a token for it, before enabling this.
     # with:
-    #   servelets-repository: <owner/name>
-    #   servelets-ref: <servelets-sha>
-    #   go-version: <go-version>
+    #   servelets-repository: nirvana-applets/bookmark-servelet
+    #   servelets-ref: c12e729432fe79a356a63093d92c24ddc6870bc6
+    #   go-version: 1.26.2
