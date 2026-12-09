@@ -1,15 +1,26 @@
 import { useEffect, useState } from "react";
 import { useGenesis, useRouter, useStore } from "@nirvanacp/sdk/react";
-import { ORIGIN, safeUrl, TITLE_LIMIT, type SubmitForm } from "../model";
+import { ORIGIN, safeUrl, TITLE_LIMIT } from "../model";
 import { sendPost, type PostOutcome } from "../data/actions";
+import { CONTEXT } from "../data/index";
 import { InlineError } from "../components/states";
-import { FEEDS } from "../shared/feeds";
 import { useBusy } from "../ui/feedback";
 import { PageScroller, ScreenHead, useOpenUrl } from "../ui/frame";
 import { Notice } from "../ui/states";
-import { useData, useFeed } from "../ui/data";
+import { useData } from "../ui/data";
 
 type Sent = "accepted" | "unknown" | null;
+
+/** HN's login page for Post: it returns to the page the context showed, where Post opens again. */
+function signInFrom(url: string | undefined) {
+  let path = "news";
+  try {
+    const shown = new URL(url ?? "");
+    const kept = shown.origin === ORIGIN && !["/submit", "/r", "/login"].includes(shown.pathname);
+    if (kept) path = (shown.pathname + shown.search).slice(1);
+  } catch { /* HN's front page */ }
+  return `${ORIGIN}/login?goto=${encodeURIComponent(path)}`;
+}
 
 /**
  * The Post tab, an applet screen. The draft lives in the applet (`data.draft`), so typing never
@@ -25,14 +36,14 @@ export function PostScreen() {
   const open = useOpenUrl();
   const [busy, run] = useBusy();
   const [problem, setProblem] = useState<string | null>(null);
-  const [rejectedKey, setRejectedKey] = useState<string | null>(null);
+  const [refused, setRefused] = useState<string | null>(null);
   const [needsAccount, setNeedsAccount] = useState(false);
   const [sent, setSent] = useState<Sent>(null);
-  // HN's form again after a refused post carries HN's message.
-  const refused = useFeed<never, SubmitForm>(FEEDS.form, rejectedKey).value;
   const { title, url, text } = draft;
   const dirty = sent === null && (title.trim() !== "" || url.trim() !== "" || text.trim() !== "");
   // The draft outlives the screen, so leaving only asks while a post is on its way.
+  // A new sign-in clears HN's earlier request for the account.
+  useEffect(() => { if (session) setNeedsAccount(false); }, [session]);
   useEffect(() => setLeaveGuard(busy ? "Leave while the post is sending?" : null), [busy, setLeaveGuard]);
 
   const urlProblem = url.trim() && !safeUrl(url.trim()) ? "Enter a web address that starts with http or https." : null;
@@ -40,22 +51,25 @@ export function PostScreen() {
 
   const post = () => void run(async () => {
     setProblem(null);
-    setRejectedKey(null);
+    setRefused(null);
     setNeedsAccount(false);
-    const outcome: PostOutcome = await sendPost(genesis, draft);
+    const outcome: PostOutcome = await sendPost(genesis, data, draft);
     switch (outcome.kind) {
       case "accepted": data.draft.clear(); setSent("accepted"); break;
       case "unknown": setSent("unknown"); break;
       case "rejected":
-        setRejectedKey(outcome.key);
-        if (!outcome.key) setProblem("Hacker News didn't take the post. Check the form and try again.");
+        if (outcome.error) setRefused(outcome.error);
+        else setProblem("Hacker News didn't take the post. Check the form and try again.");
         break;
-      case "no-form": setNeedsAccount(true); break;
+      // HN asked for the account, whatever the kept session says: the draft stays for after sign-in.
+      case "signed-out": setNeedsAccount(true); break;
       default: setProblem("Couldn't reach Hacker News's form. Try again.");
     }
   });
 
-  const signIn = () => navigate({ url: `${ORIGIN}/login?goto=submit`, context: "primary" });
+  const signIn = () => {
+    navigate({ url: signInFrom(genesis.context(CONTEXT).state.url), context: CONTEXT, mode: "replace" });
+  };
   const reset = () => { data.draft.clear(); setSent(null); };
   const head = <ScreenHead title="Post" />;
 
@@ -65,7 +79,7 @@ export function PostScreen() {
       <Notice title={sent === "accepted" ? "Submitted to Hacker News" : "Check Hacker News"} role="status">
         <p>{sent === "accepted"
           ? "New posts appear under New. Hacker News may point you to an existing discussion of the same link."
-          : "Hacker News went to another page, so the app can't tell whether the post went through. Your draft is kept."}</p>
+          : "Hacker News went to another page, so the app can't tell whether the post went through."}</p>
         <div className="row-buttons">
           <button type="button" className="button" onClick={() => open(`${ORIGIN}/newest`)}>See New</button>
           <button type="button" className="button secondary" onClick={reset}>Post another</button>
@@ -74,7 +88,7 @@ export function PostScreen() {
     </div>
   </>;
 
-  const signedOut = session === false || (needsAccount && !session);
+  const signedOut = session === false || needsAccount;
   return <>
     {head}
     <PageScroller busy={false} pull={false}>
@@ -83,7 +97,7 @@ export function PostScreen() {
           <p>Hacker News takes posts from signed-in accounts. Your draft stays here while you sign in.</p>
           <div className="row-buttons"><button type="button" className="button" onClick={signIn}>Sign in</button></div>
         </Notice>}
-        {refused?.error && <InlineError>{refused.error}</InlineError>}
+        {refused && <InlineError>{refused}</InlineError>}
         <label>Title
           <input value={title} maxLength={TITLE_LIMIT} required autoCapitalize="sentences" enterKeyHint="next"
             onChange={event => data.draft.set({ title: event.target.value })} />

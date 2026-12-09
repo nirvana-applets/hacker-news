@@ -1,8 +1,9 @@
-import type { Genesis } from "@nirvanacp/sdk";
-import { ORIGIN } from "../model.ts";
+import type { ContextHandle, Genesis } from "@nirvanacp/sdk";
+import type { FeedStore } from "@nirvanacp/sdk/data";
+import { ORIGIN, type SubmitForm } from "../model.ts";
 import { whenScreen } from "../routes.ts";
-import { pageKey } from "../shared/feeds.ts";
-import { CONTEXT } from "./index.ts";
+import { FEEDS, pageKey } from "../shared/feeds.ts";
+import { CONTEXT, type AppData } from "./index.ts";
 import type { DraftValue } from "./draft.ts";
 
 /** How long a write waits for HN's page it needs to load. */
@@ -28,36 +29,98 @@ const pathOf = (url: string | undefined) => {
 export type PostOutcome =
   | { kind: "accepted" }
   | { kind: "unknown" }
-  /** HN showed its form again; its message is in the `submit.form` feed under `key`. */
-  | { kind: "rejected"; key: string | null }
-  /** HN showed no submit form: it asks for the account first. */
-  | { kind: "no-form" }
+  /** HN showed its form again, with its message when it gave one. */
+  | { kind: "rejected"; error: string | null }
+  /** HN showed its sign-in form, or no submit form: it asks for the account first. */
+  | { kind: "signed-out" }
   | { kind: "failed" };
+
+/** How long a refused post waits for the page to publish HN's message. */
+const MESSAGE_WAIT_MS = 3_000;
+
+/** The value a value feed holds once the page the context shows published it, or null after `ms`. */
+function published<V>(store: FeedStore<never, V>, ms: number): Promise<V | null> {
+  return new Promise(resolve => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let unsubscribe = () => {};
+    const done = (value: V | null) => { clearTimeout(timer); unsubscribe(); resolve(value); };
+    const check = () => {
+      const snapshot = store.getSnapshot();
+      if (snapshot.status === "ready") done(snapshot.value);
+    };
+    unsubscribe = store.subscribe(check);
+    timer = setTimeout(() => done(null), ms);
+    check();
+  });
+}
+
+const pathnameOf = (url: string) => {
+  try { return new URL(url).pathname; } catch { return null; }
+};
+
+/**
+ * Returns the context to the page it showed before Post used it: back over the entries the post
+ * added (HN's form, its verdict, a sign-in page the router opened), or, when that does not reach
+ * it, a replace with that page. A post started on HN's form itself (an old link) stays there.
+ */
+async function restore(page: ContextHandle, prior: string, start: number) {
+  const path = pathnameOf(prior);
+  if (path === "/submit" || path === "/r") return;
+  try {
+    const steps = page.state.index - start;
+    if (steps > 0 && page.state.url !== prior) {
+      await page.back(steps);
+      if (path) await page.wait({ url: { pattern: path } }, LOAD_MS).catch(() => {});
+    }
+    if (page.state.url !== prior) await page.navigate(prior, { mode: "replace" });
+  } catch (error) {
+    console.warn("Hacker News: Post could not return the page it used", error);
+  }
+}
 
 /**
  * Sends the applet's draft through HN's own form, so HN's tokens never leave the page: the
  * context opens `/submit` (unless it already shows HN's form), each field is filled with the
- * page module's `setField`, and `submit` posts HN's form. HN's next page is the verdict.
+ * page module's `setField`, and `submit` posts HN's form. HN's next page is the verdict. Post is
+ * an overlay over the context's page, so whatever the verdict the context then returns to the
+ * page it showed before.
  */
-export async function sendPost(genesis: Genesis, draft: DraftValue): Promise<PostOutcome> {
+export async function sendPost(genesis: Genesis, data: AppData, draft: DraftValue): Promise<PostOutcome> {
   const page = genesis.context(CONTEXT);
+  const prior = page.state.url;
+  const start = page.state.index;
+  try {
+    return await post(page, data, draft);
+  } finally {
+    await restore(page, prior, start);
+  }
+}
+
+async function post(page: ContextHandle, data: AppData, draft: DraftValue): Promise<PostOutcome> {
   try {
     const path = pathOf(page.state.url);
     if (path !== "/submit" && path !== "/r") {
       await page.navigate(`${ORIGIN}/submit`);
       await page.wait({ url: { pattern: "/submit" } }, LOAD_MS);
     }
+    // Ready on HN's form, and on the sign-in page HN serves instead while signed out.
     await page.wait({ read: { reader: "ready.submit" } }, LOAD_MS);
+    if (await page.read<boolean>({ reader: "signedOut" })) return { kind: "signed-out" };
   } catch {
     return { kind: "failed" };
   }
   for (const [name, value] of [["title", draft.title.trim()], ["url", draft.url.trim()], ["text", draft.text]] as const) {
     const result = await page.invoke("setField", { name, value });
-    if (result.outcome !== "observed") return /no .* field/.test(result.message ?? "") ? { kind: "no-form" } : { kind: "failed" };
+    if (result.outcome !== "observed") return /no .* field/.test(result.message ?? "") ? { kind: "signed-out" } : { kind: "failed" };
   }
   const result = await page.invoke("submit", undefined, { navigates: true, expect: SUBMITTED });
   if (result.outcome === "observed") return { kind: "accepted" };
-  if (result.code === "REJECTED") return { kind: "rejected", key: pageKey(page.state.url) };
+  if (result.code === "REJECTED") {
+    // HN's message, read before the context leaves HN's form again.
+    const key = pageKey(page.state.url);
+    const form = key ? await published(data.feed<never, SubmitForm>(FEEDS.form, key), MESSAGE_WAIT_MS) : null;
+    return { kind: "rejected", error: form?.error ?? null };
+  }
   if (result.outcome === "unknown") return { kind: "unknown" };
   return { kind: "failed" };
 }
