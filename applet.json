@@ -32,6 +32,6 @@
     "foreground": {
       "entry": "src/main.tsx"
     },
-    "page": "src/page.ts"
+    "page": "src/page/module.ts"
   }
 }

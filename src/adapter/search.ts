@@ -1,4 +1,4 @@
-import { list, one } from "@nirvanacp/sdk/page";
+import { one } from "@nirvanacp/sdk/page";
 import { itemIdOf, searchOf, searchUrl, type MoreLink, type SearchHit } from "../model.ts";
 import { clean, hrefOf, richText } from "./read.ts";
 
@@ -73,18 +73,6 @@ function nextPage(pagination: Element): MoreLink | null {
 
 /** Results arrive after the script runs; the page is ready once it shows results or says there are none. */
 export const searchReady = (doc: Document) => doc.querySelector(".SearchResults article.Story, .SearchResults .NoResults") !== null;
-
-export const results = list({
-  root: ".SearchResults",
-  items: "article.Story",
-  // A result without an item link reads as null; its text keeps its key unique and non-empty.
-  key: article => {
-    const found = hit(article);
-    return found ? (found.kind === "story" ? found.story.id : found.comment.id) : `unread:${clean(article.textContent, 120)}`;
-  },
-  read: hit,
-  more: ".Pagination_next",
-});
 
 export const total = one({ root: ".SearchFilters_meta", read: meta => clean(meta.querySelector("p")?.textContent, 60).replace(/\s*\(.*$/, "") || null });
 
