@@ -37,10 +37,13 @@ const userOf = (head: Element | null) =>
 export const hnPage = (doc: Document) => doc.readyState !== "loading" && doc.querySelector("#hnmain") !== null;
 
 /**
- * HN's login form: the `/login` page, and the bare page HN serves instead of a list that needs the
- * account (Hidden, Upvoted) once the session has ended. Only a signed-out page shows it.
+ * HN's login form: the `/login` page, and the bare page HN serves instead of a page that needs the
+ * account (Submit, Hidden, Upvoted) once the session has ended. Only a signed-out page shows it.
+ * HN's form has no `action`: it posts back to its own URL, so a posted form holding both the
+ * account and the password field is the evidence.
  */
-export const loginForm = (doc: Document) => doc.querySelector("form[action$='login'] input[name='pw']") !== null;
+export const loginForm = (doc: Document) =>
+  [...doc.querySelectorAll("form[method='post'] input[name='pw']")].some(pw => pw.closest("form")?.querySelector("input[name='acct']") != null);
 
 /** The signed-in account: HN's `#me` link in the top bar, or null when signed out. */
 export const account = (doc: Document) => clean(doc.querySelector("#me")?.textContent, 64) || null;

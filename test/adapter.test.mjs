@@ -193,13 +193,16 @@ test("a user page reads the profile table", () => {
   });
 });
 
-const submitPage = ({ form = true, message = "" } = {}) => layout(form
-  ? `${message}<form action="/r" method="post"><input type="hidden" name="fnid" value="tok"><input type="hidden" name="fnop" value="submit-page">
+// Signed out, HN serves a bare page without its layout: a login form with no action, which posts back to the URL.
+const submitPage = ({ form = true, message = "" } = {}) => form
+  ? layout(`${message}<form action="/r" method="post"><input type="hidden" name="fnid" value="tok"><input type="hidden" name="fnop" value="submit-page">
 <table><tbody><tr><td>title</td><td><input type="text" name="title" value="Draft"></td></tr>
 <tr><td>url</td><td><input type="url" name="url" value=""></td></tr>
 <tr><td>text</td><td><textarea name="text">Body</textarea></td></tr>
-<tr><td></td><td><input type="submit" value="submit"></td></tr></tbody></table></form><script>tlen()</script>`
-  : `<b>Login</b><form action="login" method="post"><input type="text" name="acct"></form>`, { me: null });
+<tr><td></td><td><input type="submit" value="submit"></td></tr></tbody></table></form><script>tlen()</script>`, { me: null })
+  : `<html><head></head><body>You have to be logged in to submit.<br><br><b>Login</b><br><br>
+<form method="post"><input type="hidden" name="goto" value="submit"><table border="0"><tr><td>username:</td><td><input type="text" name="acct"></td></tr>
+<tr><td>password:</td><td><input type="password" name="pw"></td></tr></table><br><input type="submit" value="login"></form></body></html>`;
 
 test("the submit page reads HN's form and the message above it", () => {
   assert.deepEqual(readOne(parse(submitPage()), "form"), { title: "Draft", url: "", text: "Body", error: null });
