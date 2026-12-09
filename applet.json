@@ -14,14 +14,6 @@
     {
       "id": "primary",
       "startUrl": "https://news.ycombinator.com/"
-    },
-    {
-      "id": "post",
-      "startUrl": "https://news.ycombinator.com/submit"
-    },
-    {
-      "id": "me",
-      "startUrl": "https://news.ycombinator.com/news?account=1"
     }
   ],
   "capabilities": {

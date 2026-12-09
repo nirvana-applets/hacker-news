@@ -1,13 +1,15 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "@nirvanacp/sdk/react";
-import { searchOf, searchUrl, type MoreLink, type SearchHit, type SearchQuery } from "../model";
+import { searchOf, searchUrl, type SearchHit, type SearchQuery } from "../model";
+import { FEEDS, type SearchMeta } from "../shared/feeds";
+import { useFeed } from "../ui/data";
 import { CommentRow, StoryRow } from "../components/story";
 import { InlineError } from "../components/states";
 import { PageScroller, RefreshButton, ScreenHead, useOpenUrl } from "../ui/frame";
 import { Icon } from "../ui/icons";
 import { ResultsSkeleton } from "../ui/skeletons";
 import { LoadError, Notice, useSawLoading } from "../ui/states";
-import { dataOf, onScreen, refreshing, signedIn as isSignedIn, usePageStatus, useScreenWatch, viewOf } from "../screen";
+import { dataOf, onScreen, refreshing, signedIn as isSignedIn, usePageStatus, useScreenKey, viewOf } from "../screen";
 
 const TYPES: { id: SearchQuery["type"]; label: string }[] = [{ id: "story", label: "Stories" }, { id: "comment", label: "Comments" }];
 const SORTS: { id: SearchQuery["sort"]; label: string }[] = [{ id: "byPopularity", label: "Popular" }, { id: "byDate", label: "Newest" }];
@@ -53,14 +55,16 @@ export function SearchScreen() {
 export function ResultsScreen() {
   const page = usePageStatus();
   const { navigate } = useRouter();
-  const results = useScreenWatch<unknown, SearchHit | null>("results", "results");
-  const total = useScreenWatch<string>("results", "total").value;
-  const next = useScreenWatch<MoreLink>("results", "search.more").value;
+  const key = useScreenKey("results");
+  const results = useFeed<SearchHit>(FEEDS.hits, key);
+  const meta = useFeed<never, SearchMeta>(FEEDS.results, key).value;
+  const total = meta?.total ?? null;
+  const next = meta?.more ?? null;
   const open = useOpenUrl();
   const current = searchOf(page.url);
   const signedIn = isSignedIn(page);
   const here = onScreen(page, "results");
-  const keys = here ? results.order : [];
+  const hits = here ? results.items : [];
   const busy = refreshing(page);
   // "No results" only once the results reader has read this search on a settled page.
   const view = viewOf(page, [dataOf(here, results)]);
@@ -89,14 +93,10 @@ export function ResultsScreen() {
         : <div className={fadeIn ? "reveal" : undefined}>
           {page.status === "error" && <InlineError>Couldn't refresh. Showing the last results.</InlineError>}
           {total && <p className="meta total">{total}{current && current.page > 0 ? ` · page ${current.page + 1}` : ""}</p>}
-          {keys.map(key => {
-            const found = results.records[key];
-            if (!found) return null;
-            return found.kind === "story"
-              ? <StoryRow key={key} story={found.story} signedIn={signedIn} rank={false} />
-              : <CommentRow key={key} head entry={found.comment} storyId={found.comment.onStory?.id ?? key}
-                  signedIn={signedIn} onLink={open} />;
-          })}
+          {hits.map(found => found.kind === "story"
+            ? <StoryRow key={found.story.id} story={found.story} signedIn={signedIn} rank={false} />
+            : <CommentRow key={found.comment.id} head entry={found.comment} storyId={found.comment.onStory?.id ?? found.comment.id}
+                signedIn={signedIn} onLink={open} />)}
           {next && <div className="more">
             <button type="button" className="button secondary" disabled={page.stale} onClick={() => navigate({ url: next.url })}>Next page</button>
           </div>}

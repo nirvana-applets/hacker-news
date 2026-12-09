@@ -1,11 +1,11 @@
 import { definePageModule, value } from "@nirvanacp/sdk/page";
 import { ORIGIN } from "./model.ts";
 import { accountProfile, signOut } from "./adapter/account.ts";
-import { feedComments, loadMore, more, stories } from "./adapter/feed.ts";
+import { loadMore, more, stories } from "./adapter/feed.ts";
 import { infoAccount, infoReady, sections } from "./adapter/info.ts";
 import { head, itemComments, rest, showCommentForm, showRest } from "./adapter/item.ts";
 import { hnPage, loginForm, setVoted } from "./adapter/read.ts";
-import { results, searchMore, searchReady, total } from "./adapter/search.ts";
+import { searchReady } from "./adapter/search.ts";
 import { form, setField, submit, submitAccount, submitReady } from "./adapter/submit.ts";
 import { profile } from "./adapter/user.ts";
 import { feedReaders, start } from "./page/start.ts";
@@ -29,7 +29,7 @@ export function accountEvidence(doc: Document): string | false | null {
  * The page module: the feeds `start` publishes from each page, the value readers the router and
  * the account watch read, and the commands the screens invoke. Every read stays inside the page
  * it runs in; HN's own links and forms carry the account's tokens, which never leave it. The DOM
- * readers after the feeds are the ones the adapter tests read.
+ * readers after `signedOut` are kept for the adapter tests; the screens read the feeds.
  */
 export default definePageModule({
   start,
@@ -42,7 +42,6 @@ export default definePageModule({
     account: value(accountEvidence),
     signedOut: value(doc => accountEvidence(doc) === false),
     stories,
-    "feed.comments": feedComments,
     more,
     story: head,
     "item.comments": itemComments,
@@ -50,9 +49,6 @@ export default definePageModule({
     profile,
     sections,
     form,
-    results,
-    total,
-    "search.more": searchMore,
     "account.profile": accountProfile,
   },
   commands: {

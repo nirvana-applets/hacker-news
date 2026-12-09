@@ -21,15 +21,15 @@ const SCREENS: Record<string, ComponentType> = {
 };
 
 /**
- * The tabs. Home, Post and Me are website contexts, each with its own history; Search and Saved
- * are applet screens opened as the root of the overlay. A tab's id is its context or screen.
+ * The tabs. Home is the website context; Search, Post, Saved and Me are applet screens opened as
+ * the root of the overlay. A tab's id is its context or screen.
  */
 const TABS: { id: string; label: string; icon: IconName; context: boolean }[] = [
   { id: "primary", label: "Home", icon: "home", context: true },
   { id: "search", label: "Search", icon: "search", context: false },
-  { id: "post", label: "Post", icon: "post", context: true },
+  { id: "post", label: "Post", icon: "post", context: false },
   { id: "saved", label: "Saved", icon: "bookmark", context: false },
-  { id: "me", label: "Me", icon: "person", context: true },
+  { id: "me", label: "Me", icon: "person", context: false },
 ];
 
 export function App() {
@@ -45,10 +45,9 @@ function isTabRoot(screen: CurrentScreen | null, url: string | null, depth: numb
   if (!screen) return false;
   switch (screen.id) {
     case "search": case "saved": return depth === 1;
+    case "post": case "me": return screen.overlay && depth === 1;
     case "results": return screen.context === "primary" && depth === 0;
     case "feed": return screen.context === "primary" && depth === 0 && homeFeedOf(url) !== null;
-    case "post": return screen.context === "post" && depth === 0;
-    case "me": return screen.context === "me" && depth === 0;
     default: return false;
   }
 }
@@ -72,7 +71,7 @@ function Shell() {
   // An overlay opened from a tab (Categories from Saved, say) keeps that tab current. Search
   // results load in the Home context, and the Search tab stays current over them.
   const first = overlay[0]?.id;
-  const current = first === "search" || first === "saved" ? first : depth > 0 ? null
+  const current = first && TABS.some(tab => !tab.context && tab.id === first) ? first : depth > 0 ? null
     : screen?.id === "results" ? "search" : active;
 
   const choose = (tab: (typeof TABS)[number]) => {

@@ -1,6 +1,8 @@
 import { useEffect } from "react";
-import { useGenesis, useRouter, useWatch, watchStatus, type DataStatus, type RouteStatus, type WatchValue } from "@nirvanacp/sdk/react";
-import { ROUTES, whenScreen } from "./routes";
+import { useGenesis, useRouter, type DataStatus, type RouteStatus } from "@nirvanacp/sdk/react";
+import type { FeedSnapshot } from "./data/index.ts";
+import { ROUTES } from "./routes";
+import { pageKey } from "./shared/feeds.ts";
 
 const SCREEN_OF = new Map(ROUTES.map(route => [route.id, route.screen ?? route.id]));
 
@@ -16,33 +18,29 @@ export function usePageStatus(context?: string): RouteStatus {
   return useRouter().status(context);
 }
 
-/**
- * Watches a page module reader for one screen. The watch reads only on the screen's own pages,
- * and its id names the screen, so two screens can watch the same reader.
- */
-export function useScreenWatch<V = unknown, R = unknown>(screen: string, reader: string, options: { persist?: boolean } = {}) {
-  return useWatch<V, R>(`${screen}:${reader}`, { reader }, { when: whenScreen(screen), ...options });
+/** The page key of a context's page, for its keyed feeds: null while the page is not this screen's. */
+export function useScreenKey(screen: string, context?: string): string | null {
+  const page = usePageStatus(context);
+  return onScreen(page, screen) ? pageKey(page.url) : null;
 }
 
 /**
- * True once a watch has read the current page: not loading, not a kept copy of an earlier one and
- * not idle. A screen shows "not found" or an empty state only then, since the route can be ready
- * before the screen's own watch has delivered.
+ * The data state of a feed, in the terms of `viewOf`: `loading` while the page belongs to another
+ * screen or nothing came yet, `empty` once the page published nothing, `stale` for a kept copy.
  */
-export const delivered = (watch: WatchValue) => {
-  const status = dataOf(true, watch);
-  return status === "fresh" || status === "empty";
-};
-
-/**
- * The data state (`watchStatus`) of a screen's watch: `loading` while the page belongs to another
- * screen, and while the watch is idle with nothing, so "empty" always means the page was read.
- */
-export function dataOf(here: boolean, watch: WatchValue): DataStatus {
+export function dataOf(here: boolean, feed: FeedSnapshot<unknown, unknown>): DataStatus {
   if (!here) return "loading";
-  const status = watchStatus(watch);
-  return status === "empty" && watch.idle ? "loading" : status;
+  const has = feed.items.length > 0 || feed.value !== null;
+  switch (feed.status) {
+    case "ready": return has ? "fresh" : "empty";
+    case "stale": return "stale";
+    case "error": return "failed";
+    default: return "loading";
+  }
 }
+
+/** True once a feed holds what the current page published, so "not found" and "empty" may show. */
+export const delivered = (feed: FeedSnapshot<unknown, unknown>) => feed.status === "ready";
 
 /** What a routed screen draws, in the native-feel order of precedence. */
 export type View = "error" | "empty" | "loading" | "content";

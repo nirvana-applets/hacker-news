@@ -5,12 +5,14 @@ import { PageScroller, RefreshButton, ScreenHead, useOpenUrl } from "../ui/frame
 import { Icon } from "../ui/icons";
 import { ProfileSkeleton } from "../ui/skeletons";
 import { LoadError, Notice, useSawLoading } from "../ui/states";
-import { dataOf, onScreen, refreshing, usePageStatus, useScreenWatch } from "../screen";
+import { dataOf, onScreen, refreshing, usePageStatus, useScreenKey } from "../screen";
+import { FEEDS } from "../shared/feeds";
+import { useFeed } from "../ui/data";
 
 /** A profile (`/user?id=`). Its lists open as feeds. */
 export function UserScreen() {
   const page = usePageStatus();
-  const watch = useScreenWatch<UserData>("user", "profile");
+  const watch = useFeed<never, UserData>(FEEDS.profile, useScreenKey("user"));
   const open = useOpenUrl();
   const here = onScreen(page, "user");
   const data = here ? watch.value : null;

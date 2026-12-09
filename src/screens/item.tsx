@@ -1,23 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useCommand, useRouter, type WatchValue } from "@nirvanacp/sdk/react";
-import { type CommentEntry, type ItemHead, type MoreLink, type RestOfThread } from "../model";
+import { useCommand, useRouter } from "@nirvanacp/sdk/react";
+import type { CommentEntry } from "../model";
+import { FEEDS, type ItemValue } from "../shared/feeds";
+import { useFeed } from "../ui/data";
 import { CommentRow, StoryRow } from "../components/story";
 import { InlineError } from "../components/states";
 import { loginUrl, RichText } from "../components/ui";
 import { useBusy, useToast } from "../ui/feedback";
 import { PageScroller, RefreshButton, ScreenHead, useOpenUrl } from "../ui/frame";
 import { ItemSkeleton } from "../ui/skeletons";
-import { LoadError, useSawLoading, WebsiteCue } from "../ui/states";
-import { delivered, onScreen, refreshing, signedIn as isSignedIn, usePageStatus, useScreenWatch } from "../screen";
+import { LoadError, Notice, useSawLoading, WebsiteCue } from "../ui/states";
+import { delivered, onScreen, refreshing, signedIn as isSignedIn, usePageStatus, useScreenKey } from "../screen";
 
 /** For each comment, the ids of its ancestors (from the depths in page order) and how many replies it holds. */
-function threadOf(comments: WatchValue<unknown, CommentEntry | null>) {
+function threadOf(comments: readonly CommentEntry[]) {
   const ancestors = new Map<string, string[]>();
   const replies = new Map<string, number>();
   const path: { id: string; depth: number }[] = [];
-  for (const key of comments.order) {
-    const entry = comments.records[key];
-    if (!entry) continue;
+  for (const entry of comments) {
+    const key = entry.id;
     while (path.length > 0 && path[path.length - 1].depth >= entry.depth) path.pop();
     ancestors.set(key, path.map(parent => parent.id));
     for (const parent of path) replies.set(parent.id, (replies.get(parent.id) ?? 0) + 1);
@@ -32,11 +33,12 @@ function threadOf(comments: WatchValue<unknown, CommentEntry | null>) {
  */
 export function ItemScreen() {
   const page = usePageStatus();
-  const story = useScreenWatch<ItemHead>("item", "story");
-  const head = story.value;
-  const comments = useScreenWatch<unknown, CommentEntry | null>("item", "item.comments");
-  const more = useScreenWatch<MoreLink>("item", "more").value;
-  const rest = useScreenWatch<RestOfThread>("item", "rest").value;
+  const key = useScreenKey("item");
+  const story = useFeed<never, ItemValue>(FEEDS.item, key);
+  const head = story.value?.head ?? null;
+  const comments = useFeed<CommentEntry>(FEEDS.thread, key);
+  const more = story.value?.more ?? null;
+  const rest = story.value?.rest ?? null;
   const showRest = useCommand("showRest");
   const showCommentForm = useCommand("showCommentForm");
   const { viewWebsite } = useRouter();
@@ -47,7 +49,7 @@ export function ItemScreen() {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [target, setTarget] = useState<string | null>(null);
   const container = useRef<HTMLDivElement>(null);
-  const { ancestors, replies } = useMemo(() => threadOf(comments), [comments]);
+  const { ancestors, replies } = useMemo(() => threadOf(comments.items), [comments.items]);
   const signedIn = isSignedIn(page);
   const here = onScreen(page, "item");
   const data = here ? head : null;
@@ -91,16 +93,20 @@ export function ItemScreen() {
   const title = data?.comment && !data.story ? "Comment" : "Discussion";
   const headRow = <ScreenHead title={title} actions={<RefreshButton busy={busy} />} />;
 
+  // "No such item" only once this page published its head and it had none.
+  const missing = here && !failed && delivered(story) && !page.stale && page.status === "ready";
   if (!data) return <>
     {headRow}
-    {failed ? <LoadError error={page.error ?? story.error} site="Hacker News" /> : <ItemSkeleton />}
+    {failed ? <LoadError error={page.error ?? story.error} site="Hacker News" />
+      : missing ? <div className="screen"><Notice title="No such item"><p>Hacker News has no story or comment with this id.</p></Notice></div>
+      : <ItemSkeleton />}
   </>;
 
-  const keys = here ? comments.order : [];
-  const visible = keys.filter(key => !ancestors.get(key)?.some(parent => collapsed.has(parent)));
+  const entries = here ? comments.items : [];
+  const visible = entries.filter(entry => !ancestors.get(entry.id)?.some(parent => collapsed.has(parent)));
   const goto = `item?id=${id}`;
   // "No comments yet" only once this page's comments have been read; until then the heading waits.
-  const heading = keys.length > 0 ? "Comments" : here && delivered(comments) ? "No comments yet" : null;
+  const heading = entries.length > 0 ? "Comments" : here && delivered(comments) ? "No comments yet" : null;
 
   // Both actions open HN's own form or thread in this context, so they carry the website cue.
   const comment = () => void runComment(() => showCommentForm().then(result => {
@@ -130,11 +136,9 @@ export function ItemScreen() {
         </div>
         {heading && <h2 className="section-title">{heading}</h2>}
         {here && comments.status === "error" && <InlineError>Some comments couldn't be read.</InlineError>}
-        {visible.map(key => {
-          const entry = comments.records[key];
-          return entry && <CommentRow key={key} entry={entry} storyId={storyId} signedIn={signedIn}
-            collapsed={collapsed.has(key)} hidden={replies.get(key) ?? 0} onToggle={toggle} onLink={follow} />;
-        })}
+        {visible.map(entry => <CommentRow key={entry.id} entry={entry} storyId={storyId} signedIn={signedIn}
+          collapsed={collapsed.has(entry.id)} hidden={replies.get(entry.id) ?? 0} onToggle={toggle} onLink={follow} />)}
+        {here && comments.truncated && <p className="meta note">Some comments of this thread are too long to show here.</p>}
         {more && <div className="more"><button type="button" className="button secondary" disabled={page.stale} onClick={() => open(more.url)}>
           More comments
         </button></div>}

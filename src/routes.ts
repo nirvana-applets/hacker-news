@@ -1,5 +1,5 @@
 import type { UrlGuard } from "@nirvanacp/sdk/page";
-import type { RouterRoute } from "@nirvanacp/sdk/react";
+import type { RouterRoute } from "@nirvanacp/sdk/router";
 
 const HN = { reader: "ready.hn" };
 const FEED = { screen: "feed", ready: HN };
@@ -10,7 +10,8 @@ const INFO = { screen: "info", ready: { reader: "ready.info" } };
  * URL renders its screen. A URL without a route shows the website in the same session.
  */
 export const ROUTES: RouterRoute[] = [
-  { id: "account", pattern: "/news", query: ["account"], screen: "me", context: "me", ready: HN, requiresAccount: true },
+  // An old Me link (`/news?account=1`) still opens Me; the Me tab itself is an applet screen.
+  { id: "account", pattern: "/news", query: ["account"], screen: "me", context: "primary", ready: HN, requiresAccount: true },
   { id: "search", pattern: "/", query: ["query"], screen: "results", context: "primary", ready: { reader: "ready.search" } },
   { id: "home", pattern: "/", context: "primary", ...FEED },
   { id: "news", pattern: "/news", context: "primary", ...FEED },
@@ -26,12 +27,12 @@ export const ROUTES: RouterRoute[] = [
   { id: "guidelines", pattern: "/newsguidelines.html", ...INFO },
   { id: "lists", pattern: "/lists", ...INFO },
   { id: "leaders", pattern: "/leaders", ...INFO },
-  { id: "submit", pattern: "/submit", screen: "post", context: "post", ready: { reader: "ready.submit" }, requiresAccount: true },
+  { id: "submit", pattern: "/submit", screen: "post", context: "primary", ready: { reader: "ready.submit" }, requiresAccount: true },
   { id: "submit-result", pattern: "/r", screen: "post", ready: { reader: "ready.submit" }, requiresAccount: true },
 ];
 
-/** Screens with no website page. */
-export const OVERLAY_SCREENS = ["search", "saved", "categories", "save"];
+/** Screens with no website page. Post and Me hold their state in the applet and use HN's pages only to act. */
+export const OVERLAY_SCREENS = ["search", "saved", "categories", "save", "post", "me"];
 
 /** HN's login page for a URL that needs the account; it returns to the URL afterwards. */
 export function signInUrl(url: string) {
