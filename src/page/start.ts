@@ -31,6 +31,8 @@ export const feedReaders = {
 export function start(page: PageRuntime) {
   page.net.block({ types: ["image", "font"] });
   const origin = page.location.origin;
+  // The search site shows no HN top bar, so it publishes no session: the session feed keeps the
+  // account the last HN page showed.
   if (origin === SEARCH_ORIGIN) {
     startSearch(page);
     return;
@@ -53,6 +55,8 @@ export function start(page: PageRuntime) {
     read(doc);
     const main = doc.querySelector("#hnmain");
     if (observer || !main) return;
+    // This observer stays for the page's life on purpose: HN changes a page in place for votes,
+    // collapsed comments and the like, and the feeds must follow. See decision-0025.
     observer = new MutationObserver(() => {
       clearTimeout(pending);
       pending = setTimeout(() => read(doc), 150);

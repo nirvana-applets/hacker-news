@@ -131,6 +131,16 @@ export function startSearch(page: PageRuntime) {
   let pending: ReturnType<typeof setTimeout> | undefined;
 
   const current = () => searchOf(page.location.href);
+  const currentKey = () => {
+    const search = current();
+    return search ? searchKey(search.query, search.type, search.sort, search.page) : null;
+  };
+  /** Responses come through the tap, so the drawn page is no longer read. */
+  const stopObserving = () => {
+    observer?.disconnect();
+    observer = null;
+    clearTimeout(pending);
+  };
 
   page.net.tap(TAP_PATTERNS, response => {
     if (response.status !== 200) return;
@@ -149,6 +159,7 @@ export function startSearch(page: PageRuntime) {
     const pages = count(result.nbPages);
     const next = pages !== null && pageNumber + 1 < pages ? searchUrl({ ...search, query, page: pageNumber + 1 }) : null;
     tapped.add(key);
+    stopObserving();
     publish(page, key, hits, {
       total: n === null ? null : `${n.toLocaleString("en-US")} result${n === 1 ? "" : "s"}`,
       more: next ? { url: next } : null,
@@ -157,10 +168,8 @@ export function startSearch(page: PageRuntime) {
 
   /** Reads the drawn results of the search in the URL, unless a response already filled it. */
   function readDom() {
-    const search = current();
-    if (!search) return;
-    const key = searchKey(search.query, search.type, search.sort, search.page);
-    if (tapped.has(key)) return;
+    const key = currentKey();
+    if (!key || tapped.has(key)) return;
     const shows = doc.querySelector(".SearchResults article.Story, .SearchResults .NoResults");
     if (!shows) return;
     const hits = [...doc.querySelectorAll(".SearchResults article.Story")].flatMap(article => {
@@ -177,6 +186,8 @@ export function startSearch(page: PageRuntime) {
 
   /** From now on the drawn results publish as they change, until a response fills the search. */
   function fallBack() {
+    const key = currentKey();
+    if (key && tapped.has(key)) return;
     readDom();
     if (observer || !doc.body) return;
     observer = new MutationObserver(() => {
