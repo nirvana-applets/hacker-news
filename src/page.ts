@@ -8,6 +8,7 @@ import { hnPage, loginForm, setVoted } from "./adapter/read.ts";
 import { results, searchMore, searchReady, total } from "./adapter/search.ts";
 import { form, setField, submit, submitAccount, submitReady } from "./adapter/submit.ts";
 import { profile } from "./adapter/user.ts";
+import { feedReaders, start } from "./page/start.ts";
 
 /**
  * What the page shows about the account: the name while signed in, `false` while signed out and
@@ -25,11 +26,15 @@ export function accountEvidence(doc: Document): string | false | null {
 }
 
 /**
- * The page module: readers the screens watch and commands they invoke. Every reader reads only
- * the page it runs in; HN's own links and forms carry the account's tokens, which never leave it.
+ * The page module: the feeds `start` publishes from each page, the value readers the router and
+ * the account watch read, and the commands the screens invoke. Every read stays inside the page
+ * it runs in; HN's own links and forms carry the account's tokens, which never leave it. The DOM
+ * readers after the feeds are the ones the adapter tests read.
  */
 export default definePageModule({
+  start,
   readers: {
+    ...feedReaders,
     "ready.hn": value(hnPage),
     "ready.info": value(infoReady),
     "ready.submit": value(submitReady),
