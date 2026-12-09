@@ -142,3 +142,39 @@
 - Choice and rationale: `shell.icon` is [assets/icon.png](../assets/icon.png), 512 × 512: Y Combinator's favicon (the white Y on an orange `#ff6600` tile, from news.ycombinator.com's `y18.svg`), as a rounded tile with a soft shadow, centered on the website's ember gradient (`#e8ba5c`, `#d8673f` 45 %, `#a0322f` 75 %, `#4e1430`) running from the top left to the bottom right. The icon is opaque, so the accent no longer shows behind it. The gradient keeps the applets recognizable as one family; the favicon makes each one recognizable as its site. The mark is the site owner's trademark: before a public release, check that the store's and the owner's brand rules allow it.
 - Evidence and supersession: [icon](../assets/icon.png), [manifest](../applet.json). Supersedes earlier icon choices where they differ.
 
+
+## decision-0024: One website context; Post and Me are applet screens
+
+- Date and origin: 2026-12-10; the native-feel architecture plan (work packages HN1 and HN2), with details chosen by the agent.
+- Choice and rationale: the manifest keeps only the `primary` context. Search, Post, Saved and Me open as overlay roots from the tab bar; Post keeps its draft in the applet (local storage until sent or discarded) and Me shows the `session` feed, so neither needs a website context of its own. The `account`, `submit` and `submit-result` routes stay as fallbacks, so HN's `/news?account=1`, `/submit` and `/r` URLs still draw the Me and Post screens when the context reaches them. Sending a post borrows `primary`: it opens HN's form there, posts it, and then returns the context to the page it showed before (Back over the steps it added, or a replace), so Home never lands on `/submit`. HN's bare login page counts as ready and as signed out, so Post stops at once and offers Sign in. Sign in from Post replaces the context's page with HN's login page, which returns to that page; once HN shows the account, the shell opens the Post tab again with the draft. When HN shows another account, or none, the data layer closes every keyed store, forgets the context's kept pages and bumps an epoch the screens read, so no screen shows the last account's votes or lists. Journeys: Post, sign-in from Post, Me, sign out, Home after a post.
+- Evidence and supersession: [manifest](../applet.json), [routes](../src/routes.ts), [actions](../src/data/actions.ts) `sendPost`, [data layer](../src/data/index.ts) `epoch`, `afterSignIn`, [app](../src/app.tsx) `useResumeAfterSignIn`, [Post](../src/screens/post.tsx). Supersedes the `post` and `me` contexts of earlier versions.
+
+## decision-0025: The page publishes feeds and keeps one observer on HN's layout
+
+- Date and origin: 2026-12-10; the native-feel architecture plan (HN1), with the observer kept by agent choice.
+- Choice and rationale: the page module's `start` parses each HN page once its document is ready and publishes it as keyed feeds (names in [src/shared/feeds.ts](../src/shared/feeds.ts)); the screens read only these feeds through the data layer. A debounced (150 ms) observer of HN's `#hnmain` stays attached for the page's life, because HN changes a page in place for votes, collapsed comments and similar class changes, and the feeds must follow; publishing never changes the DOM, so it cannot loop. On HN's search site the results come from Algolia's JSON (`net.tap`); the drawn results are read only when no response filled the search within 3 seconds or the engine cannot tap, and that observer disconnects once a response fills a search. The search site shows no top bar, so it publishes no session and the session keeps the account the last HN page showed.
+- Evidence and supersession: [start](../src/page/start.ts), [HN pages](../src/page/hn.ts), [search](../src/page/search.ts). None superseded.
+
+## decision-0026: More opens the next page as its own page
+
+- Date and origin: 2026-12-10; agent choice.
+- Choice and rationale: each HN list page is its own URL and its own page key, so More shows page 2 as a new list in the same context, with Back returning to page 1 at its scroll position. Rows are not appended across pages, so a story that moved from page 1 to page 2 between loads can show on both, as on HN. Journeys: Home's feeds, profile lists.
+- Evidence and supersession: [feed](../src/screens/feed.tsx), [page keys](../src/shared/feeds.ts) `pageKey`. None superseded.
+
+## decision-0027: The shipped page module holds only feeds, readiness, account and commands
+
+- Date and origin: 2026-12-10; agent choice following a review of the HN2 change.
+- Choice and rationale: `build.page` names [src/page/module.ts](../src/page/module.ts), which registers the feed readers, the `ready.*` readers, `account`, `signedOut` and the commands, so `check` reports no `list()` or `one()` reader. [src/page.ts](../src/page.ts) adds the adapter's DOM readers to that module for the adapter tests only and is not shipped. HN's bare "No such item." or "No such user." page has no layout table, so the item and user routes wait for `ready.item`, which accepts it, and their screens say the item or user does not exist.
+- Evidence and supersession: [manifest](../applet.json) `build.page`, [routes](../src/routes.ts), [adapter tests](../test/adapter.test.mjs). Supersedes the module location in decision-0009.
+
+## decision-0028: Only Home's first pages and the account persist
+
+- Date and origin: 2026-12-10; agent choice following a review of the HN2 change.
+- Choice and rationale: the `list.stories`, `list.comments` and `list.paging` stores persist only for Home's feeds (`/`, `/news`, `/newest`, `/front`, `/newcomments`, `/ask`, `/show`, `/jobs`), and the `session` store persists; threads, profiles and other lists reload. Genesis bounds what persists at 4 MiB per applet, dropping the least recently used first, and at 7 days. Journeys: cold start, account change.
+- Evidence and supersession: [data layer](../src/data/index.ts) `PERSISTED_KEYS`. Narrows decision-0017.
+
+## decision-0029: A thread publishes the comments that fit one publish
+
+- Date and origin: 2026-12-10; agent choice following a review of the HN1 change.
+- Choice and rationale: the page publishes at most 200 comments of a thread, and only as many as fit 190,000 bytes of JSON, below the platform's 200,000-byte publish limit, so the platform never trims a thread. The rest is counted from the last comment published, and Read N more comments scrolls HN's page to the comment after it. Journeys: busy threads.
+- Evidence and supersession: [item adapter](../src/adapter/item.ts) `threadOf`, `showRest`. Refines decision-0008.
