@@ -2,18 +2,17 @@ import type { PageRecordInput, PageRuntime } from "@nirvanacp/sdk/page";
 import { accountProfile } from "../adapter/account.ts";
 import { feedComments, more, stories } from "../adapter/feed.ts";
 import { sections } from "../adapter/info.ts";
-import { head, rest } from "../adapter/item.ts";
-import { comment, loginForm, moreLink } from "../adapter/read.ts";
+import { head, threadOf } from "../adapter/item.ts";
+import { loginForm, moreLink } from "../adapter/read.ts";
 import { FORM, form } from "../adapter/submit.ts";
 import { profile } from "../adapter/user.ts";
 import { FEEDS, THREAD_MAX, type ItemValue, type PagingValue, type SessionValue } from "../shared/feeds.ts";
 
 /** The records of rows that read; a row that does not read, or repeats a key, is left out. */
-function records<T>(rows: Iterable<Element>, read: (row: Element) => T | null, limit = Infinity): PageRecordInput[] {
+function records<T>(rows: Iterable<Element>, read: (row: Element) => T | null): PageRecordInput[] {
   const out: PageRecordInput[] = [];
   const seen = new Set<string>();
   for (const row of rows) {
-    if (out.length >= limit) break;
     const value = read(row);
     if (value === null || !row.id || seen.has(row.id)) continue;
     seen.add(row.id);
@@ -52,14 +51,16 @@ export function publishHn(page: PageRuntime, doc: Document, key: string) {
   if (path === "/item") {
     const table = doc.querySelector("table.fatitem");
     const tree = doc.querySelector("table.comment-tree");
+    // Exactly the comments that fit one publish, so the platform never trims the thread and the
+    // rest is counted from the last comment shown.
+    const thread = tree ? threadOf(tree, THREAD_MAX) : { comments: [], rest: null };
     const value: ItemValue = {
       head: table ? head.read(table) : null,
-      rest: tree ? rest.read(tree) : null,
+      rest: thread.rest,
       more: moreOf(doc),
     };
     page.feed(FEEDS.item, key).set(value);
-    const rows = tree ? tree.querySelectorAll("tr.athing.comtr") : [];
-    page.feed(FEEDS.thread, key).publish(records(rows, row => comment(row), THREAD_MAX), { complete: value.more === null && value.rest === null });
+    page.feed(FEEDS.thread, key).publish(thread.comments, { complete: value.more === null && value.rest === null });
     return;
   }
   if (path === "/user") {

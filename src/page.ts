@@ -54,7 +54,7 @@ export default definePageModule({
   commands: {
     setVoted: ({ document }, args) => setVoted(document, args),
     loadMore: () => loadMore(),
-    showRest: ({ document }) => showRest(document),
+    showRest: ({ document }, args) => showRest(document, args),
     showCommentForm: ({ document }) => showCommentForm(document),
     setField: ({ document }, args) => setField(document, args),
     submit: ({ document }) => submit(document),

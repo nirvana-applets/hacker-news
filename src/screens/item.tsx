@@ -113,7 +113,7 @@ export function ItemScreen() {
     if (result.outcome === "failed") show({ text: "Couldn't open the comment form. Try again." });
     else viewWebsite();
   }, () => show({ text: "Couldn't open the comment form. Try again." })));
-  const readRest = () => void runRest(() => showRest().then(result => {
+  const readRest = () => void runRest(() => showRest({ after: rest?.after ?? null }).then(result => {
     if (result.outcome === "failed") show({ text: "Couldn't open the rest of the thread. Try again." });
     else viewWebsite();
   }, () => show({ text: "Couldn't open the rest of the thread. Try again." })));
@@ -138,7 +138,6 @@ export function ItemScreen() {
         {here && comments.status === "error" && <InlineError>Some comments couldn't be read.</InlineError>}
         {visible.map(entry => <CommentRow key={entry.id} entry={entry} storyId={storyId} signedIn={signedIn}
           collapsed={collapsed.has(entry.id)} hidden={replies.get(entry.id) ?? 0} onToggle={toggle} onLink={follow} />)}
-        {here && comments.truncated && <p className="meta note">Some comments of this thread are too long to show here.</p>}
         {more && <div className="more"><button type="button" className="button secondary" disabled={page.stale} onClick={() => open(more.url)}>
           More comments
         </button></div>}

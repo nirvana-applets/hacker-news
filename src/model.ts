@@ -61,9 +61,10 @@ export interface MoreLink {
   url: string;
 }
 
-/** The comments of a busy thread that stay on HN's page (see `SHOWN_COMMENTS`). */
+/** The comments of a busy thread that stay on HN's page (see `threadOf`): those after the comment `after` names, or all when null. */
 export interface RestOfThread {
   count: number;
+  after: string | null;
 }
 
 export interface UserData {
