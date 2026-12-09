@@ -9,8 +9,13 @@ export type { Draft, DraftValue } from "./draft.ts";
 /** The applet has one website context; every feed comes from its page. */
 export const CONTEXT = "primary";
 
-/** Feeds whose watches persist, so the last copy shows at once on the next start. */
-const PERSISTED = new Set<string>([FEEDS.stories, FEEDS.comments, FEEDS.paging, FEEDS.session]);
+/**
+ * Keyed feeds whose watches persist, so the last copy shows at once on the next start: only the
+ * first page of each Home feed, plus the session. Threads, profiles and other lists reload; the
+ * host bounds what persists (per applet, least recently used first, and by age).
+ */
+const PERSISTED = new Set<string>([FEEDS.stories, FEEDS.comments, FEEDS.paging]);
+const PERSISTED_KEYS = new Set<string>(["/", "/news", "/newest", "/front", "/newcomments", "/ask", "/show", "/jobs"]);
 
 /** How many keyed stores stay open; the least recently used closes past it. */
 const OPEN_MAX = 40;
@@ -72,7 +77,7 @@ export function createAppData(genesis: Genesis): AppData {
       const id = watchId(name, key);
       let store = open.get(id);
       if (store) open.delete(id);
-      else store = feedStore<R, V>(context, name, { key, id, persist: PERSISTED.has(name), scheduler });
+      else store = feedStore<R, V>(context, name, { key, id, persist: PERSISTED.has(name) && PERSISTED_KEYS.has(key), scheduler });
       open.set(id, store);
       while (open.size > OPEN_MAX) {
         const [oldest, closing] = open.entries().next().value!;
