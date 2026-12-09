@@ -17,5 +17,7 @@ export function useData(): AppData {
  */
 export function useFeed<R = unknown, V = unknown>(name: string, key: string | null): FeedSnapshot<R, V> {
   const data = useData();
+  // A new account closed the stores: read again, from fresh ones.
+  useStore(data.epoch);
   return useStore(key ? data.feed<R, V>(name, key) : EMPTY_STORE) as FeedSnapshot<R, V>;
 }

@@ -31,6 +31,11 @@ export interface AppData {
   session: FeedStore<never, SessionValue>;
   /** The Post draft, held in the applet until it is sent. */
   draft: Draft;
+  /**
+   * Bumped when HN shows another account (or none) than before: every keyed store closed, so
+   * screens reading `feed` open fresh ones and never show the last account's votes or lists.
+   */
+  epoch: Store<number>;
   close(): void;
 }
 
@@ -41,6 +46,26 @@ export function createAppData(genesis: Genesis): AppData {
   const open = new Map<string, FeedStore<any, any>>();
   const session = feedStore<never, SessionValue>(context, FEEDS.session, { persist: true, scheduler });
   const draft = createDraft();
+
+  // The account the data in the stores belongs to: the kept session at first, then what HN shows.
+  const nameOf = (value: SessionValue | null) => (value === null ? null : value === false ? false : value.name);
+  let account = nameOf(session.getSnapshot().value);
+  let epoch = 0;
+  const epochListeners = new Set<() => void>();
+  const unwatchSession = session.subscribe(() => {
+    const snapshot = session.getSnapshot();
+    const now = nameOf(snapshot.value);
+    if (snapshot.status !== "ready" || now === null || now === account) return;
+    const changed = account !== null;
+    account = now;
+    if (!changed) return;
+    for (const store of open.values()) store.close();
+    open.clear();
+    // Drops the copies Genesis and the watches kept of the last account's pages, the persisted ones too.
+    context.forget({ keepInputs: true });
+    epoch += 1;
+    for (const listener of epochListeners) listener();
+  });
 
   return {
     feed<R, V>(name: string, key: string) {
@@ -58,7 +83,12 @@ export function createAppData(genesis: Genesis): AppData {
     },
     session,
     draft,
+    epoch: {
+      subscribe(listener) { epochListeners.add(listener); return () => epochListeners.delete(listener); },
+      getSnapshot: () => epoch,
+    },
     close() {
+      unwatchSession();
       for (const store of open.values()) store.close();
       open.clear();
       session.close();
