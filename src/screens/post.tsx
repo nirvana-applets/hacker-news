@@ -11,7 +11,10 @@ import { useData } from "../ui/data";
 
 type Sent = "accepted" | "unknown" | null;
 
-/** HN's login page for Post: it returns to the page the context showed, where Post opens again. */
+/**
+ * HN's login page for Post. It replaces the page the context showed and returns to it, so HN never
+ * lands on its submit form as a routed page; the shell then opens the Post tab again.
+ */
 function signInFrom(url: string | undefined) {
   let path = "news";
   try {
@@ -68,6 +71,8 @@ export function PostScreen() {
   });
 
   const signIn = () => {
+    data.afterSignIn.screen = "post";
+    data.afterSignIn.seen = false;
     navigate({ url: signInFrom(genesis.context(CONTEXT).state.url), context: CONTEXT, mode: "replace" });
   };
   const reset = () => { data.draft.clear(); setSent(null); };

@@ -41,6 +41,11 @@ export interface AppData {
    * screens reading `feed` open fresh ones and never show the last account's votes or lists.
    */
   epoch: Store<number>;
+  /**
+   * The applet screen to open once HN's login page signed the person in: Post's Sign in sets it
+   * (`seen` once the context showed `/login`), the shell opens it and clears it.
+   */
+  afterSignIn: { screen: string | null; seen: boolean };
   close(): void;
 }
 
@@ -88,6 +93,7 @@ export function createAppData(genesis: Genesis): AppData {
     },
     session,
     draft,
+    afterSignIn: { screen: null, seen: false },
     epoch: {
       subscribe(listener) { epochListeners.add(listener); return () => epochListeners.delete(listener); },
       getSnapshot: () => epoch,

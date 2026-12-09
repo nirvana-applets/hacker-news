@@ -1,4 +1,4 @@
-import { useRef, type ComponentType } from "react";
+import { useEffect, useRef, type ComponentType } from "react";
 import { useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
 import { ToastProvider, ToastRegion } from "./ui/feedback";
 import { Icon, type IconName } from "./ui/icons";
@@ -14,6 +14,8 @@ import { SavedScreen } from "./screens/saved";
 import { ResultsScreen, SearchScreen } from "./screens/search";
 import { UserScreen } from "./screens/user";
 import { useForgetOnSignOut } from "./screen";
+import { CONTEXT } from "./data/index";
+import { useData } from "./ui/data";
 
 const SCREENS: Record<string, ComponentType> = {
   feed: FeedScreen, item: ItemScreen, user: UserScreen, info: InfoScreen, search: SearchScreen, results: ResultsScreen,
@@ -52,9 +54,32 @@ function isTabRoot(screen: CurrentScreen | null, url: string | null, depth: numb
   }
 }
 
+/**
+ * Opens the screen that sent the person to HN's login page (Post) once HN signed them in and left
+ * `/login`; drops it when HN still shows no account.
+ */
+function useResumeAfterSignIn() {
+  const data = useData();
+  const { status, navigate } = useRouter();
+  const page = status(CONTEXT);
+  let path: string | null = null;
+  try { path = new URL(page.url).pathname; } catch { /* no page yet */ }
+  useEffect(() => {
+    const after = data.afterSignIn;
+    if (!after.screen || path === null) return;
+    if (path === "/login") { after.seen = true; return; }
+    if (!after.seen || page.signedIn === undefined || page.status !== "ready") return;
+    const screen = after.screen;
+    after.screen = null;
+    after.seen = false;
+    if (page.signedIn) navigate({ screen, mode: "root" });
+  }, [data, navigate, path, page.signedIn, page.status]);
+}
+
 function Shell() {
   const { screen, active, state, select, navigate, status } = useRouter();
   useForgetOnSignOut(status(active).signedIn);
+  useResumeAfterSignIn();
   const layer = useRef<HTMLDivElement>(null);
   const overlay = state.overlay;
   const depth = overlay.length;
