@@ -4,7 +4,7 @@ import { accountProfile, signOut } from "./adapter/account.ts";
 import { loadMore, more, stories } from "./adapter/feed.ts";
 import { infoAccount, infoReady, sections } from "./adapter/info.ts";
 import { head, itemComments, rest, showCommentForm, showRest } from "./adapter/item.ts";
-import { hnPage, loginForm, setVoted } from "./adapter/read.ts";
+import { entityPage, hnPage, loginForm, setVoted } from "./adapter/read.ts";
 import { searchReady } from "./adapter/search.ts";
 import { form, setField, submit, submitAccount, submitReady } from "./adapter/submit.ts";
 import { profile } from "./adapter/user.ts";
@@ -36,6 +36,7 @@ export default definePageModule({
   readers: {
     ...feedReaders,
     "ready.hn": value(hnPage),
+    "ready.item": value(entityPage),
     "ready.info": value(infoReady),
     "ready.submit": value(submitReady),
     "ready.search": value(searchReady),

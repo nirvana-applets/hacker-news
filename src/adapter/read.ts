@@ -36,6 +36,13 @@ const userOf = (head: Element | null) =>
 /** Positive evidence for every HN page: the document is parsed and HN's layout table exists. */
 export const hnPage = (doc: Document) => doc.readyState !== "loading" && doc.querySelector("#hnmain") !== null;
 
+/** HN's bare answer for a missing item or user: no layout table, only "No such item." or "No such user." */
+export const missingPage = (doc: Document) =>
+  doc.readyState !== "loading" && doc.querySelector("#hnmain") === null && /^No such /.test(doc.body?.textContent?.trim() ?? "");
+
+/** An item or profile page is ready: HN's layout, or its bare "No such" answer. */
+export const entityPage = (doc: Document) => hnPage(doc) || missingPage(doc);
+
 /**
  * HN's login form: the `/login` page, and the bare page HN serves instead of a page that needs the
  * account (Submit, Hidden, Upvoted) once the session has ended. Only a signed-out page shows it.

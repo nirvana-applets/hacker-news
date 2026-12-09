@@ -3,7 +3,7 @@ import { accountProfile } from "../adapter/account.ts";
 import { feedComments, more, stories } from "../adapter/feed.ts";
 import { sections } from "../adapter/info.ts";
 import { head, threadOf } from "../adapter/item.ts";
-import { loginForm, moreLink } from "../adapter/read.ts";
+import { entityPage, loginForm, moreLink } from "../adapter/read.ts";
 import { FORM, form } from "../adapter/submit.ts";
 import { profile } from "../adapter/user.ts";
 import { FEEDS, THREAD_MAX, type ItemValue, type PagingValue, type SessionValue } from "../shared/feeds.ts";
@@ -48,6 +48,9 @@ export function publishHn(page: PageRuntime, doc: Document, key: string) {
   const session = sessionOf(doc);
   if (session !== null) page.feed(FEEDS.session).set(session);
 
+  // An item or profile publishes once HN's layout or its bare "No such" answer is there; a
+  // missing one publishes nothing, so the screen can say so.
+  if ((path === "/item" || path === "/user") && !entityPage(doc)) return;
   if (path === "/item") {
     const table = doc.querySelector("table.fatitem");
     const tree = doc.querySelector("table.comment-tree");

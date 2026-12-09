@@ -2,6 +2,8 @@ import type { UrlGuard } from "@nirvanacp/sdk/page";
 import type { RouterRoute } from "@nirvanacp/sdk/router";
 
 const HN = { reader: "ready.hn" };
+/** An item or profile: HN's layout, or HN's bare "No such item." or "No such user." answer. */
+const ENTITY = { reader: "ready.item" };
 const FEED = { screen: "feed", ready: HN };
 const INFO = { screen: "info", ready: { reader: "ready.info" } };
 
@@ -20,8 +22,8 @@ export const ROUTES: RouterRoute[] = [
   ...["submitted", "threads", "favorites"].map(id => ({ id, pattern: `/${id}`, query: ["id"], ...FEED })),
   // HN shows a signed-out person its login form for these lists.
   ...["hidden", "upvoted"].map(id => ({ id, pattern: `/${id}`, query: ["id"], ...FEED, requiresAccount: true })),
-  { id: "item", pattern: "/item", query: ["id"], screen: "item", ready: HN },
-  { id: "user", pattern: "/user", query: ["id"], screen: "user", ready: HN },
+  { id: "item", pattern: "/item", query: ["id"], screen: "item", ready: ENTITY },
+  { id: "user", pattern: "/user", query: ["id"], screen: "user", ready: ENTITY },
   { id: "formatdoc", pattern: "/formatdoc", ...INFO },
   { id: "faq", pattern: "/newsfaq.html", ...INFO },
   { id: "guidelines", pattern: "/newsguidelines.html", ...INFO },
