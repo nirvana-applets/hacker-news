@@ -7,8 +7,10 @@ import { useBusy, useToast } from "../ui/feedback";
 import { PageScroller, ScreenHead, useOpenUrl } from "../ui/frame";
 import { Icon } from "../ui/icons";
 import { AccountSkeleton } from "../ui/skeletons";
-import { Notice, useSawLoading } from "../ui/states";
+import { LoadError, Notice, useSawLoading } from "../ui/states";
 import { useData } from "../ui/data";
+import { CONTEXT } from "../data/index";
+import { dataOf, usePageStatus, viewOf } from "../screen";
 
 /**
  * The Me tab, an applet screen. It shows the account HN's top bar showed last (the `session`
@@ -26,7 +28,10 @@ export function MeScreen() {
   const [failed, setFailed] = useState(false);
   const data = session.value || null;
   const signedOut = session.value === false;
-  const fadeIn = useSawLoading(!data && !signedOut);
+  const page = usePageStatus(CONTEXT);
+  // HN's page failed before any top bar came: the standard error with Retry, not a skeleton forever.
+  const failedToLoad = !data && !signedOut && viewOf(page, [dataOf(true, session)]) === "error";
+  const fadeIn = useSawLoading(!data && !signedOut && !failedToLoad);
 
   const leave = () => void runLeave(async () => {
     setFailed(false);
@@ -56,6 +61,7 @@ export function MeScreen() {
           {about}
         </div>
       </PageScroller>
+      : failedToLoad ? <LoadError error={page.error ?? session.error} site="Hacker News" />
       : !data ? <AccountSkeleton />
       : <PageScroller busy={false} pull={false}>
         <div className={fadeIn ? "reveal" : undefined}>
