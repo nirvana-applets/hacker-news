@@ -85,8 +85,9 @@ a, button { overflow-wrap: anywhere; }
 .screen-head .eyebrow { margin: 0; }
 .screen-head .icon-button { color: var(--ink-2); }
 .head-chips { flex: 1; min-width: 0; margin: 0 0 0 calc(-1 * var(--edge)); padding: 8px 4px 8px var(--edge); }
-/* The chips scroll sideways under a short fade, so a cut chip reads as more to scroll, not a clipped control. */
-.head-chips { padding-right: 20px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+/* While more chips lie to the right, a short fade marks the cut chip as more to scroll, not a clipped control. */
+.head-chips { padding-right: 20px; }
+.head-chips.more { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
 .eyebrow { margin: 12px 0 0; color: var(--ink-2); font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; }
 .section-title { font-size: 1rem; margin: 20px 0 4px; }
 .meta { margin: 2px 0 0; color: var(--ink-2); font-size: .8rem; line-height: 1.45; }

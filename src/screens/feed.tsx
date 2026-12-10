@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { useCommand, usePending, useRouter } from "@nirvanacp/sdk/react";
 import { ORIGIN, type CommentEntry, type Story } from "../model";
 import { FEEDS, type PagingValue } from "../shared/feeds";
@@ -21,6 +22,32 @@ const HOME_FEEDS = [
   { label: "Show", paths: ["/show"] },
   { label: "Jobs", paths: ["/jobs"] },
 ];
+
+type HomeFeed = typeof HOME_FEEDS[number];
+
+/** The Home feed chips. The fade shows only while more chips lie to the right, and the chosen chip scrolls into view. */
+function FeedChips({ chosen, choose }: { chosen: HomeFeed; choose: (feed: HomeFeed) => void }) {
+  const row = useRef<HTMLElement>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const nav = row.current;
+    if (!nav) return;
+    const measure = () => setMore(nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 2);
+    const picked = nav.querySelector<HTMLElement>("[aria-pressed=true]");
+    if (picked) {
+      const box = nav.getBoundingClientRect(), chip = picked.getBoundingClientRect();
+      const left = chip.left - box.left + nav.scrollLeft, right = left + chip.width;
+      if (left < nav.scrollLeft || right > nav.scrollLeft + nav.clientWidth - 24) nav.scrollLeft = Math.max(0, right - nav.clientWidth + 32);
+    }
+    measure();
+    nav.addEventListener("scroll", measure, { passive: true });
+    window.addEventListener("resize", measure);
+    return () => { nav.removeEventListener("scroll", measure); window.removeEventListener("resize", measure); };
+  }, [chosen]);
+  return <nav ref={row} className={more ? "chips head-chips more" : "chips head-chips"} aria-label="Feeds">{HOME_FEEDS.map(feed =>
+    <button type="button" key={feed.label} className="chip" aria-pressed={feed === chosen}
+      onClick={() => feed !== chosen && choose(feed)}>{feed.label}</button>)}</nav>;
+}
 
 /** The Home feed a URL shows, or null for any other list. */
 export function homeFeedOf(url: string | null) {
@@ -74,9 +101,7 @@ export function FeedScreen() {
 
   const head = chosen
     ? <ScreenHead actions={<RefreshButton busy={busy} />}>
-        <nav className="chips head-chips" aria-label="Feeds">{HOME_FEEDS.map(feed => <button type="button" key={feed.label} className="chip"
-          aria-pressed={feed === chosen}
-          onClick={() => feed !== chosen && navigate({ url: ORIGIN + feed.paths[0], mode: "replace" })}>{feed.label}</button>)}</nav>
+        <FeedChips chosen={chosen} choose={feed => navigate({ url: ORIGIN + feed.paths[0], mode: "replace" })} />
       </ScreenHead>
     : <ScreenHead title={TITLES[path] ?? "Hacker News"} actions={<RefreshButton busy={busy} />} />;
 
