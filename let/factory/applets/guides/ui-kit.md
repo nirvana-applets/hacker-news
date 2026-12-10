@@ -2,7 +2,7 @@
 
 The `create` templates start with plain text notices and a few color tokens. A native-feeling applet needs more before its first screen: motion tokens, skeletons that shimmer, a screen stack that animates screen changes, toasts with Undo, a delayed progress bar, buttons that stay busy long enough to be seen, a website cue and pull to refresh. This guide gives that foundation as code to copy into `src/`. The code is React with the router helper and is the shape the bundled applets were verified with on a device; with another framework, port the same behavior ([frameworks](frameworks.md)).
 
-Copy the foundation before writing the first screen, then change the tokens to the product's look. Keep the behavior: each piece implements a rule from [native feel](native-feel.md), [motion](motion.md), [presentation](presentation.md) or [defaults](defaults.md), and a replacement must keep the same behavior. An existing applet that already has equivalents keeps its own; add only the missing pieces.
+Copy the foundation before writing the first screen, then change the tokens to the product's look. Keep the behavior: each piece implements a rule from [native feel](native-feel.md), and a replacement must keep the same behavior. An existing applet that already has equivalents keeps its own; add only the missing pieces.
 
 | File | Contents |
 | --- | --- |
@@ -12,7 +12,7 @@ Copy the foundation before writing the first screen, then change the tokens to t
 | [`src/ui/pull.tsx`](#pull-to-refresh) | `usePullToRefresh` and `PullIndicator` |
 | [`src/app.tsx`](#wiring) | The shell that wires the screen stack, the tabs and the toast region |
 
-Screen motion is not copied: `ScreenStack` and `SheetHost` from `@nirvanacp/sdk/react` keep the screens under the front one mounted and animate push, pop, tabs, sheets, drawers, modals and viewers ([motion](motion.md#the-screen-stack)).
+Screen motion is not copied: `ScreenStack` and `SheetHost` from `@nirvanacp/sdk/react` keep the screens under the front one mounted and animate push, pop, tabs, sheets, drawers, modals and viewers ([motion](native-feel.md#the-screen-stack)).
 
 ## Theme
 
@@ -107,7 +107,7 @@ img { display: block; max-width: 100%; height: auto; } /* width and height attri
 /* Skeletons fade in after a moment, so fast loads never flash, then shimmer.
    Only .sk paints and animates; shape classes set size only, so no selector can outrank the shimmer.
    The shine is a pseudo-element moved by transform, which the compositor runs without repainting. */
-.skeleton { animation: fade .2s .12s both; }
+.skeleton { animation: fade .2s .25s both; }
 .sk { position: relative; display: block; overflow: hidden; border-radius: 6px; background: var(--skeleton); }
 .sk::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, var(--shimmer), transparent); transform: translateX(-100%); animation: shimmer 1.4s linear infinite; }
 .sk-line { height: 12px; }
@@ -143,14 +143,15 @@ img { display: block; max-width: 100%; height: auto; } /* width and height attri
 .pull-indicator { position: absolute; top: -44px; left: 50%; z-index: 3; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--canvas); color: var(--ink-3); box-shadow: 0 2px 8px rgba(0, 0, 0, .18); pointer-events: none; }
 .pull-indicator.armed, .pull-indicator.active { color: var(--accent); }
 .pull-indicator.active { transition: transform .25s var(--ease-out); }
+.pull-indicator span { display: block; width: 22px; height: 22px; transform: rotate(var(--turn, 0deg)); }
 .pull-indicator.active span { animation: spin .8s linear infinite; }
-.pull-indicator svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.pull-indicator svg { display: block; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 
 @keyframes fade { from { opacity: 0; } }
 @keyframes rise { from { transform: translateY(100%); } }
 @keyframes shimmer { to { transform: translateX(100%); } }
 @keyframes progress { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
-@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes spin { from { transform: rotate(var(--turn, 0deg)); } to { transform: rotate(calc(var(--turn, 0deg) + 360deg)); } }
 @keyframes toast-in { from { opacity: 0; transform: translateY(24px) scale(.96); } }
 @keyframes toast-out { to { opacity: 0; transform: translateY(16px) scale(.96); } }
 
@@ -345,7 +346,7 @@ export function LoadError({ error, site }: { error: ErrorBody | null | undefined
 
 ```tsx
 // src/ui/pull.tsx
-import { useEffect, useRef, useState, type TouchEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type TouchEvent } from "react";
 import { useRouter } from "@nirvanacp/sdk/react";
 
 const PULL_TRIGGER = 72; // px of indicator travel that arms a refresh
@@ -396,23 +397,23 @@ export function PullIndicator({ state }: { state: PullState }) {
   const turn = Math.min(1, pull / PULL_TRIGGER);
   return <div className={`pull-indicator${active ? " active" : ""}${pull >= PULL_TRIGGER ? " armed" : ""}`} aria-hidden="true"
     style={{ transform: `translate(-50%, ${active ? 56 : pull}px)`, opacity: active ? 1 : turn }}>
-    <span style={active ? undefined : { transform: `rotate(${turn * 270}deg)` }}>
-      <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" /></svg>
+    <span style={{ "--turn": `${(active ? 1 : turn) * 270}deg` } as CSSProperties}>
+      <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 0-2.3 5.7M20 5v7h-7" /></svg>
     </span>
   </div>;
 }
 ```
 
-Keep a labeled Refresh control as well, for people who do not pull ([defaults](defaults.md)).
+Keep a labeled Refresh control as well, for people who do not pull ([native feel](native-feel.md#pull-to-refresh)).
 
 ## Wiring
 
-The shell renders the screen stack, the tab bar on tab roots and the toast region. The stack gives each history entry its own screen element and keeps the few under the front one mounted, so Back returns to a screen with its state. Screens presented as sheets, drawers or modals render inside a `SheetHost`, over the screen under them ([motion](motion.md#sheets-drawers-and-modals)).
+The shell renders the screen stack, the tab bar on tab roots and the toast region. The stack gives each history entry its own screen element and keeps the few under the front one mounted, so Back returns to a screen with its state. Screens presented as sheets, drawers or modals render inside a `SheetHost`, over the screen under them ([motion](native-feel.md#sheets-drawers-and-modals)).
 
 ```tsx
 // src/app.tsx
 import type { ComponentType } from "react";
-import { ScreenStack, useRouterActions, useScreen, type ScreenPresentation } from "@nirvanacp/sdk/react";
+import { ScreenStack, useRouterActions, useScreen, type ScreenPresentation, type StackChange, type StackMotion } from "@nirvanacp/sdk/react";
 import { ToastProvider, ToastRegion } from "./ui/feedback";
 import { FeedScreen } from "./screens/feed";
 import { ItemScreen } from "./screens/item";
@@ -422,6 +423,9 @@ import { ShareScreen } from "./screens/share";
 const SCREENS: Record<string, ComponentType> = { feed: FeedScreen, item: ItemScreen, saved: SavedScreen, share: ShareScreen };
 const PRESENTATIONS: Record<string, ScreenPresentation> = { share: "sheet" };
 const TAB_ROOTS = new Set(["feed", "saved"]); // the screens the tab bar opens
+// A change between two tab roots is a tab switch: it fades through instead of sliding.
+const tabFade = ({ from, to }: StackChange): StackMotion | undefined =>
+  from && TAB_ROOTS.has(from.id) && TAB_ROOTS.has(to.id) ? "fade" : undefined;
 
 export function App() {
   return <ToastProvider><Shell /></ToastProvider>;
@@ -435,7 +439,7 @@ function Shell() {
 
   return <div className={`app${tab ? " has-tabs" : ""}`}>
     <main className="content">
-      <ScreenStack screens={SCREENS} presentations={PRESENTATIONS} />
+      <ScreenStack screens={SCREENS} presentations={PRESENTATIONS} motion={tabFade} />
     </main>
     {tab && <nav className="tabs" aria-label="Sections">
       <button type="button" className="tab" aria-current={screen!.id === "feed" ? "page" : undefined} onClick={() => select("primary")}>Feed</button>
@@ -494,4 +498,4 @@ export function FeedScreen() {
 }
 ```
 
-`Post` is the feed's record type in `src/shared/types.ts`, with a `url` the normalizer validated, and `posts` is a feed store of the [data layer](patterns.md#the-data-layer). The feed store keeps the last posts while the next page loads, so a reload never blanks the list. Opening a row stays enabled on a stale copy, because it only navigates; a write control stays enabled too, because the write targets the post itself, not the page on screen ([interactions](interactions.md#writes)).
+`Post` is the feed's record type in `src/shared/types.ts`, with a `url` the normalizer validated, and `posts` is a feed store of the [data layer](services-and-data.md#feed-stores). The feed store keeps the last posts while the next page loads, so a reload never blanks the list. Opening a row stays enabled on a stale copy, because it only navigates; a write control stays enabled too, because the write targets the post itself, not the page on screen ([interactions](interactions.md#writes)).
