@@ -42,7 +42,7 @@ export function App() {
  * Jobs), search and its results, the Post form, Saved and Me. Pushed screens (a discussion, a
  * profile, a list opened from a profile, Categories, Save) show no tab bar; Back returns.
  */
-function isTabRoot(screen: CurrentScreen | null, url: string | null, depth: number): boolean {
+export function isTabRoot(screen: CurrentScreen | null, url: string | null, depth: number): boolean {
   if (!screen) return false;
   switch (screen.id) {
     case "search": case "saved": return depth === 1;
