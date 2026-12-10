@@ -293,6 +293,8 @@ button.vote.small::after { inset: 0 -2px; }
 .list button:last-child { border-bottom: 0; }
 .list button:active { background: var(--press); }
 .list .icon { width: 18px; height: 18px; color: var(--ink-3); }
+.list-end { display: inline-flex; align-items: center; gap: 8px; }
+.list-end .meta { margin: 0; }
 .facts { display: flex; flex-direction: column; gap: 4px; margin: 14px 0 8px; }
 .facts > div { display: flex; gap: 16px; }
 .facts dt { min-width: 64px; color: var(--ink-2); }

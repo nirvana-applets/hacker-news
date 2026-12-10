@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useGenesis, useRouter, useStore } from "@nirvanacp/sdk/react";
 import { ORIGIN, userUrl } from "../model";
+import { useSavedCount } from "../library";
 import { signOut } from "../data/actions";
 import { InlineError } from "../components/states";
 import { formatCount } from "../components/ui";
@@ -27,6 +28,7 @@ export function MeScreen() {
   const [leaving, runLeave] = useBusy();
   const [confirming, setConfirming] = useState(false);
   const [failed, setFailed] = useState(false);
+  const savedCount = useSavedCount();
   const data = session.value || null;
   const signedOut = session.value === false;
   const page = usePageStatus(CONTEXT);
@@ -46,6 +48,12 @@ export function MeScreen() {
   const row = (label: string, url: string) => <button type="button" key={label} onClick={() => open(url)}>
     <span>{label}</span><Icon name="chevron" />
   </button>;
+  // Saved stories live in the applet, so they are there signed in or out.
+  const saved = <nav className="list" aria-label="This app">
+    <button type="button" onClick={() => navigate({ screen: "saved", mode: "root" })}>
+      <span>Saved stories</span><span className="list-end"><span className="meta">{savedCount.toLocaleString()}</span><Icon name="chevron" /></span>
+    </button>
+  </nav>;
   const about = <nav className="list" aria-label="About Hacker News">
     {row("Guidelines", `${ORIGIN}/newsguidelines.html`)}
     {row("FAQ", `${ORIGIN}/newsfaq.html`)}
@@ -59,6 +67,7 @@ export function MeScreen() {
             <p>Sign in with your Hacker News account to vote, comment, post and see your lists.</p>
             <div className="row-buttons"><button type="button" className="button" onClick={signIn}>Sign in</button></div>
           </Notice>
+          {saved}
           {about}
         </div>
       </PageScroller>
@@ -78,7 +87,8 @@ export function MeScreen() {
             {row("Upvoted", `${ORIGIN}/upvoted?id=${encodeURIComponent(data.name)}`)}
             {row("Hidden", `${ORIGIN}/hidden?id=${encodeURIComponent(data.name)}`)}
           </nav>
-          <p className="meta note">Genesis Saved stories are separate from HN favorites.</p>
+          {saved}
+          <p className="meta note">Saved stories stay in this app and are separate from HN favorites.</p>
           {about}
           {failed && <InlineError>Couldn't sign out. Try again.</InlineError>}
           <div className="sign-out">

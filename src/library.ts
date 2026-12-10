@@ -278,6 +278,15 @@ export function useIsSaved(itemId: string): boolean {
   return useSyncExternalStore(subscribe, () => state.savedIds.has(itemId));
 }
 
+/** How many stories are saved, from the same local copy of the saved ids as `useIsSaved`. */
+export function useSavedCount(): number {
+  session = useGenesis();
+  useEffect(() => {
+    if (state.status === "idle" && !cachedIds) void load();
+  }, []);
+  return useSyncExternalStore(subscribe, () => state.savedIds.size);
+}
+
 /** A sentence for a library failure. */
 export function libraryMessage(error: unknown): string {
   if ((error as { code?: string } | null)?.code === "CONFIGURATION_REQUIRED") {
