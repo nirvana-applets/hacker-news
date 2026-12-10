@@ -6,7 +6,7 @@ import { parseHTML } from "linkedom";
 import module from "../src/page.ts";
 import { ROUTES, signInUrl, whenScreen } from "../src/routes.ts";
 import { threadParts } from "../src/adapter/item.ts";
-import { ageText } from "../src/adapter/read.ts";
+import { ageText, linkify } from "../src/adapter/read.ts";
 import { publishHn } from "../src/page/hn.ts";
 import { FEEDS, THREAD_MAX, threadPartKey } from "../src/shared/feeds.ts";
 
@@ -236,6 +236,14 @@ test("an item page publishes each part of its thread under its own key, and says
 test("an age under a minute reads as just now", () => {
   assert.deepEqual(["0 minutes ago", "12 seconds ago", "1 minute ago", " 3 hours  ago", ""].map(ageText),
     ["just now", "just now", "1 minute ago", "3 hours ago", null]);
+});
+
+test("plain web addresses in a profile's About become links", () => {
+  assert.deepEqual(linkify([{ text: "See https://example.org/a. Or http://x.test" }, { text: "docs", href: "https://example.org/docs" }]), [
+    { text: "See " }, { text: "https://example.org/a", href: "https://example.org/a" }, { text: ". Or " },
+    { text: "http://x.test", href: "http://x.test/" }, { text: "docs", href: "https://example.org/docs" },
+  ]);
+  assert.deepEqual(linkify([{ text: "no links", em: true }]), [{ text: "no links", em: true }]);
 });
 
 test("a user page reads the profile table", () => {

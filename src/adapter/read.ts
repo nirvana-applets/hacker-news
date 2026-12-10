@@ -96,6 +96,29 @@ export function richText(node: Node | null, limit = 12_000): TextPart[] {
 }
 
 /**
+ * Text runs with the web addresses HN left as plain text turned into links, as on a profile's
+ * About, where HN links nothing. Trailing punctuation stays text.
+ */
+export function linkify(parts: TextPart[]): TextPart[] {
+  return parts.flatMap(part => {
+    if (part.href) return [part];
+    const out: TextPart[] = [];
+    let at = 0;
+    for (const match of part.text.matchAll(/https?:\/\/[^\s<>"]+/g)) {
+      const raw = match[0].replace(/[.,;:!?)\]'"]+$/, "");
+      const href = safeUrl(raw);
+      if (!href) continue;
+      const start = match.index!;
+      if (start > at) out.push({ ...part, text: part.text.slice(at, start) });
+      out.push({ ...part, text: raw, href });
+      at = start + raw.length;
+    }
+    if (at < part.text.length) out.push({ ...part, text: part.text.slice(at) });
+    return out.length > 0 ? out : [part];
+  });
+}
+
+/**
  * Vote state of an item from the nodes that hold its arrows. HN hides the upvote arrow with
  * `nosee` once the account voted and adds an `unvote` link (`#un_<id>`).
  */
