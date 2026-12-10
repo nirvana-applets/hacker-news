@@ -76,25 +76,29 @@ function useResumeAfterSignIn() {
   }, [data, navigate, path, page.signedIn, page.status]);
 }
 
-/** True while a text field has focus or the keyboard covers part of the screen. */
+/**
+ * True while the keyboard is up, read from the visual viewport alone: a focused field stays
+ * focused after Back closes the keyboard, so focus says nothing. The WebView may shrink as a whole
+ * for the keyboard, so the test compares the viewport with the tallest height seen at this width
+ * (a rotation starts over) rather than with `innerHeight`.
+ */
 function useKeyboardOpen(): boolean {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     const viewport = window.visualViewport;
+    let width = 0, tallest = 0;
     const update = () => {
-      const field = document.activeElement?.matches("input:not([type=checkbox]):not([type=radio]), textarea, [contenteditable=true]") === true;
-      const covered = viewport !== null && viewport !== undefined && viewport.height < window.innerHeight * 0.85;
-      setOpen(field || covered);
+      const height = viewport?.height ?? window.innerHeight;
+      if (window.innerWidth !== width) { width = window.innerWidth; tallest = 0; }
+      tallest = Math.max(tallest, height, window.innerHeight);
+      setOpen(height < tallest * 0.85);
     };
-    // Focus moves before the next element has it: read the result after the event.
-    const later = () => window.setTimeout(update, 0);
-    document.addEventListener("focusin", update);
-    document.addEventListener("focusout", later);
+    update();
     viewport?.addEventListener("resize", update);
+    window.addEventListener("resize", update);
     return () => {
-      document.removeEventListener("focusin", update);
-      document.removeEventListener("focusout", later);
       viewport?.removeEventListener("resize", update);
+      window.removeEventListener("resize", update);
     };
   }, []);
   return open;
