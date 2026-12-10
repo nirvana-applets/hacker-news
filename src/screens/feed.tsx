@@ -61,7 +61,7 @@ function FeedChips({ chosen, choose }: { chosen: HomeFeed; choose: (feed: HomeFe
     window.addEventListener("resize", measure);
     return () => { cancelAnimationFrame(frame); nav.removeEventListener("scroll", measure); window.removeEventListener("resize", measure); };
   }, [chosen]);
-  return <nav ref={row} className={more ? "chips head-chips more" : "chips head-chips"} aria-label="Feeds">{HOME_FEEDS.map(feed =>
+  return <nav ref={row} className={more ? "chips head-chips has-more" : "chips head-chips"} aria-label="Feeds">{HOME_FEEDS.map(feed =>
     <button type="button" key={feed.label} className="chip" aria-pressed={feed === chosen}
       onClick={() => feed !== chosen && choose(feed)}>{feed.label}</button>)}</nav>;
 }
