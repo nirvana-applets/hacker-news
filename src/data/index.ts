@@ -2,9 +2,11 @@ import type { Genesis } from "@nirvanacp/sdk";
 import { createScheduler, feedStore, type FeedSnapshot, type FeedStore, type Store } from "@nirvanacp/sdk/data";
 import { FEEDS, watchId, type SessionValue } from "../shared/feeds.ts";
 import { createDraft, type Draft } from "./draft.ts";
+import { shownParts } from "./parts.ts";
 
 export type { FeedSnapshot } from "@nirvanacp/sdk/data";
 export type { Draft, DraftValue } from "./draft.ts";
+export { shownParts };
 
 /** The applet has one website context; every feed comes from its page. */
 export const CONTEXT = "primary";
@@ -73,6 +75,7 @@ export function createAppData(genesis: Genesis): AppData {
     if (!changed) return;
     for (const store of open.values()) store.close();
     open.clear();
+    shownParts.clear();
     // Drops the copies Genesis and the watches kept of the last account's pages, the persisted ones too.
     context.forget({ keepInputs: true });
     epoch += 1;

@@ -3,7 +3,7 @@ import { useCommand, useRouter } from "@nirvanacp/sdk/react";
 import type { CommentEntry } from "../model";
 import { FEEDS, THREAD_PARTS, threadPartKey, type ItemValue } from "../shared/feeds";
 import { useData, useFeed } from "../ui/data";
-import type { FeedSnapshot } from "../data/index.ts";
+import { shownParts, type FeedSnapshot } from "../data/index.ts";
 import { CommentRow, StoryRow } from "../components/story";
 import { InlineError } from "../components/states";
 import { loginUrl, RichText } from "../components/ui";
@@ -39,7 +39,10 @@ const PART_WAIT_MS = 10_000;
  */
 function useThreadParts(key: string | null, parts: number) {
   const data = useData();
-  const [asked, setAsked] = useState(1);
+  // The count starts from the one kept for this page (see `shownParts`), and again when the key changes.
+  const [shown, setShown] = useState(() => ({ key, asked: shownParts.get(key) }));
+  if (shown.key !== key) setShown({ key, asked: shownParts.get(key) });
+  const asked = shown.key === key ? shown.asked : shownParts.get(key);
   const [attempt, setAttempt] = useState(0);
   const [late, setLate] = useState<number | null>(null);
   const wanted = Math.max(1, Math.min(asked, parts));
@@ -65,7 +68,11 @@ function useThreadParts(key: string | null, parts: number) {
     return () => window.clearTimeout(timer);
   }, [pending, failed, attempt]);
 
-  const more = useCallback(() => setAsked(current => Math.min(THREAD_PARTS, current + 1)), []);
+  const more = useCallback(() => {
+    const next = Math.min(THREAD_PARTS, asked + 1);
+    if (key) shownParts.set(key, next);
+    setShown({ key, asked: next });
+  }, [key, asked]);
   const retry = useCallback(() => {
     if (key && pending !== null) data.reopen(FEEDS.thread, threadPartKey(key, pending));
     setLate(null);
