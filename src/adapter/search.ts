@@ -1,5 +1,5 @@
 import { one } from "@nirvanacp/sdk/page";
-import { itemIdOf, searchOf, searchUrl, type MoreLink, type SearchHit } from "../model.ts";
+import { hostOf, itemIdOf, searchOf, searchUrl, type MoreLink, type SearchHit } from "../model.ts";
 import { ageText, clean, hrefOf, richText } from "./read.ts";
 
 /**
@@ -33,12 +33,10 @@ export function hit(article: Element): SearchHit | null {
     if (!item || !name) return null;
     const link = title.querySelector("a.Story_link");
     const articleUrl = link ? hrefOf(link) : null;
-    let domain: string | null = null;
-    try { domain = articleUrl ? new URL(articleUrl).hostname.replace(/^www\./, "") : null; } catch { /* no domain */ }
-    return {
+        return {
       kind: "story",
       story: {
-        id: item.id, title: name, articleUrl, domain, submitter: author,
+        id: item.id, title: name, articleUrl, domain: hostOf(articleUrl), submitter: author,
         score: metaText(meta, /points?$/), age, comments: metaText(meta, /comments?$/),
         rank: null, canVote: false, voted: false,
       },

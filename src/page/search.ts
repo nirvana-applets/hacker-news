@@ -1,7 +1,7 @@
 import type { PageRecordInput, PageRuntime } from "@nirvanacp/sdk/page";
 import { hit, searchMore, total } from "../adapter/search.ts";
 import { clean, richText } from "../adapter/read.ts";
-import { searchOf, searchUrl, safeUrl, validItemId, validUserName, type SearchHit } from "../model.ts";
+import { hostOf, searchOf, searchUrl, safeUrl, validItemId, validUserName, type SearchHit } from "../model.ts";
 import { FEEDS, searchKey, type SearchMeta } from "../shared/feeds.ts";
 
 /**
@@ -79,14 +79,12 @@ export function hitOf(raw: AlgoliaHit, doc: Document, now = Date.now()): SearchH
   const title = text(raw.title, 400);
   if (!title) return null;
   const articleUrl = typeof raw.url === "string" && raw.url ? safeUrl(raw.url) : null;
-  let domain: string | null = null;
-  try { domain = articleUrl ? new URL(articleUrl).hostname.replace(/^www\./, "") : null; } catch { /* no domain */ }
-  const points = count(raw.points);
+    const points = count(raw.points);
   const comments = count(raw.num_comments);
   return {
     kind: "story",
     story: {
-      id, title, articleUrl, domain, submitter: author,
+      id, title, articleUrl, domain: hostOf(articleUrl), submitter: author,
       score: points === null ? null : plural(points, "point"), age,
       comments: comments === null ? null : plural(comments, "comment"),
       rank: null, canVote: false, voted: false,

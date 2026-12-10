@@ -6,7 +6,7 @@ import { parseHTML } from "linkedom";
 import module from "../src/page.ts";
 import { ROUTES, signInUrl, whenScreen } from "../src/routes.ts";
 import { threadParts } from "../src/adapter/item.ts";
-import { ageText, linkify } from "../src/adapter/read.ts";
+import { ageText, linkify, story as readStory } from "../src/adapter/read.ts";
 import { publishHn } from "../src/page/hn.ts";
 import { FEEDS, THREAD_MAX, threadPartKey } from "../src/shared/feeds.ts";
 
@@ -135,6 +135,16 @@ test("feed stories are keyed by item id and read their subtext row", () => {
   assert.ok(extent[0].querySelector(".subtext"));
   // Vote tokens stay in the page.
   assert.doesNotMatch(JSON.stringify(stories.map(story => story.data)), /auth|tok/);
+});
+
+test("a story's site is HN's own text, path segment included, or the bare host where HN shows none", () => {
+  const doc = parse(layout(`<table><tbody>
+${storyRows("1101", { rank: 1, title: "A post", href: "https://twitter.com/i/web/status/1", site: "twitter.com/i", score: "5 points", user: "bob" })}
+${storyRows("1102", { rank: 2, title: "A repo", href: "https://github.com/someone/thing", site: "github.com/someone", score: "5 points", user: "bob" })}
+${storyRows("1103", { rank: 3, title: "No site text", href: "https://www.example.net/page", score: "5 points", user: "bob" })}
+</tbody></table>`));
+  const rows = [...doc.querySelectorAll("tr.athing")].map(row => readStory(row));
+  assert.deepEqual(rows.map(row => row.domain), ["twitter.com/i", "github.com/someone", "example.net"]);
 });
 
 test("the feed's more link and loadMore", () => {

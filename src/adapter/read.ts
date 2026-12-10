@@ -1,5 +1,5 @@
 import type { CommandSteps } from "@nirvanacp/sdk/page";
-import { itemIdOf, ORIGIN, safeUrl, validItemId, type CommentEntry, type MoreLink, type Story, type TextPart } from "../model.ts";
+import { hostOf, itemIdOf, ORIGIN, safeUrl, validItemId, type CommentEntry, type MoreLink, type Story, type TextPart } from "../model.ts";
 
 /**
  * Reading helpers shared by the readers. Each one reads only the element it is given and its
@@ -145,11 +145,13 @@ export function story(row: Element): Story | null {
   const sub = row.nextElementSibling?.querySelector(".subtext") ?? null;
   const commentsLink = [...(sub?.querySelectorAll("a[href^='item?id=']") ?? [])]
     .reverse().find(a => /comment|discuss/i.test(a.textContent ?? ""));
+  const articleUrl = href && itemIdOf(href) !== row.id ? href : null;
   return {
     id: row.id,
     title,
-    articleUrl: href && itemIdOf(href) !== row.id ? href : null,
-    domain: clean(row.querySelector(".sitestr")?.textContent, 120) || null,
+    articleUrl,
+    // Exactly HN's site text, path segment included; the bare host only where HN shows none.
+    domain: clean(row.querySelector(".sitestr")?.textContent, 120) || hostOf(articleUrl),
     submitter: userOf(sub),
     score: clean(sub?.querySelector(".score")?.textContent, 40) || null,
     age: ageText(sub?.querySelector(".age")?.textContent),

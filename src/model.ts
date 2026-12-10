@@ -113,6 +113,16 @@ export function openableUrl(url: string): string {
   return /^http:\/\//i.test(url) ? `https://${url.slice(7)}` : url;
 }
 
+/**
+ * A link's bare host without `www.`, or null. A list row shows HN's own site text instead (its
+ * `.sitestr`), which for some sites adds the first path segment, as in `github.com/user` or
+ * `twitter.com/i`; this is the fallback where HN's text is not at hand: search and Saved.
+ */
+export function hostOf(url: string | null): string | null {
+  if (!url) return null;
+  try { return new URL(url).hostname.replace(/^www\./, "") || null; } catch { return null; }
+}
+
 /** An http(s) URL without credentials, resolved against `base`, or null. */
 export function safeUrl(value: string, base: string = ORIGIN): string | null {
   try {
