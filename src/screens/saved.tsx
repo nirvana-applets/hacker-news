@@ -222,8 +222,8 @@ function SavedRow({ bookmark, folders }: { bookmark: SavedEntry; folders: Folder
         <span className="categories">{names.length > 0 ? names.join(", ") : "Unfiled"}</span>,
       ]} />
     </div>
-    {/* The snapshot keeps no comment count, so the chip shows the way into the thread without one. */}
-    <Link url={story.discussionUrl} className="comments-chip" label={`Discussion: ${story.title}`}><Icon name="comment" /></Link>
+    {/* The snapshot keeps no comment count, so the way into the thread is the icon alone, with no pill. */}
+    <Link url={story.discussionUrl} className="comments-chip bare" label={`Discussion: ${story.title}`}><Icon name="comment" /></Link>
     <button type="button" className="icon-button save-button" aria-label={`Edit saved story: ${story.title}`} onClick={() =>
       navigate({ screen: "save", params: { snapshot: JSON.stringify(story) } })}>
       <Icon name="bookmark" filled />

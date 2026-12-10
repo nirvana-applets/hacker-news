@@ -18,8 +18,8 @@ const SORTS: { id: SearchQuery["sort"]; label: string }[] = [{ id: "byPopularity
  * The search field. Searching opens HN's search site in the Home context, where the manifest
  * shows it as the results screen; each search and filter is a URL, so Back walks them.
  */
-function SearchForm({ current, onSearch, autoFocus = false }: {
-  current: SearchQuery | null; onSearch: (query: SearchQuery) => void; autoFocus?: boolean;
+function SearchForm({ current, onSearch }: {
+  current: SearchQuery | null; onSearch: (query: SearchQuery) => void;
 }) {
   const [text, setText] = useState(current?.query ?? "");
   const submit = (event: FormEvent) => {
@@ -32,7 +32,7 @@ function SearchForm({ current, onSearch, autoFocus = false }: {
       <Icon name="search" />
       <span className="visually-hidden">Search Hacker News</span>
       <input type="search" enterKeyHint="search" inputMode="search" autoCapitalize="none" autoCorrect="off" spellCheck={false}
-        autoFocus={autoFocus} placeholder="Search stories and comments" value={text}
+        placeholder="Search stories and comments" value={text}
         onChange={event => setText(event.target.value)} />
     </label>
   </form>;
@@ -45,7 +45,8 @@ export function SearchScreen() {
   return <>
     <ScreenHead title="Search" />
     <div className="screen">
-      <SearchForm autoFocus={!last} current={last} onSearch={query => navigate({ url: searchUrl(query), context: "primary" })} />
+      {/* No focus on arrival: the keyboard would cover the tab bar before the person asked to type. */}
+      <SearchForm current={last} onSearch={query => navigate({ url: searchUrl(query), context: "primary" })} />
       <Notice title="Search Hacker News"><p>Find stories by title, site or author, or switch to comments after searching.</p></Notice>
     </div>
   </>;

@@ -62,6 +62,9 @@ function useSaveStory() {
   return (story: Story) => navigate({ screen: "save", params: { snapshot: JSON.stringify(snapshotOf(story)), fresh: "1" } });
 }
 
+/** The longest last word kept on one line with the website cue. */
+const LAST_WORD_MAX = 24;
+
 /**
  * A story title that opens its article, or its discussion for a text post. An article is another
  * website, so the title carries the one website cue of the row; the domain is in the meta line.
@@ -70,8 +73,14 @@ export function StoryTitle({ title, articleUrl, discussionUrl, heading = false }
   title: string; articleUrl: string | null; discussionUrl: string; heading?: boolean;
 }) {
   const Title = heading ? "h1" : "h2";
+  // The website cue stays on the line of the title's last word instead of wrapping alone. A long
+  // last word, a URL say, may still wrap anywhere, and the cue with it.
+  const split = title.search(/\S+$/);
+  const last = articleUrl && split >= 0 && title.length - split <= LAST_WORD_MAX ? split : title.length;
   return <Title className="story-title">
-    <Link url={articleUrl ?? discussionUrl}>{title}{articleUrl && <>{" "}<WebsiteCue /></>}</Link>
+    <Link url={articleUrl ?? discussionUrl}>{title.slice(0, last)}{articleUrl && (last < title.length
+      ? <span className="nowrap">{title.slice(last)}{" "}<WebsiteCue /></span>
+      : <>{" "}<WebsiteCue /></>)}</Link>
   </Title>;
 }
 
