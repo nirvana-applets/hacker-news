@@ -5,6 +5,10 @@ import { test } from "node:test";
 import { parseHTML } from "linkedom";
 import module from "../src/page.ts";
 import { ROUTES, signInUrl, whenScreen } from "../src/routes.ts";
+import { showComment, threadParts } from "../src/adapter/item.ts";
+import { ageText, COMMENT_TEXT_MAX, fitComment, linkify, story as readStory } from "../src/adapter/read.ts";
+import { publishHn } from "../src/page/hn.ts";
+import { FEEDS, THREAD_MAX, threadPartKey } from "../src/shared/feeds.ts";
 
 const layout = (body, { me = "alice" } = {}) => `<!doctype html><html><body><center><table id="hnmain"><tbody>
 <tr><td><span class="pagetop"><b class="hnname"><a href="news">Hacker News</a></b></span>
@@ -133,6 +137,16 @@ test("feed stories are keyed by item id and read their subtext row", () => {
   assert.doesNotMatch(JSON.stringify(stories.map(story => story.data)), /auth|tok/);
 });
 
+test("a story's site is HN's own text, path segment included, or the bare host where HN shows none", () => {
+  const doc = parse(layout(`<table><tbody>
+${storyRows("1101", { rank: 1, title: "A post", href: "https://twitter.com/i/web/status/1", site: "twitter.com/i", score: "5 points", user: "bob" })}
+${storyRows("1102", { rank: 2, title: "A repo", href: "https://github.com/someone/thing", site: "github.com/someone", score: "5 points", user: "bob" })}
+${storyRows("1103", { rank: 3, title: "No site text", href: "https://www.example.net/page", score: "5 points", user: "bob" })}
+</tbody></table>`));
+  const rows = [...doc.querySelectorAll("tr.athing")].map(row => readStory(row));
+  assert.deepEqual(rows.map(row => row.domain), ["twitter.com/i", "github.com/someone", "example.net"]);
+});
+
 test("the feed's more link and loadMore", () => {
   const doc = parse(feedPage());
   assert.deepEqual(readOne(doc, "more"), { url: "https://news.ycombinator.com/?p=2" });
@@ -186,6 +200,94 @@ test("an item page reads its head, a keyed thread with parents and depths, and i
   assert.deepEqual(call("setVoted", doc, { id: "2001", voted: true }).steps, [{ op: "click", target: { css: '[id="up_2001"]' } }]);
 });
 
+// A thread page with `count` comments; every third one is a reply to the one before it.
+const longThread = count => layout(`<table class="fatitem"><tbody>
+${storyRows("2001", { rank: "", title: "Show HN: A thread", href: "https://example.org/", site: "example.org", score: "8 points", user: "dave" })}
+</tbody></table><br><table class="comment-tree"><tbody>
+${Array.from({ length: count }, (_, index) => commentRow(String(5000 + index), index % 3 === 2
+    ? { indent: 1, parent: String(5000 + index - 1), user: "erin", text: `Reply ${index}` }
+    : { indent: 0, user: "frank", text: `Comment ${index}` })).join("")}
+</tbody></table>`);
+
+test("a long thread splits into parts in page order, within the count and byte limits", () => {
+  const tree = parse(longThread(7)).querySelector("table.comment-tree");
+  const split = threadParts(tree, { max: 3, parts: 2 });
+  assert.deepEqual(split.parts.map(part => part.map(entry => entry.key)), [["5000", "5001", "5002"], ["5003", "5004", "5005"]]);
+  assert.equal(split.total, 6);
+  assert.deepEqual(split.rest, { count: 1, after: "5005" }, "the comments past the last part stay on HN's page");
+  assert.deepEqual(threadParts(tree, { max: 3, parts: 3 }).parts.map(part => part.length), [3, 3, 1]);
+  assert.equal(threadParts(tree, { max: 3, parts: 3 }).rest, null);
+  // A part also ends before its JSON passes the byte limit.
+  const one = JSON.stringify(split.parts[0][0]).length + 1;
+  assert.deepEqual(threadParts(tree, { max: 10, bytes: 2 + one * 2 + 4, parts: 4 }).parts.map(part => part.length), [2, 2, 2, 1]);
+  assert.deepEqual(threadParts(parse(itemPage()).querySelector("table.comment-tree")).parts.map(part => part.length), [3]);
+});
+
+test("a comment past a record's byte limit is published cut and marked, never dropped", () => {
+  // 400 links with long addresses: little text, but far more JSON than one record may hold.
+  const links = Array.from({ length: 400 }, (_, index) => `<a href="https://example.com/${"p".repeat(200)}/${index}">x</a>`).join(" ");
+  const html = layout(`<table class="fatitem"><tbody></tbody></table><br><table class="comment-tree"><tbody>
+${commentRow("6001", { indent: 0, user: "erin", text: "Short one" })}
+${commentRow("6002", { indent: 0, user: "frank", text: links })}
+${commentRow("6003", { indent: 0, user: "grace", text: "y".repeat(COMMENT_TEXT_MAX + 500) })}
+</tbody></table>`);
+  const tree = parse(html).querySelector("table.comment-tree");
+  const split = threadParts(tree);
+  assert.deepEqual(split.parts[0].map(entry => entry.key), ["6001", "6002", "6003"]);
+  assert.equal(split.total, 3);
+  const [short, wide, long] = split.parts[0].map(entry => entry.value);
+  assert.equal(short.tooLong, undefined);
+  assert.equal(wide.tooLong, true);
+  const record = Buffer.byteLength(JSON.stringify({ key: "6002", data: wide }));
+  assert.ok(record <= 48_000 && record > 40_000, `the cut comment keeps as much as fits: ${record} bytes`);
+  assert.equal(wide.parts[0].href.startsWith("https://example.com/"), true);
+  // A text past the characters the applet reads is cut there and marked too.
+  assert.equal(long.tooLong, true);
+  assert.equal(long.parts.reduce((length, part) => length + part.text.length, 0), COMMENT_TEXT_MAX);
+  // A comment that fits is the same object, and the cut never splits a character.
+  assert.equal(fitComment(short), short);
+  const emoji = fitComment({ ...short, parts: [{ text: "\u{1F600}".repeat(20) }] }, 200);
+  assert.equal(emoji.tooLong, true);
+  assert.ok(Buffer.byteLength(JSON.stringify({ key: emoji.id, data: emoji })) <= 200);
+  assert.doesNotMatch(emoji.parts.map(part => part.text).join(""), /[\ud800-\udbff](?![\udc00-\udfff])/);
+  // The website shows such a comment: HN's page scrolls to its row first.
+  assert.equal(showComment(parse(html), { id: "6002" }).satisfied, undefined);
+  assert.throws(() => showComment(parse(html), { id: "x" }));
+});
+
+test("an item page publishes each part of its thread under its own key, and says how many", () => {
+  const doc = parse(longThread(THREAD_MAX + 50), "https://news.ycombinator.com/item?id=2001");
+  const published = new Map();
+  const page = {
+    feed: (name, key) => ({
+      publish: (records, options) => published.set(`${name} ${key}`, { records, options }),
+      set: value => published.set(`${name} ${key ?? ""}`, { value }),
+    }),
+  };
+  publishHn(page, doc, "/item?id=2001");
+  const item = published.get(`${FEEDS.item} /item?id=2001`).value;
+  assert.deepEqual([item.parts, item.total, item.rest, item.more], [2, THREAD_MAX + 50, null, null]);
+  const first = published.get(`${FEEDS.thread} ${threadPartKey("/item?id=2001", 0)}`);
+  const second = published.get(`${FEEDS.thread} ${threadPartKey("/item?id=2001", 1)}`);
+  assert.equal(threadPartKey("/item?id=2001", 1), "/item?id=2001#1");
+  assert.deepEqual([first.records.length, first.options.complete], [THREAD_MAX, false]);
+  assert.deepEqual([second.records.length, second.options.complete], [50, true], "the last part completes the thread");
+  assert.equal(second.records[0].key, String(5000 + THREAD_MAX), "the second part continues in page order");
+});
+
+test("an age under a minute reads as just now", () => {
+  assert.deepEqual(["0 minutes ago", "12 seconds ago", "1 minute ago", " 3 hours  ago", ""].map(ageText),
+    ["just now", "just now", "1 minute ago", "3 hours ago", null]);
+});
+
+test("plain web addresses in a profile's About become links", () => {
+  assert.deepEqual(linkify([{ text: "See https://example.org/a. Or http://x.test" }, { text: "docs", href: "https://example.org/docs" }]), [
+    { text: "See " }, { text: "https://example.org/a", href: "https://example.org/a" }, { text: ". Or " },
+    { text: "http://x.test", href: "http://x.test/" }, { text: "docs", href: "https://example.org/docs" },
+  ]);
+  assert.deepEqual(linkify([{ text: "no links", em: true }]), [{ text: "no links", em: true }]);
+});
+
 test("a user page reads the profile table", () => {
   assert.deepEqual(readOne(parse(userPage()), "profile"), {
     name: "bob", created: "January 1, 2010", karma: "4242",
@@ -193,13 +295,16 @@ test("a user page reads the profile table", () => {
   });
 });
 
-const submitPage = ({ form = true, message = "" } = {}) => layout(form
-  ? `${message}<form action="/r" method="post"><input type="hidden" name="fnid" value="tok"><input type="hidden" name="fnop" value="submit-page">
+// Signed out, HN serves a bare page without its layout: a login form with no action, which posts back to the URL.
+const submitPage = ({ form = true, message = "" } = {}) => form
+  ? layout(`${message}<form action="/r" method="post"><input type="hidden" name="fnid" value="tok"><input type="hidden" name="fnop" value="submit-page">
 <table><tbody><tr><td>title</td><td><input type="text" name="title" value="Draft"></td></tr>
 <tr><td>url</td><td><input type="url" name="url" value=""></td></tr>
 <tr><td>text</td><td><textarea name="text">Body</textarea></td></tr>
-<tr><td></td><td><input type="submit" value="submit"></td></tr></tbody></table></form><script>tlen()</script>`
-  : `<b>Login</b><form action="login" method="post"><input type="text" name="acct"></form>`, { me: null });
+<tr><td></td><td><input type="submit" value="submit"></td></tr></tbody></table></form><script>tlen()</script>`, { me: null })
+  : `<html><head></head><body>You have to be logged in to submit.<br><br><b>Login</b><br><br>
+<form method="post"><input type="hidden" name="goto" value="submit"><table border="0"><tr><td>username:</td><td><input type="text" name="acct"></td></tr>
+<tr><td>password:</td><td><input type="password" name="pw"></td></tr></table><br><input type="submit" value="login"></form></body></html>`;
 
 test("the submit page reads HN's form and the message above it", () => {
   assert.deepEqual(readOne(parse(submitPage()), "form"), { title: "Draft", url: "", text: "Body", error: null });

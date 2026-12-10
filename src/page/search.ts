@@ -1,0 +1,203 @@
+import type { PageRecordInput, PageRuntime } from "@nirvanacp/sdk/page";
+import { hit, searchMore, total } from "../adapter/search.ts";
+import { clean, richText } from "../adapter/read.ts";
+import { hostOf, searchOf, searchUrl, safeUrl, validItemId, validUserName, type SearchHit } from "../model.ts";
+import { FEEDS, searchKey, type SearchMeta } from "../shared/feeds.ts";
+
+/**
+ * HN's search site draws its results from Algolia's JSON. The module copies those responses
+ * (`net.tap`) and publishes them; when no response arrives within `TAP_WAIT_MS` of a search, or
+ * the engine cannot tap, it reads the drawn results instead with the adapter's `hit`.
+ */
+export const TAP_PATTERNS = ["/1/indexes/"];
+const TAP_WAIT_MS = 3_000;
+
+interface AlgoliaHit {
+  objectID?: unknown;
+  title?: unknown;
+  url?: unknown;
+  author?: unknown;
+  points?: unknown;
+  num_comments?: unknown;
+  created_at_i?: unknown;
+  comment_text?: unknown;
+  story_id?: unknown;
+  story_title?: unknown;
+  parent_id?: unknown;
+  _highlightResult?: { comment_text?: { value?: unknown } };
+}
+
+interface AlgoliaResult { hits?: unknown; nbHits?: unknown; page?: unknown; nbPages?: unknown; query?: unknown }
+
+const text = (value: unknown, limit: number) => (typeof value === "string" ? clean(value, limit) : "");
+const count = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : null);
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** "3 hours ago", as the search site writes a result's age. */
+export function ageOf(seconds: unknown, now = Date.now()): string | null {
+  const at = count(seconds);
+  if (at === null) return null;
+  const elapsed = Math.max(0, Math.floor(now / 1000) - at);
+  const units: [number, string][] = [[31_536_000, "year"], [2_592_000, "month"], [86_400, "day"], [3_600, "hour"], [60, "minute"]];
+  for (const [size, word] of units) if (elapsed >= size) return `${plural(Math.floor(elapsed / size), word)} ago`;
+  return "just now";
+}
+
+/** A comment's HTML as text runs, parsed into a template's inert content so nothing in it runs or loads. */
+function partsOf(html: string, doc: Document) {
+  const template = doc.createElement("template");
+  template.innerHTML = html.slice(0, 40_000);
+  // A box in the template's own inert document, since the text walk starts at an element.
+  const box = template.content.ownerDocument.createElement("div");
+  box.append(template.content);
+  return richText(box, 8_000);
+}
+
+/** One Algolia hit as the hit the screens render, or null when it names no HN item. */
+export function hitOf(raw: AlgoliaHit, doc: Document, now = Date.now()): SearchHit | null {
+  const id = typeof raw.objectID === "string" ? raw.objectID : null;
+  if (!validItemId(id)) return null;
+  const author = validUserName(raw.author) ? raw.author : null;
+  const age = ageOf(raw.created_at_i, now);
+  if (typeof raw.comment_text === "string") {
+    const highlighted = raw._highlightResult?.comment_text?.value;
+    const parts = partsOf(typeof highlighted === "string" ? highlighted : raw.comment_text, doc);
+    if (!parts.length) return null;
+    const storyId = count(raw.story_id);
+    const parentId = count(raw.parent_id);
+    const parent = parentId !== null && parentId !== storyId && validItemId(String(parentId)) ? String(parentId) : null;
+    return {
+      kind: "comment",
+      comment: {
+        id, author, age, depth: 0, parent, parts,
+        onStory: storyId !== null && validItemId(String(storyId)) ? { id: String(storyId), title: text(raw.story_title, 400) } : null,
+        links: parent ? [{ label: "parent", url: `https://news.ycombinator.com/item?id=${parent}` }] : [],
+        canReply: false, canVote: false, voted: false,
+      },
+    };
+  }
+  const title = text(raw.title, 400);
+  if (!title) return null;
+  const articleUrl = typeof raw.url === "string" && raw.url ? safeUrl(raw.url) : null;
+    const points = count(raw.points);
+  const comments = count(raw.num_comments);
+  return {
+    kind: "story",
+    story: {
+      id, title, articleUrl, domain: hostOf(articleUrl), submitter: author,
+      score: points === null ? null : plural(points, "point"), age,
+      comments: comments === null ? null : plural(comments, "comment"),
+      rank: null, canVote: false, voted: false,
+    },
+  };
+}
+
+const hitKey = (found: SearchHit) => (found.kind === "story" ? found.story.id : found.comment.id);
+
+function publish(page: PageRuntime, key: string, hits: SearchHit[], meta: SearchMeta) {
+  const seen = new Set<string>();
+  const records: PageRecordInput[] = [];
+  for (const found of hits) {
+    const id = hitKey(found);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    records.push({ key: id, value: found });
+  }
+  page.feed(FEEDS.hits, key).publish(records, { complete: meta.more === null });
+  page.feed(FEEDS.results, key).set(meta);
+}
+
+/** The first result of a response that holds hits: a single query's body, or a multi-query body. */
+function resultOf(body: string): AlgoliaResult | null {
+  let json: unknown;
+  try { json = JSON.parse(body); } catch { return null; }
+  const candidates = (json as { results?: unknown })?.results;
+  const list = Array.isArray(candidates) ? candidates : [json];
+  return (list.find(entry => Array.isArray((entry as AlgoliaResult)?.hits)) as AlgoliaResult | undefined) ?? null;
+}
+
+/**
+ * Publishes search results: from tapped responses while they come, and from the drawn page when
+ * none came for the search in the URL within `TAP_WAIT_MS`.
+ */
+export function startSearch(page: PageRuntime) {
+  const doc = page.document;
+  /** Keys a tapped response has filled; the DOM fallback leaves them alone. */
+  const tapped = new Set<string>();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let observer: MutationObserver | null = null;
+  let pending: ReturnType<typeof setTimeout> | undefined;
+
+  const current = () => searchOf(page.location.href);
+  const currentKey = () => {
+    const search = current();
+    return search ? searchKey(search.query, search.type, search.sort, search.page) : null;
+  };
+  /** Responses come through the tap, so the drawn page is no longer read. */
+  const stopObserving = () => {
+    observer?.disconnect();
+    observer = null;
+    clearTimeout(pending);
+  };
+
+  page.net.tap(TAP_PATTERNS, response => {
+    if (response.status !== 200) return;
+    const result = resultOf(response.body);
+    const search = current();
+    if (!result || !search) return;
+    const query = typeof result.query === "string" ? result.query : search.query;
+    const pageNumber = count(result.page) ?? search.page;
+    const key = searchKey(query, search.type, search.sort, pageNumber);
+    const now = Date.now();
+    const hits = (result.hits as AlgoliaHit[]).flatMap(raw => {
+      const found = raw && typeof raw === "object" ? hitOf(raw, doc, now) : null;
+      return found ? [found] : [];
+    });
+    const n = count(result.nbHits);
+    const pages = count(result.nbPages);
+    const next = pages !== null && pageNumber + 1 < pages ? searchUrl({ ...search, query, page: pageNumber + 1 }) : null;
+    tapped.add(key);
+    stopObserving();
+    publish(page, key, hits, {
+      total: n === null ? null : `${n.toLocaleString("en-US")} result${n === 1 ? "" : "s"}`,
+      more: next ? { url: next } : null,
+    });
+  });
+
+  /** Reads the drawn results of the search in the URL, unless a response already filled it. */
+  function readDom() {
+    const key = currentKey();
+    if (!key || tapped.has(key)) return;
+    const shows = doc.querySelector(".SearchResults article.Story, .SearchResults .NoResults");
+    if (!shows) return;
+    const hits = [...doc.querySelectorAll(".SearchResults article.Story")].flatMap(article => {
+      const found = hit(article);
+      return found ? [found] : [];
+    });
+    const meta = doc.querySelector(".SearchFilters_meta");
+    const pagination = doc.querySelector(".Pagination");
+    publish(page, key, hits, {
+      total: meta ? total.read(meta) : null,
+      more: pagination ? searchMore.read(pagination) : null,
+    });
+  }
+
+  /** From now on the drawn results publish as they change, until a response fills the search. */
+  function fallBack() {
+    const key = currentKey();
+    if (key && tapped.has(key)) return;
+    readDom();
+    if (observer || !doc.body) return;
+    observer = new MutationObserver(() => {
+      clearTimeout(pending);
+      pending = setTimeout(readDom, 250);
+    });
+    observer.observe(doc.body, { childList: true, subtree: true, characterData: true });
+  }
+
+  page.onDocument(() => {
+    clearTimeout(timer);
+    if (!page.net.supported) fallBack();
+    else timer = setTimeout(fallBack, TAP_WAIT_MS);
+  });
+}

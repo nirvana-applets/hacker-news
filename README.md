@@ -26,4 +26,4 @@ Its data stays in Genesis's private storage on the phone and is deleted when the
 
 ## Limits
 
-Home, Post and Me each keep their own Hacker News session history; Search and Saved are app screens; Search shows results from HN's search site in Home's history. Replies, sign-in and HN pages without a screen open as the website in the same context. The service keeps one phone's data; it is not shared between devices.
+Home, Post and Me share one Hacker News session, the context `primary`, and its history; Search and Saved are app screens; Search shows results from HN's search site in Home's history. Replies, sign-in and HN pages without a screen open as the website in the same context. The service keeps one phone's data; it is not shared between devices.

@@ -1,20 +1,22 @@
 import { ORIGIN, type UserData } from "../model";
 import { InlineError } from "../components/states";
-import { RichText } from "../components/ui";
+import { formatCount, RichText } from "../components/ui";
 import { PageScroller, RefreshButton, ScreenHead, useOpenUrl } from "../ui/frame";
 import { Icon } from "../ui/icons";
 import { ProfileSkeleton } from "../ui/skeletons";
 import { LoadError, Notice, useSawLoading } from "../ui/states";
-import { dataOf, onScreen, refreshing, usePageStatus, useScreenWatch } from "../screen";
+import { dataOf, onScreen, useRefresh, usePageStatus, useScreenKey } from "../screen";
+import { FEEDS } from "../shared/feeds";
+import { useFeed } from "../ui/data";
 
 /** A profile (`/user?id=`). Its lists open as feeds. */
 export function UserScreen() {
   const page = usePageStatus();
-  const watch = useScreenWatch<UserData>("user", "profile");
+  const watch = useFeed<never, UserData>(FEEDS.profile, useScreenKey("user"));
   const open = useOpenUrl();
   const here = onScreen(page, "user");
   const data = here ? watch.value : null;
-  const busy = refreshing(page);
+  const { busy, failed: refreshFailed, retry } = useRefresh(page);
   const status = dataOf(here, watch);
   const failed = page.status === "error" || status === "failed";
   // "No such user" only once the profile reader has read this page and found nothing.
@@ -23,15 +25,15 @@ export function UserScreen() {
   const name = data?.name ?? page.params.id ?? "Profile";
 
   return <>
-    <ScreenHead eyebrow="Profile" title={name} actions={<RefreshButton busy={busy} />} />
+    <ScreenHead eyebrow="Profile" title={name} actions={<RefreshButton busy={busy} onRefresh={retry} />} />
     {!data ? (failed ? <LoadError error={page.error ?? watch.error} site="Hacker News" />
       : missing ? <div className="screen"><Notice title="No such user"><p>Hacker News has no profile with this name.</p></Notice></div>
       : <ProfileSkeleton />)
       : <PageScroller busy={busy}>
         <div className={fadeIn ? "reveal" : undefined}>
-          {page.status === "error" && <InlineError>Couldn't refresh. Showing the last copy.</InlineError>}
+          {refreshFailed && <InlineError onRetry={retry}>Couldn't refresh. Showing the last copy.</InlineError>}
           <dl className="facts">
-            {data.karma && <div><dt>Karma</dt><dd>{data.karma}</dd></div>}
+            {data.karma && <div><dt>Karma</dt><dd>{formatCount(data.karma)}</dd></div>}
             {data.created && <div><dt>Joined</dt><dd>{data.created}</dd></div>}
           </dl>
           {data.about.length > 0 && <section className="card"><h2 className="section-title">About</h2><RichText parts={data.about} /></section>}

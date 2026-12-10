@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "@nirvanacp/sdk/react";
+import { useRouter, useScreen } from "@nirvanacp/sdk/react";
 import {
   createFolder, getBookmark, libraryMessage, NOTE_LIMIT, readSnapshot, removeStory, restoreStory, saveStory,
   updateStory, useLibrary, type Bookmark,
 } from "../library";
 import { InlineError } from "../components/states";
+import { GrowingTextarea } from "../components/ui";
 import { useBusy, useToast } from "../ui/feedback";
 import { PageScroller, ScreenHead } from "../ui/frame";
 import { Icon } from "../ui/icons";
@@ -15,7 +16,9 @@ const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.l
 
 /** Saves a story into folders with a note, edits a saved one, or removes it. Back closes it. */
 export function SaveScreen() {
-  const { screen, back } = useRouter();
+  const { back } = useRouter();
+  // The screen's own params, also while it leaves.
+  const screen = useScreen();
   const library = useLibrary();
   const snapshot = useMemo(() => {
     try { return readSnapshot(JSON.parse(screen?.params.snapshot ?? "")); } catch { return null; }
@@ -151,7 +154,7 @@ export function SaveScreen() {
         </fieldset>
         <label className="note-field">
           <span className="note-label">Note</span>
-          <textarea rows={3} value={note} disabled={blocked} placeholder="Only you see this" enterKeyHint="done"
+          <GrowingTextarea rows={3} value={note} disabled={blocked} placeholder="Only you see this" enterKeyHint="done"
             aria-invalid={tooLong} onChange={event => setNote(event.target.value)} />
           <span className={`meta counter${tooLong ? " over" : ""}`} aria-live="polite">{noteLength} / {NOTE_LIMIT}</span>
         </label>

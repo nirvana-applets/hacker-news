@@ -1,5 +1,8 @@
+import { useEffect, useRef, useState } from "react";
 import { useCommand, usePending, useRouter } from "@nirvanacp/sdk/react";
-import { ORIGIN, type CommentEntry, type MoreLink, type Story } from "../model";
+import { ORIGIN, type CommentEntry, type Story } from "../model";
+import { FEEDS, type PagingValue } from "../shared/feeds";
+import { useFeed } from "../ui/data";
 import { CommentRow, invoking, StoryRow } from "../components/story";
 import { EmptyNotice, InlineError } from "../components/states";
 import { useBusy } from "../ui/feedback";
@@ -7,7 +10,7 @@ import { PageScroller, RefreshButton, ScreenHead, useOpenUrl } from "../ui/frame
 import { CommentListSkeleton, StoryListSkeleton } from "../ui/skeletons";
 import { LoadError, useSawLoading } from "../ui/states";
 import { whenScreen } from "../routes";
-import { dataOf, onScreen, refreshing, signedIn as isSignedIn, usePageStatus, useScreenWatch, viewOf } from "../screen";
+import { dataOf, onScreen, useRefresh, useSignedIn, usePageStatus, useScreenKey, viewOf } from "../screen";
 
 /** The Home feed chooser. Each choice is an HN URL, so the route table still decides the screen. */
 const HOME_FEEDS = [
@@ -19,6 +22,49 @@ const HOME_FEEDS = [
   { label: "Show", paths: ["/show"] },
   { label: "Jobs", paths: ["/jobs"] },
 ];
+
+type HomeFeed = typeof HOME_FEEDS[number];
+
+/** Room kept beside a chip scrolled into view, wider than the fade at the row's end. */
+const CHIP_ROOM = 32;
+
+/**
+ * The Home feed chips. The fade shows only while more chips lie to the right. The row starts at
+ * its start when the first chip is chosen, and a chosen chip that is cut off scrolls fully into
+ * view with room beside it; a chip already in view leaves the row where it is. Nothing scrolls
+ * before the row has a width, as while the screen mounts off stage.
+ */
+function FeedChips({ chosen, choose }: { chosen: HomeFeed; choose: (feed: HomeFeed) => void }) {
+  const row = useRef<HTMLElement>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const nav = row.current;
+    if (!nav) return;
+    const measure = () => setMore(nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 2);
+    const reveal = () => {
+      const width = nav.clientWidth;
+      const picked = nav.querySelector<HTMLElement>("[aria-pressed=true]");
+      if (!picked || width === 0) return false;
+      if (chosen === HOME_FEEDS[0]) { nav.scrollLeft = 0; return true; }
+      // The row is the chips' offset parent, so offsets are in its scrolled content and ignore transforms.
+      const left = picked.offsetLeft, right = left + picked.offsetWidth;
+      const start = nav.scrollLeft;
+      if (left - CHIP_ROOM < start) nav.scrollLeft = Math.max(0, left - CHIP_ROOM);
+      else if (right + CHIP_ROOM > start + width) nav.scrollLeft = right + CHIP_ROOM - width;
+      return true;
+    };
+    // The first frame may come before layout; one more try once the row has a width.
+    let frame = 0;
+    if (!reveal()) frame = requestAnimationFrame(() => { reveal(); measure(); });
+    measure();
+    nav.addEventListener("scroll", measure, { passive: true });
+    window.addEventListener("resize", measure);
+    return () => { cancelAnimationFrame(frame); nav.removeEventListener("scroll", measure); window.removeEventListener("resize", measure); };
+  }, [chosen]);
+  return <nav ref={row} className={more ? "chips head-chips has-more" : "chips head-chips"} aria-label="Feeds">{HOME_FEEDS.map(feed =>
+    <button type="button" key={feed.label} className="chip" aria-pressed={feed === chosen}
+      onClick={() => feed !== chosen && choose(feed)}>{feed.label}</button>)}</nav>;
+}
 
 /** The Home feed a URL shows, or null for any other list. */
 export function homeFeedOf(url: string | null) {
@@ -42,21 +88,22 @@ const COMMENT_LISTS = new Set(["/newcomments", "/threads"]);
 export function FeedScreen() {
   const page = usePageStatus();
   const { navigate } = useRouter();
-  // Home is the first screen: Genesis keeps these on the phone, so a start shows the last feed at once.
-  const stories = useScreenWatch<unknown, Story | null>("feed", "stories", { persist: true });
-  const comments = useScreenWatch<unknown, CommentEntry | null>("feed", "feed.comments", { persist: true });
-  const more = useScreenWatch<MoreLink>("feed", "more", { persist: true }).value;
+  // Home is the first screen: its feeds persist, so a start shows the last copy of the list at once.
+  const key = useScreenKey("feed");
+  const stories = useFeed<Story>(FEEDS.stories, key);
+  const comments = useFeed<CommentEntry>(FEEDS.comments, key);
+  const more = useFeed<never, PagingValue>(FEEDS.paging, key).value?.more ?? null;
   const loadMore = useCommand("loadMore");
   const pendingMore = usePending().some(input => invoking(input, "loadMore"));
   const [busyMore, runMore] = useBusy();
   const open = useOpenUrl();
-  const signedIn = isSignedIn(page);
+  const signedIn = useSignedIn(page);
   const list = onScreen(page, "feed");
   const path = page.url ? new URL(page.url).pathname : "/";
   const chosen = homeFeedOf(page.url);
-  const storyKeys = list ? stories.order : [];
-  const commentKeys = list && storyKeys.length === 0 ? comments.order : [];
-  const busy = refreshing(page);
+  const storyRows = list ? stories.items : [];
+  const commentRows = list && storyRows.length === 0 ? comments.items : [];
+  const { busy, failed: refreshFailed, retry } = useRefresh(page);
   const partial = list && (stories.status === "error" || comments.status === "error");
   // Empty only once both lists have read this page: a comments page has no stories, and its
   // comments watch can deliver after the stories watch.
@@ -70,31 +117,23 @@ export function FeedScreen() {
   }));
 
   const head = chosen
-    ? <ScreenHead actions={<RefreshButton busy={busy} />}>
-        <nav className="chips head-chips" aria-label="Feeds">{HOME_FEEDS.map(feed => <button type="button" key={feed.label} className="chip"
-          aria-pressed={feed === chosen}
-          onClick={() => feed !== chosen && navigate({ url: ORIGIN + feed.paths[0], mode: "replace" })}>{feed.label}</button>)}</nav>
+    ? <ScreenHead actions={<RefreshButton busy={busy} onRefresh={retry} />}>
+        <FeedChips chosen={chosen} choose={feed => navigate({ url: ORIGIN + feed.paths[0], mode: "replace" })} />
       </ScreenHead>
-    : <ScreenHead title={TITLES[path] ?? "Hacker News"} actions={<RefreshButton busy={busy} />} />;
+    : <ScreenHead title={TITLES[path] ?? "Hacker News"} actions={<RefreshButton busy={busy} onRefresh={retry} />} />;
 
   return <>
     {head}
     {view === "error" ? <LoadError error={page.error ?? stories.error ?? comments.error} site="Hacker News" />
       : view === "loading" ? (COMMENT_LISTS.has(path) ? <CommentListSkeleton /> : <StoryListSkeleton rank={chosen !== null} />)
       : <PageScroller busy={busy}>
-        {page.status === "error" && <InlineError>Couldn't refresh. Showing the last copy.</InlineError>}
+        {refreshFailed && <InlineError onRetry={retry}>Couldn't refresh. Showing the last copy.</InlineError>}
         {partial && view === "content" && <InlineError>Some rows couldn't be read.</InlineError>}
         {view === "empty" && <EmptyNotice title="Nothing here yet"><p>This list is empty on Hacker News.</p></EmptyNotice>}
         {view === "content" && <div className={fadeIn ? "reveal" : undefined}>
-          {storyKeys.map(key => {
-            const story = stories.records[key];
-            return story && <StoryRow key={key} story={story} signedIn={signedIn} />;
-          })}
-          {commentKeys.map(key => {
-            const entry = comments.records[key];
-            return entry && <CommentRow key={key} head entry={entry} storyId={entry.onStory?.id ?? key}
-              signedIn={signedIn} onLink={open} />;
-          })}
+          {storyRows.map(story => <StoryRow key={story.id} story={story} signedIn={signedIn} />)}
+          {commentRows.map(entry => <CommentRow key={entry.id} head entry={entry} storyId={entry.onStory?.id ?? entry.id}
+            signedIn={signedIn} onLink={open} />)}
           {more && <div className="more">
             <button type="button" className="button secondary" disabled={loadingMore || page.stale} aria-busy={loadingMore} onClick={next}>
               {loadingMore ? <><span className="spinner" aria-hidden="true" /> Loading more</> : "More"}

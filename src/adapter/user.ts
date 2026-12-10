@@ -1,5 +1,5 @@
 import { one } from "@nirvanacp/sdk/page";
-import { clean, richText } from "./read.ts";
+import { clean, linkify, richText } from "./read.ts";
 import type { UserData } from "../model.ts";
 
 /** A profile (`/user?id=`): a two-column table of labels such as "user:", "karma:" and "about:". */
@@ -16,7 +16,7 @@ function profileOf(box: Element): UserData | null {
     name,
     created: clean(cells.get("created")?.textContent, 40) || null,
     karma: clean(cells.get("karma")?.textContent, 20) || null,
-    about: richText(cells.get("about") ?? null, 6_000),
+    about: linkify(richText(cells.get("about") ?? null, 6_000)),
   };
 }
 

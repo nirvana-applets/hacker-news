@@ -1,6 +1,6 @@
 import { one } from "@nirvanacp/sdk/page";
 import { TITLE_LIMIT, type SubmitForm } from "../model.ts";
-import { clean, type CommandResult } from "./read.ts";
+import { clean, loginForm, type CommandResult } from "./read.ts";
 
 /** HN's submit form. It posts to `/r`; a rejected submission shows the form again there. */
 export const FORM = "form[action='/r']";
@@ -27,8 +27,11 @@ function readForm(form: Element): SubmitForm {
 
 const isField = (name: unknown): name is FieldName => FIELDS.includes(name as FieldName);
 
-/** `/submit` and `/r` are ready once HN's layout is parsed: the form, or the login form when signed out. */
-export const submitReady = (doc: Document) => doc.readyState !== "loading" && doc.querySelector("#hnmain") !== null;
+/**
+ * `/submit` and `/r` are ready once HN's layout is parsed and shows the form, or once the bare
+ * sign-in page HN serves there while signed out is parsed.
+ */
+export const submitReady = (doc: Document) => doc.readyState !== "loading" && (doc.querySelector("#hnmain") !== null || loginForm(doc));
 
 /**
  * Signed out, HN shows its login form on `/submit` instead, and the page has no top bar either

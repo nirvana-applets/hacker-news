@@ -1,24 +1,8 @@
-/* Hacker News for Genesis: warm paper, HN orange, Verdana text, made native with the kit's motion and states. */
+/* Hacker News for Genesis: three themes (Solarized, the default, which follows the phone's light
+   and dark mode or keeps one variant; White; Black), HN orange in each, Verdana text, made native
+   with the kit's motion and states. `src/ui/themes.ts` puts one block's id on <html>; the blocks
+   are written as [data-theme=…] so a Settings swatch can carry one too. */
 :root {
-  color-scheme: light dark;
-  /* Color: HN's paper and orange */
-  --canvas: #faf7f2;        /* warm paper behind every screen */
-  --card: #ffffff;          /* cards, lists, inputs */
-  --surface: #f3e9dc;       /* chips at rest, inline errors, confirms, the pressed wash */
-  --ink: #24211c;           /* primary text */
-  --ink-2: #655d53;         /* metadata: points, users, ages, domains */
-  --ink-3: #8f8578;         /* icons at rest, rank numbers */
-  --line: #e5d9ca;          /* separators and borders */
-  --accent: #b93800;        /* HN orange, darkened for text contrast; also shell.accent */
-  --on-accent: #ffffff;
-  --danger: #a52525;
-  --press: rgba(36, 33, 28, .08);   /* the pressed state layer */
-  --skeleton: #e9e6e1;              /* placeholder shapes: neutral, never the accent */
-  --shimmer: #f5f3ef;
-  --toast: #24211c;
-  --on-toast: #faf7f2;
-  --toast-action: #ff995f;
-  --shadow: 0 6px 24px rgba(36, 33, 28, .22);
   /* Type */
   --font: Verdana, Geneva, "DejaVu Sans", sans-serif;
   /* Layout */
@@ -33,19 +17,59 @@
   --dur-medium: .25s;
   --dur-long: .35s;
 }
+/* Color. Solarized Light, the default: base3 paper, base02 ink, Solarized orange darkened for text. */
+:root, [data-theme="solarized-light"] {
+  color-scheme: light;
+  --canvas: #fdf6e3;        /* behind every screen */
+  --card: #fffbf0;          /* cards, lists, inputs, the tab bar */
+  --surface: #eee8d5;       /* chips at rest, inline errors, confirms, the active tab pill */
+  --ink: #073642;           /* primary text */
+  --ink-2: #4f666d;         /* metadata: points, users, ages, domains */
+  --ink-3: #657b83;         /* icons at rest, rank numbers */
+  --line: #e0d9c3;          /* separators and borders */
+  --accent: #b5410f;
+  --on-accent: #fdf6e3;
+  --danger: #b72522;
+  --press: rgba(7, 54, 66, .08);    /* the pressed state layer */
+  --skeleton: #eee8d5;              /* placeholder shapes: neutral, never the accent */
+  --toast: #073642;
+  --on-toast: #fdf6e3;
+  --toast-action: #f08a5a;
+  --shadow: 0 6px 24px rgba(0, 43, 54, .16);
+}
+/* Without the script's attribute, Solarized still follows the phone. */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --canvas: #1d1b18; --card: #282520; --surface: #363027; --ink: #f5eee4; --ink-2: #c4b8a9; --ink-3: #8f8578;
-    --line: #52483c; --accent: #ff995f; --on-accent: #1d1b18; --danger: #ff9d96;
-    --press: rgba(245, 238, 228, .1); --skeleton: #34312d; --shimmer: #45413c;
-    --toast: #f5eee4; --on-toast: #1d1b18; --toast-action: #b93800; --shadow: 0 6px 24px rgba(0, 0, 0, .5);
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --canvas: #002b36; --card: #073642; --surface: #0b3d4a; --ink: #eee8d5; --ink-2: #9fadad; --ink-3: #839496;
+    --line: #164855; --accent: #f08a55; --on-accent: #002b36; --danger: #f58a86;
+    --press: rgba(238, 232, 213, .10); --skeleton: #164855;
+    --toast: #eee8d5; --on-toast: #002b36; --toast-action: #a83c0e; --shadow: 0 6px 24px rgba(0, 0, 0, .45);
   }
 }
-:root[data-theme="dark"] {
-  --canvas: #1d1b18; --card: #282520; --surface: #363027; --ink: #f5eee4; --ink-2: #c4b8a9; --ink-3: #8f8578;
-  --line: #52483c; --accent: #ff995f; --on-accent: #1d1b18; --danger: #ff9d96;
-  --press: rgba(245, 238, 228, .1); --skeleton: #34312d; --shimmer: #45413c;
-  --toast: #f5eee4; --on-toast: #1d1b18; --toast-action: #b93800; --shadow: 0 6px 24px rgba(0, 0, 0, .5);
+/* Solarized Dark: base03 ground, base02 cards, base2 ink. */
+[data-theme="solarized-dark"] {
+  color-scheme: dark;
+  --canvas: #002b36; --card: #073642; --surface: #0b3d4a; --ink: #eee8d5; --ink-2: #9fadad; --ink-3: #839496;
+  --line: #164855; --accent: #f08a55; --on-accent: #002b36; --danger: #f58a86;
+  --press: rgba(238, 232, 213, .10); --skeleton: #164855;
+  --toast: #eee8d5; --on-toast: #002b36; --toast-action: #a83c0e; --shadow: 0 6px 24px rgba(0, 0, 0, .45);
+}
+/* White: pure white ground and cards that read through hairlines, near-black ink, burnt orange. */
+[data-theme="white"] {
+  color-scheme: light;
+  --canvas: #ffffff; --card: #ffffff; --surface: #f2f3f5; --ink: #111318; --ink-2: #5a606b; --ink-3: #80868f;
+  --line: #e4e6ea; --accent: #c13f00; --on-accent: #ffffff; --danger: #c5221f;
+  --press: rgba(17, 19, 24, .06); --skeleton: #eceef1;
+  --toast: #16181d; --on-toast: #ffffff; --toast-action: #ff8a4c; --shadow: 0 6px 24px rgba(17, 19, 24, .12);
+}
+/* Black: true black for OLED, graphite surfaces, HN's own orange. */
+[data-theme="black"] {
+  color-scheme: dark;
+  --canvas: #000000; --card: #0f1012; --surface: #1c1d21; --ink: #f3f4f6; --ink-2: #a3a7b0; --ink-3: #7d828c;
+  --line: #2a2c31; --accent: #ff6600; --on-accent: #000000; --danger: #ff7b72;
+  --press: rgba(243, 244, 246, .12); --skeleton: #2a2c31;
+  --toast: #f3f4f6; --on-toast: #0b0c0e; --toast-action: #c13f00; --shadow: 0 6px 24px rgba(0, 0, 0, .7);
 }
 @media (prefers-contrast: more) {
   :root { --line: var(--ink-2); }
@@ -66,13 +90,11 @@ a, button { overflow-wrap: anywhere; }
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .grow { flex: 1 1 160px; min-width: 0; }
 
-/* App frame: one content area that holds the stages, and the tab bar under it. */
+/* App frame: one content area that holds the screen stack, and the tab bar under it. Each screen
+   of the stack is a `.stage`; the stack hides the covered ones. */
 .app { position: fixed; inset: 0; display: flex; flex-direction: column; }
 .content { position: relative; flex: 1; min-height: 0; overflow: hidden; isolation: isolate; }
-.stage, .ghosts, .ghost { position: absolute; inset: 0; }
-.stage { display: flex; flex-direction: column; background: var(--canvas); }
-.ghosts, .ghost { pointer-events: none; }
-.ghost, .ghost * { animation: none !important; transition: none !important; }  /* a frozen picture */
+.stage { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--canvas); }
 .screen { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--edge) calc(32px + env(safe-area-inset-bottom)); }
 /* States drawn straight into the stage, without a scroller, keep the screen's side padding. */
 .stage > .skeleton, .stage > .notice { flex: 1; min-height: 0; overflow: hidden; padding-inline: var(--edge); }
@@ -84,19 +106,26 @@ a, button { overflow-wrap: anywhere; }
 .screen-head h1 { margin: 0; font-size: 1.2rem; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .screen-head .eyebrow { margin: 0; }
 .screen-head .icon-button { color: var(--ink-2); }
-.head-chips { flex: 1; min-width: 0; margin: 0 0 0 calc(-1 * var(--edge)); padding: 8px 4px 8px var(--edge); }
-/* The chips scroll sideways under a short fade, so a cut chip reads as more to scroll, not a clipped control. */
-.head-chips { padding-right: 20px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+/* The feed chips scroll inside their own box, which ends where the Refresh button starts: the
+   general .chips bleed to both edges, so this rule outranks it, and the button stays outside. */
+.chips.head-chips { position: relative; flex: 1; min-width: 0; margin: 0 0 0 calc(-1 * var(--edge)); padding: 8px 20px 8px var(--edge); }
+/* While more chips lie to the right, a short fade marks the cut chip as more to scroll, not a clipped control.
+   The class is not `.more`, the list footer's rule, which would center the chips and push Top off the start. */
+.head-chips.has-more { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
 .eyebrow { margin: 12px 0 0; color: var(--ink-2); font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; }
 .section-title { font-size: 1rem; margin: 20px 0 4px; }
 .meta { margin: 2px 0 0; color: var(--ink-2); font-size: .8rem; line-height: 1.45; }
-.meta a { color: var(--ink-2); }
+.meta a { color: var(--ink-2); text-decoration: none; }
 .meta.total { margin: 4px 0 2px; }
 .meta.note { margin: 4px 4px 0; }
 
 /* Icons */
 .icon { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .icon.filled { fill: currentColor; }
+.icon.heavy { stroke-width: 2.6; }
+.icon .mark { fill: none; }
+.icon.filled .mark { stroke: var(--card); }
+.tab .icon.filled .mark { stroke: var(--surface); }
 .website-cue { width: 13px; height: 13px; flex: none; vertical-align: -1px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
 
 /* Controls. Pressed states answer every tap at once. */
@@ -116,10 +145,11 @@ a, button { overflow-wrap: anywhere; }
 input:not([type=checkbox]), textarea { width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); outline: none; transition: border-color var(--dur-short), box-shadow var(--dur-short); }
 input:not([type=checkbox]):focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 input[aria-invalid="true"] { border-color: var(--danger); }
-textarea { resize: vertical; }
+textarea { resize: none; overflow: hidden; }
 
 /* Tabs: the chosen icon fills in orange and its pill grows behind it. */
-.tabs { display: flex; flex: none; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--line); background: var(--card); animation: rise var(--dur-medium) var(--ease-out); }
+.tabs { display: flex; flex: none; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--line); background: var(--card); }
+.tabs.rise { animation: rise var(--dur-medium) var(--ease-out); }
 .tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; color: var(--ink-2); font-size: .7rem; }
 .tab[aria-current="page"] { color: var(--accent); font-weight: 700; }
 .tab-icon { position: relative; display: grid; place-items: center; width: 56px; height: 30px; border-radius: 15px; transition: transform var(--dur-short) var(--ease-out); }
@@ -128,10 +158,11 @@ textarea { resize: vertical; }
 .tab .icon { position: relative; width: 24px; height: 24px; }
 .tab:active .tab-icon { transform: scale(.92); }
 
-/* Skeletons fade in after a moment, so fast loads never flash, then shimmer.
-   Only .sk paints and animates; shape classes set size only. */
-.skeleton { animation: fade .2s .12s both; }
-.sk { display: block; border-radius: 4px; background: linear-gradient(90deg, var(--skeleton) 0 40%, var(--shimmer) 50%, var(--skeleton) 60% 100%) var(--skeleton); background-size: 300% 100%; animation: shimmer 1.4s linear infinite; }
+/* Skeletons fade in after a moment, so fast loads never flash, then breathe: one opacity animation
+   on the whole skeleton, which the compositor runs without repainting. Only .sk paints; shape
+   classes set size only. */
+.skeleton { animation: fade .2s .12s both, breathe 1.4s .32s ease-in-out infinite alternate; }
+.sk { display: block; border-radius: 4px; background: var(--skeleton); }
 .sk-wrap { display: contents; }
 .sk-line { height: 11px; }
 .sk-title { height: 15px; }
@@ -142,6 +173,8 @@ textarea { resize: vertical; }
 .sk-vote { width: 40px; flex: none; display: grid; place-items: center; min-height: 48px; }
 .sk-arrow { width: 14px; height: 12px; }
 .sk-story-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; padding-top: 7px; }
+.sk-comments { flex: none; display: grid; place-items: center; width: 48px; height: 32px; margin-top: 8px; }
+.sk-comments .sk { width: 40px; height: 32px; border-radius: 999px; }
 .sk-save { width: 48px; flex: none; display: grid; place-items: center; min-height: 48px; }
 .sk-dot { width: 18px; height: 18px; border-radius: 50%; }
 .sk-comment { display: flex; flex-direction: column; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
@@ -165,7 +198,7 @@ textarea { resize: vertical; }
 .sk-input.inset { margin: 4px 0 8px; border-radius: 999px; }
 .sk-chips { display: flex; gap: 8px; padding: 10px 0 8px; overflow: hidden; }
 .sk-chip { flex: none; height: 40px; border-radius: 999px; }
-.sk-saved { display: flex; flex-direction: column; gap: 8px; padding: 14px 56px 14px 0; border-bottom: 1px solid var(--line); }
+.sk-saved { display: flex; flex-direction: column; gap: 8px; padding: 14px 104px 14px 0; border-bottom: 1px solid var(--line); }
 .sk-field-row { display: flex; align-items: center; gap: 8px; padding: 12px 0; }
 .sk-field-row .sk-input { flex: 1; }
 .sk-field-row .sk-pill { width: 88px; height: 48px; margin: 0; }
@@ -195,6 +228,8 @@ textarea { resize: vertical; }
 .notice p { margin: 0; color: var(--ink-2); }
 .row-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
 .inline-error { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: var(--surface); color: var(--ink); font-size: .85rem; }
+.inline-error.with-action { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-block: 0; padding-right: 2px; }
+.inline-error.with-action > span { padding-block: 10px; }
 .field-error { color: var(--danger); font-size: .85rem; font-weight: 400; }
 .status { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: var(--surface); font-size: .85rem; }
 .confirm { margin: 12px 0; padding: 14px; border-radius: var(--radius); background: var(--surface); animation: fade var(--dur-medium) var(--ease-out); }
@@ -202,11 +237,13 @@ textarea { resize: vertical; }
 .confirm .row-buttons { justify-content: flex-end; }
 
 /* Pull to refresh: a disc that follows the finger, turns with the pull and spins while loading. */
-.pull-indicator { position: absolute; top: -44px; left: 50%; z-index: 3; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--card); color: var(--ink-3); box-shadow: 0 2px 8px rgba(0, 0, 0, .18); pointer-events: none; }
+.pull-indicator { position: absolute; top: -44px; left: 50%; z-index: 3; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--card); color: var(--ink-3); box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 18%, transparent), inset 0 0 0 1px var(--line); pointer-events: none; }
 .pull-indicator.armed, .pull-indicator.active { color: var(--accent); }
 .pull-indicator.active { transition: transform .25s var(--ease-out); }
-.pull-indicator.active span { animation: spin .8s linear infinite; }
-.pull-indicator span { display: grid; place-items: center; }
+.pull-indicator.ending { transition: opacity .15s var(--ease-out), transform .15s var(--ease-out); }
+/* The script sets only --turn, the angle the pull reached; the spin goes on from it. */
+.pull-indicator span { display: grid; place-items: center; transform: rotate(var(--turn, 0deg)); }
+.pull-indicator.active span, .pull-indicator.ending span { animation: pull-spin .8s linear infinite; }
 .pull-indicator svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 
 /* Chips: HN's feed and filter choices. */
@@ -217,28 +254,38 @@ textarea { resize: vertical; }
 .chip[aria-pressed="true"] { background: var(--surface); color: var(--accent); font-weight: 700; box-shadow: inset 0 0 0 1px var(--accent); }
 .chip-gap { flex: none; width: 1px; margin: 6px 4px; background: var(--line); }
 
-/* Stories: HN's compact rows, with 48 px vote and Save targets. */
-.story { display: flex; align-items: flex-start; gap: 4px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+/* Stories: HN's compact rows. The row opens its discussion; the title opens the article; vote,
+   comments and Save are 48 px targets. Rank, arrow and the title's first line share one centre. */
+.story { position: relative; display: flex; align-items: flex-start; gap: 4px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.story.tappable { cursor: pointer; }
+.story.tappable::before { content: ""; position: absolute; inset: 0 calc(-1 * var(--edge)); background: var(--press); opacity: 0; transition: opacity var(--dur-short); pointer-events: none; }
+.story.tappable:active:not(:has(a:active, button:active))::before { opacity: 1; }
 .story-body { flex: 1; min-width: 0; padding-top: 6px; }
 .story-title { margin: 0; font-size: 15px; font-weight: 400; line-height: 21px; overflow-wrap: anywhere; }
 h1.story-title { font-size: 1.25rem; line-height: 1.3; font-weight: 700; }
 .story-title a { text-decoration: none; }
 .story-title a:active { color: var(--accent); }
-.domain { color: var(--ink-2); font-size: .78rem; font-weight: 400; white-space: nowrap; }
-.domain .website-cue { width: 11px; height: 11px; }
-.rank { width: 24px; flex: none; padding-top: 7px; color: var(--ink-3); font-size: .78rem; line-height: 21px; text-align: right; }
+.story-title .website-cue { width: 11px; height: 11px; color: var(--ink-2); }
+.story-title .nowrap { white-space: nowrap; }
+.comments-chip { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 48px; height: 32px; margin-top: 8px; padding: 0 10px; border-radius: 999px; background: var(--surface); color: var(--ink-2); font-size: .8rem; font-variant-numeric: tabular-nums; white-space: nowrap; text-decoration: none; transition: background-color var(--dur-short), transform var(--dur-short) var(--ease-out); }
+.comments-chip::after { content: ""; position: absolute; inset: -8px -2px; }   /* a 48 px tall target */
+.comments-chip:active { background: var(--press); transform: scale(.96); }
+.comments-chip .icon { width: 16px; height: 16px; }
+.comments-chip.bare { background: none; }
+.comments-chip.bare .icon { width: 20px; height: 20px; }
+.rank { width: 24px; flex: none; padding-top: 6px; color: var(--ink-3); font-size: .78rem; line-height: 21px; text-align: right; font-variant-numeric: tabular-nums; }
 .vote { display: inline-grid; place-items: center; width: 40px; min-height: 48px; flex: none; border-radius: 50%; color: var(--ink-3); transition: color var(--dur-short), background-color var(--dur-short); }
+.story > .vote { place-items: start center; padding-top: 8.5px; }
 .vote:active:not(:disabled) { background: var(--press); }
 .vote:disabled { opacity: 1; }
 .vote.voted { color: var(--accent); }
 .vote .icon { width: 16px; height: 16px; }
-.vote.small { width: 36px; min-height: 40px; margin-left: -10px; }
-.vote.small .icon { width: 13px; height: 13px; }
-/* The hit area reaches 48×48 without moving anything: 4px into the gap on each side of a story's
-   arrow, and into the screen edge, the 6px gap and the comment's top padding for a comment's. */
+.vote.small { width: 44px; min-height: 48px; }
+.vote.small .icon { width: 14px; height: 14px; }
+/* The hit area reaches 48×48 without moving anything: 4px into the gaps beside the arrow. */
 button.vote { position: relative; }
 button.vote::after { content: ""; position: absolute; inset: 0 -4px; }
-button.vote.small::after { inset: -8px -6px 0; }
+button.vote.small::after { inset: 0 -2px; }
 .save-button { margin-right: -8px; }
 .save-button .icon.filled { color: var(--accent); }
 .story.heading { padding: 14px 0 10px; }
@@ -249,18 +296,28 @@ button.vote.small::after { inset: -8px -6px 0; }
 .item-actions:empty { display: none; }
 .toptext { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .more { display: flex; justify-content: center; padding: 16px 0 8px; }
+.more-count { color: var(--ink-2); font-weight: 400; }
+.more-error { display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--ink-2); }
+.more-error p { margin: 0; }
 
-/* Comments: indented by depth, HN's [–] toggle. */
-.comment { padding: 8px 0 10px calc(var(--depth, 0) * 12px); border-bottom: 1px solid var(--line); }
-.comment.collapsed { padding-bottom: 4px; }
-.comment-head { display: flex; align-items: center; gap: 6px; min-height: 40px; }
+/* Comments: one rule per level of depth, a divider only above a top-level comment, and the head,
+   text and actions on one left edge. The vote and the collapse chevron sit at the head's end. */
+.comment { --indent: calc(var(--depth, 0) * 14px); padding: 0 0 8px var(--indent); background: repeating-linear-gradient(to right, var(--line) 0 2px, transparent 2px 14px) 0 0 / var(--indent) 100% no-repeat; }
+.comment.top { border-top: 1px solid var(--line); }
+.comment.collapsed { padding-bottom: 0; }
+.comment-head { display: flex; align-items: center; gap: 0; min-height: 48px; }
 .comment-head .meta { flex: 1; min-width: 0; margin: 0; }
-.comment-head .author { color: var(--ink); font-weight: 700; }
-.toggle { flex: none; min-width: 48px; min-height: 40px; margin-right: -8px; border-radius: 8px; color: var(--ink-2); font-size: .8rem; font-family: var(--font); transition: background-color var(--dur-short); }
-.toggle:active { background: var(--press); }
-.comment-links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 2px; font-size: .78rem; }
-.comment-links a { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; color: var(--ink-2); text-decoration: underline; }
-.comment-links .website-cue { width: 11px; height: 11px; }
+.comment-head .meta.one-line { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.comment-head .author { display: inline-flex; align-items: center; min-height: 48px; color: var(--ink); font-weight: 700; }
+.toggle { margin-right: -12px; color: var(--ink-3); }
+.toggle .icon { width: 20px; height: 20px; transform: rotate(90deg); transition: transform var(--dur-short) var(--ease-out); }
+.toggle.closed .icon { transform: rotate(0deg); }
+.too-long { display: flex; flex-wrap: wrap; align-items: center; }
+.too-long .text-button { margin-left: -6px; }
+.comment-actions { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 2px 0 -6px -10px; font-size: .82rem; }
+.comment-actions .text-button { padding: 0 10px; }
+.comment-actions .text-button.quiet { color: var(--ink-2); font-weight: 600; }
+.comment-actions .website-cue { width: 11px; height: 11px; }
 .rich { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 2px; font-size: .9rem; line-height: 1.5; }
 .rich a { color: var(--accent); }
 .rich code { font-family: ui-monospace, Menlo, monospace; font-size: .9em; }
@@ -274,6 +331,8 @@ button.vote.small::after { inset: -8px -6px 0; }
 .list button:last-child { border-bottom: 0; }
 .list button:active { background: var(--press); }
 .list .icon { width: 18px; height: 18px; color: var(--ink-3); }
+.list-end { display: inline-flex; align-items: center; gap: 8px; }
+.list-end .meta { margin: 0; }
 .facts { display: flex; flex-direction: column; gap: 4px; margin: 14px 0 8px; }
 .facts > div { display: flex; gap: 16px; }
 .facts dt { min-width: 64px; color: var(--ink-2); }
@@ -316,13 +375,14 @@ button.vote.small::after { inset: -8px -6px 0; }
 @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.3); } 100% { transform: scale(1); } }
 @keyframes fade { from { opacity: 0; } }
 @keyframes rise { from { transform: translateY(100%); } }
-@keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes breathe { to { opacity: .55; } }
 @keyframes progress { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 @keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pull-spin { from { transform: rotate(var(--turn, 0deg)); } to { transform: rotate(calc(var(--turn, 0deg) + 360deg)); } }
 @keyframes toast-in { from { opacity: 0; transform: translateY(24px) scale(.96); } }
 @keyframes toast-out { to { opacity: 0; transform: translateY(16px) scale(.96); } }
 
-/* Reduced motion: no shimmer, spin, pop, slide or smooth scroll; progress stays as a still bar. */
+/* Reduced motion: no breathing, spin, pop, slide or smooth scroll; progress stays as a still bar. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; scroll-behavior: auto !important; }
   .progress-bar.active::before { width: 100%; opacity: .5; animation: none !important; }
@@ -339,3 +399,25 @@ button.vote.small::after { inset: -8px -6px 0; }
 textarea[aria-invalid="true"] { border-color: var(--danger); }
 .category .count { flex: none; min-width: 28px; text-align: center; font-variant-numeric: tabular-nums; }
 .more-trigger { display: flex; justify-content: center; align-items: center; min-height: 56px; color: var(--ink-2); }
+
+/* Settings: one swatch card per theme, each face drawn in its own theme's tokens (the face carries
+   data-theme), and the Solarized mode as a segmented control. */
+.theme-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 12px 0 0; }
+.theme-card { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-height: 48px; padding: 4px; border-radius: 16px; transition: transform var(--dur-short) var(--ease-out); }
+.theme-card:active { transform: scale(.97); }
+.theme-swatch { position: relative; display: block; aspect-ratio: 3 / 4; border-radius: var(--radius); transition: box-shadow var(--dur-short) var(--ease-out); }
+.theme-card[aria-checked="true"] .theme-swatch { box-shadow: 0 0 0 2px var(--canvas), 0 0 0 4px var(--accent); }
+.theme-face { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 10px 8px 8px; border-radius: inherit; background: var(--canvas); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.theme-face.upper { clip-path: polygon(0 0, 100% 0, 0 100%); }
+.face-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); }
+.face-card { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 8px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.face-ink { display: block; height: 5px; border-radius: 3px; background: var(--ink); }
+.face-ink.short { width: 62%; background: var(--ink-2); }
+.theme-name { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 20px; color: var(--ink-2); font-size: .85rem; }
+.theme-card[aria-checked="true"] .theme-name { color: var(--ink); font-weight: 700; }
+.theme-name .icon { width: 16px; height: 16px; color: var(--accent); stroke-width: 2.6; animation: pop .28s var(--ease-spring); }
+.theme-note { margin: 12px 4px 0; }
+.segmented { display: flex; gap: 2px; margin: 20px 0 0; padding: 3px; border-radius: 999px; background: var(--surface); }
+.segment { flex: 1; min-height: 48px; border-radius: 999px; color: var(--ink-2); font-size: .9rem; transition: background-color var(--dur-short), color var(--dur-short), transform var(--dur-short) var(--ease-out); }
+.segment:active { transform: scale(.97); }
+.segment[aria-checked="true"] { background: var(--card); color: var(--ink); font-weight: 700; box-shadow: inset 0 0 0 1px var(--line), 0 1px 3px color-mix(in srgb, var(--ink) 14%, transparent); }

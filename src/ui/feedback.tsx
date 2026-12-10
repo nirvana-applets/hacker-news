@@ -55,6 +55,29 @@ export function ProgressBar({ active, label = "Loading" }: { active: boolean; la
   return <div className={`progress-bar${active ? " active" : ""}`} role="progressbar" aria-label={label} aria-hidden={!active} aria-busy={active} />;
 }
 
+/** A loader nobody tapped for shows only after this long, and once shown stays at least `SHOWN_MIN_MS`. */
+const SHOW_DELAY_MS = 250;
+const SHOWN_MIN_MS = 500;
+
+/**
+ * Whether to draw a loader for work that started on its own, such as a reload: not for work that
+ * ends within `SHOW_DELAY_MS`, and once drawn for at least `SHOWN_MIN_MS`, so it never blinks.
+ */
+export function useShownLoading(active: boolean): boolean {
+  const [shown, setShown] = useState(false);
+  const since = useRef(0);
+  useEffect(() => {
+    if (active === shown) return;
+    const wait = active ? SHOW_DELAY_MS : Math.max(0, since.current + SHOWN_MIN_MS - Date.now());
+    const timer = window.setTimeout(() => {
+      if (active) since.current = Date.now();
+      setShown(active);
+    }, wait);
+    return () => window.clearTimeout(timer);
+  }, [active, shown]);
+  return shown;
+}
+
 export const MIN_BUSY_MS = 800;
 export const MAX_BUSY_MS = 4000;
 
