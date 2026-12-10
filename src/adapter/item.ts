@@ -67,7 +67,8 @@ export function threadParts(tree: Element, { max = SHOWN_COMMENTS, bytes = THREA
       parts.push(part);
       size = 2;
     }
-    // A single comment larger than a part is left out, as the platform would drop it.
+    // The reader cuts a comment to a record's limit (`fitComment`), far below a part's; only a
+    // part smaller than one comment, as in the tests, leaves a comment out.
     if (size + cost > bytes) continue;
     size += cost;
     seen.add(row.id);
@@ -91,6 +92,16 @@ function scrollTo(target: Element | null | undefined): CommandResult {
   if (!target || !view) return { satisfied: true };
   const to = Math.max(0, Math.round(target.getBoundingClientRect().top + view.scrollY));
   return { steps: [{ op: "scroll", to: { y: to } }], until: doc => Math.abs((doc.defaultView?.scrollY ?? 0) - to) < 80, deadlineMs: 3_000 };
+}
+
+/**
+ * Scrolls HN's page to a comment row, before the website shows it: a comment too long for the
+ * applet is read there. Any HN page that lists the comment has its row.
+ */
+export function showComment(doc: Document, args: unknown): CommandResult {
+  const { id } = (args ?? {}) as { id?: unknown };
+  if (!validItemId(id)) throw new Error("showComment needs { id: item id }");
+  return scrollTo(doc.querySelector(`tr.athing[id="${id}"]`));
 }
 
 /** HN's comment box on an item page. HN's `/reply` page only answers comments, not stories. */

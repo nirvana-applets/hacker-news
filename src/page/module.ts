@@ -3,7 +3,7 @@ import { ORIGIN } from "../model.ts";
 import { signOut } from "../adapter/account.ts";
 import { loadMore } from "../adapter/feed.ts";
 import { infoAccount, infoReady } from "../adapter/info.ts";
-import { showCommentForm, showRest } from "../adapter/item.ts";
+import { showComment, showCommentForm, showRest } from "../adapter/item.ts";
 import { entityPage, hnPage, loginForm, setVoted } from "../adapter/read.ts";
 import { searchReady } from "../adapter/search.ts";
 import { setField, submit, submitAccount, submitReady } from "../adapter/submit.ts";
@@ -48,6 +48,7 @@ export default definePageModule({
     loadMore: () => loadMore(),
     showRest: ({ document }, args) => showRest(document, args),
     showCommentForm: ({ document }) => showCommentForm(document),
+    showComment: ({ document }, args) => showComment(document, args),
     setField: ({ document }, args) => setField(document, args),
     submit: ({ document }) => submit(document),
     signOut: ({ document }) => signOut(document),

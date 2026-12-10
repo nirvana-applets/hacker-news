@@ -1,4 +1,4 @@
-import type { CommandSteps } from "@nirvanacp/sdk/page";
+import { FEED_RECORD_BYTES_MAX, type CommandSteps } from "@nirvanacp/sdk/page";
 import { hostOf, itemIdOf, ORIGIN, safeUrl, validItemId, type CommentEntry, type MoreLink, type Story, type TextPart } from "../model.ts";
 
 /**
@@ -169,6 +169,67 @@ function parentOf(row: Element): string | null {
   return validItemId(id) ? id : null;
 }
 
+/** The characters of a comment's text the applet reads. */
+export const COMMENT_TEXT_MAX = 8_000;
+
+/**
+ * The bytes one comment record may take: the platform drops a record whose JSON (key and data)
+ * passes `FEED_RECORD_BYTES_MAX`, and a little room stays for the key and the encoding.
+ */
+export const COMMENT_BYTES_MAX = FEED_RECORD_BYTES_MAX - 1_000;
+
+const encoder = new TextEncoder();
+const bytesOf = (value: unknown) => encoder.encode(JSON.stringify(value)).byteLength;
+
+/** The first `count` characters of a text, without splitting a surrogate pair. */
+function head(text: string, count: number) {
+  const code = text.charCodeAt(count - 1);
+  return text.slice(0, code >= 0xd800 && code <= 0xdbff ? count - 1 : count);
+}
+
+/** Text runs cut to `max` characters in all. */
+function cutText(parts: TextPart[], max: number): TextPart[] {
+  const kept: TextPart[] = [];
+  let room = max;
+  for (const part of parts) {
+    if (room <= 0) break;
+    const text = part.text.length > room ? head(part.text, room) : part.text;
+    if (text) kept.push({ ...part, text });
+    room -= part.text.length;
+  }
+  return kept;
+}
+
+/**
+ * A comment whose record fits `bytes`: the comment as it is, or the start of its text that fits,
+ * marked `tooLong`. As the platform counts a record: its key and data as JSON, in UTF-8.
+ */
+export function fitComment(entry: CommentEntry, bytes = COMMENT_BYTES_MAX): CommentEntry {
+  // A UTF-16 unit is at most 3 bytes in UTF-8, so most comments fit without being encoded.
+  const json = JSON.stringify({ key: entry.id, data: entry });
+  if (json.length * 3 <= bytes || encoder.encode(json).byteLength <= bytes) return entry;
+  const shell: CommentEntry = { ...entry, parts: [], tooLong: true };
+  let room = bytes - bytesOf({ key: entry.id, data: shell });
+  const parts: TextPart[] = [];
+  for (const part of entry.parts) {
+    // Each run costs its JSON and a comma.
+    const cost = bytesOf(part) + 1;
+    if (cost <= room) { parts.push(part); room -= cost; continue; }
+    // The run that does not fit keeps the longest start of its text that does.
+    const base = bytesOf({ ...part, text: "" }) + 1;
+    let low = 0, high = part.text.length;
+    while (low < high) {
+      const middle = Math.ceil((low + high) / 2);
+      if (base + bytesOf(head(part.text, middle)) - 2 <= room) low = middle;
+      else high = middle - 1;
+    }
+    const text = head(part.text, low);
+    if (text) parts.push({ ...part, text });
+    break;
+  }
+  return { ...shell, parts };
+}
+
 /**
  * A comment row (`tr.athing.comtr` in a thread, `tr.athing` at the head of a comment's page).
  * `links` keeps the head's navigation links; thread rows leave them out to keep pages small,
@@ -181,13 +242,17 @@ export function comment(row: Element, { links = false } = {}): CommentEntry | nu
   const text = body.querySelector(".commtext");
   const onStory = row.querySelector(".onstory a[href]");
   const storyId = onStory ? itemIdOf(hrefOf(onStory) ?? "") : null;
-  return {
+  // One character past the limit tells a text the limit cut from one that just fits.
+  const read = text ? richText(text, COMMENT_TEXT_MAX + 1) : [{ text: clean(body.textContent, 100) || "[no text]" }];
+  const cut = read.reduce((length, part) => length + part.text.length, 0) > COMMENT_TEXT_MAX;
+  return fitComment({
     id: row.id,
     author: userOf(row.querySelector(".comhead")),
     age: ageText(row.querySelector(".age")?.textContent),
     depth: Math.min(20, Math.max(0, Number(row.querySelector(".ind")?.getAttribute("indent") ?? 0) || 0)),
     parent: parentOf(row),
-    parts: text ? richText(text, 8_000) : [{ text: clean(body.textContent, 100) || "[no text]" }],
+    parts: cut ? cutText(read, COMMENT_TEXT_MAX) : read,
+    ...(cut ? { tooLong: true } : {}),
     onStory: storyId ? { id: storyId, title: clean(onStory!.getAttribute("title") || onStory!.textContent, 400) } : null,
     links: links ? [...row.querySelectorAll(".navs a[href]")].flatMap(a => {
       const label = clean(a.textContent, 20);
@@ -196,7 +261,7 @@ export function comment(row: Element, { links = false } = {}): CommentEntry | nu
     }).slice(0, 6) : [],
     canReply: body.querySelector(".reply a[href^='reply?id=']") !== null,
     ...voteState(row.id, row),
-  };
+  });
 }
 
 /** HN's "More" link. Its URL carries no token: it is the next page of the list or thread. */

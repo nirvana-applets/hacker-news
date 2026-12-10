@@ -37,6 +37,11 @@ export interface CommentEntry {
   /** The id of the comment it answers, from HN's "parent" link, or null at the top level. */
   parent: string | null;
   parts: TextPart[];
+  /**
+   * Set when `parts` hold only the start of the text: the comment passes the length the applet
+   * reads, or a record's byte limit. The screen then offers the comment on the website.
+   */
+  tooLong?: boolean;
   /** The story a comment belongs to, when the item is itself a comment. */
   onStory: { id: string; title: string } | null;
   /** Thread links such as parent and context, as absolute HN URLs; only on an item that is a comment. */

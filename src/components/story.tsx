@@ -120,6 +120,24 @@ export const StoryRow = memo(function StoryRow({ story, signedIn, heading = fals
   </article>;
 });
 
+/**
+ * The notice under a comment the applet holds only the start of. HN's page in the context lists
+ * the comment, so it scrolls there and shows the website, where the whole text is.
+ */
+function TooLong({ id }: { id: string }) {
+  const showComment = useCommand<{ id: string }>("showComment");
+  const { viewWebsite } = useRouter();
+  const { show } = useToast();
+  const failed = () => show({ text: "Couldn't open the comment on the website. Try again." });
+  const open = () => void showComment({ id }).then(result => {
+    if (result.outcome === "failed") failed();
+    else viewWebsite();
+  }, failed);
+  return <p className="meta note too-long">Comment too long to show here ·{" "}
+    <button type="button" className="text-button" onClick={open}>Open on the website <WebsiteCue /></button>
+  </p>;
+}
+
 /** HN's reply page for a comment, which returns to the comment in its thread. */
 const replyUrl = (id: string, storyId: string) =>
   `${ORIGIN}/reply?id=${id}&goto=${encodeURIComponent(`item?id=${storyId}#${id}`)}`;
@@ -162,6 +180,7 @@ export const CommentRow = memo(function CommentRow({ entry, storyId, signedIn, c
     </header>
     {!collapsed && <>
       <RichText parts={entry.parts} onLink={onLink} />
+      {entry.tooLong && <TooLong id={entry.id} />}
       {(entry.links.length > 0 || entry.canReply) && <nav className="comment-actions" aria-label="Comment actions">
         {entry.links.map(link => <button type="button" key={link.label + link.url} className="text-button quiet" onClick={() => onLink(link.url)}>
           {link.label.charAt(0).toUpperCase() + link.label.slice(1)}

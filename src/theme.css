@@ -282,6 +282,8 @@ button.vote.small::after { inset: 0 -2px; }
 .toggle { margin-right: -12px; color: var(--ink-3); }
 .toggle .icon { width: 20px; height: 20px; transform: rotate(90deg); transition: transform var(--dur-short) var(--ease-out); }
 .toggle.closed .icon { transform: rotate(0deg); }
+.too-long { display: flex; flex-wrap: wrap; align-items: center; }
+.too-long .text-button { margin-left: -6px; }
 .comment-actions { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 2px 0 -6px -10px; font-size: .82rem; }
 .comment-actions .text-button { padding: 0 10px; }
 .comment-actions .text-button.quiet { color: var(--ink-2); font-weight: 600; }

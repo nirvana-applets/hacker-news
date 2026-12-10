@@ -5,8 +5,8 @@ import { test } from "node:test";
 import { parseHTML } from "linkedom";
 import module from "../src/page.ts";
 import { ROUTES, signInUrl, whenScreen } from "../src/routes.ts";
-import { threadParts } from "../src/adapter/item.ts";
-import { ageText, linkify, story as readStory } from "../src/adapter/read.ts";
+import { showComment, threadParts } from "../src/adapter/item.ts";
+import { ageText, COMMENT_TEXT_MAX, fitComment, linkify, story as readStory } from "../src/adapter/read.ts";
 import { publishHn } from "../src/page/hn.ts";
 import { FEEDS, THREAD_MAX, threadPartKey } from "../src/shared/feeds.ts";
 
@@ -221,6 +221,38 @@ test("a long thread splits into parts in page order, within the count and byte l
   const one = JSON.stringify(split.parts[0][0]).length + 1;
   assert.deepEqual(threadParts(tree, { max: 10, bytes: 2 + one * 2 + 4, parts: 4 }).parts.map(part => part.length), [2, 2, 2, 1]);
   assert.deepEqual(threadParts(parse(itemPage()).querySelector("table.comment-tree")).parts.map(part => part.length), [3]);
+});
+
+test("a comment past a record's byte limit is published cut and marked, never dropped", () => {
+  // 400 links with long addresses: little text, but far more JSON than one record may hold.
+  const links = Array.from({ length: 400 }, (_, index) => `<a href="https://example.com/${"p".repeat(200)}/${index}">x</a>`).join(" ");
+  const html = layout(`<table class="fatitem"><tbody></tbody></table><br><table class="comment-tree"><tbody>
+${commentRow("6001", { indent: 0, user: "erin", text: "Short one" })}
+${commentRow("6002", { indent: 0, user: "frank", text: links })}
+${commentRow("6003", { indent: 0, user: "grace", text: "y".repeat(COMMENT_TEXT_MAX + 500) })}
+</tbody></table>`);
+  const tree = parse(html).querySelector("table.comment-tree");
+  const split = threadParts(tree);
+  assert.deepEqual(split.parts[0].map(entry => entry.key), ["6001", "6002", "6003"]);
+  assert.equal(split.total, 3);
+  const [short, wide, long] = split.parts[0].map(entry => entry.value);
+  assert.equal(short.tooLong, undefined);
+  assert.equal(wide.tooLong, true);
+  const record = Buffer.byteLength(JSON.stringify({ key: "6002", data: wide }));
+  assert.ok(record <= 48_000 && record > 40_000, `the cut comment keeps as much as fits: ${record} bytes`);
+  assert.equal(wide.parts[0].href.startsWith("https://example.com/"), true);
+  // A text past the characters the applet reads is cut there and marked too.
+  assert.equal(long.tooLong, true);
+  assert.equal(long.parts.reduce((length, part) => length + part.text.length, 0), COMMENT_TEXT_MAX);
+  // A comment that fits is the same object, and the cut never splits a character.
+  assert.equal(fitComment(short), short);
+  const emoji = fitComment({ ...short, parts: [{ text: "\u{1F600}".repeat(20) }] }, 200);
+  assert.equal(emoji.tooLong, true);
+  assert.ok(Buffer.byteLength(JSON.stringify({ key: emoji.id, data: emoji })) <= 200);
+  assert.doesNotMatch(emoji.parts.map(part => part.text).join(""), /[\ud800-\udbff](?![\udc00-\udfff])/);
+  // The website shows such a comment: HN's page scrolls to its row first.
+  assert.equal(showComment(parse(html), { id: "6002" }).satisfied, undefined);
+  assert.throws(() => showComment(parse(html), { id: "x" }));
 });
 
 test("an item page publishes each part of its thread under its own key, and says how many", () => {
