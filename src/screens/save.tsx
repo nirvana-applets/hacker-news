@@ -5,6 +5,7 @@ import {
   updateStory, useLibrary, type Bookmark,
 } from "../library";
 import { InlineError } from "../components/states";
+import { GrowingTextarea } from "../components/ui";
 import { useBusy, useToast } from "../ui/feedback";
 import { PageScroller, ScreenHead } from "../ui/frame";
 import { Icon } from "../ui/icons";
@@ -151,7 +152,7 @@ export function SaveScreen() {
         </fieldset>
         <label className="note-field">
           <span className="note-label">Note</span>
-          <textarea rows={3} value={note} disabled={blocked} placeholder="Only you see this" enterKeyHint="done"
+          <GrowingTextarea rows={3} value={note} disabled={blocked} placeholder="Only you see this" enterKeyHint="done"
             aria-invalid={tooLong} onChange={event => setNote(event.target.value)} />
           <span className={`meta counter${tooLong ? " over" : ""}`} aria-live="polite">{noteLength} / {NOTE_LIMIT}</span>
         </label>

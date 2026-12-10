@@ -119,7 +119,7 @@ a, button { overflow-wrap: anywhere; }
 input:not([type=checkbox]), textarea { width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); outline: none; transition: border-color var(--dur-short), box-shadow var(--dur-short); }
 input:not([type=checkbox]):focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 input[aria-invalid="true"] { border-color: var(--danger); }
-textarea { resize: vertical; }
+textarea { resize: none; overflow: hidden; }
 
 /* Tabs: the chosen icon fills in orange and its pill grows behind it. */
 .tabs { display: flex; flex: none; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--line); background: var(--card); animation: rise var(--dur-medium) var(--ease-out); }

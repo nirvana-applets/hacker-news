@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { ORIGIN, type TextPart } from "../model";
 import { useOpenUrl } from "../ui/frame";
 
@@ -32,4 +32,19 @@ export function Meta({ parts }: { parts: (ReactNode | null | false)[] }) {
 export function Link({ url, className, label, children }: { url: string; className?: string; label?: string; children: ReactNode }) {
   const open = useOpenUrl();
   return <a href={url} className={className} aria-label={label} onClick={event => { event.preventDefault(); open(url); }}>{children}</a>;
+}
+
+/**
+ * A text area that grows with its text from its `rows`, so it never shows a scroll bar inside the
+ * screen's own scrolling, nor the browser's resize grip.
+ */
+export function GrowingTextarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const area = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const element = area.current;
+    if (!element) return;
+    element.style.height = "auto";
+    element.style.height = `${element.scrollHeight + element.offsetHeight - element.clientHeight}px`;
+  }, [props.value]);
+  return <textarea ref={area} {...props} />;
 }

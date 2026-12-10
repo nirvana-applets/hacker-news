@@ -4,6 +4,7 @@ import { ORIGIN, safeUrl, TITLE_LIMIT } from "../model";
 import { sendPost, type PostOutcome } from "../data/actions";
 import { CONTEXT } from "../data/index";
 import { InlineError } from "../components/states";
+import { GrowingTextarea } from "../components/ui";
 import { useBusy } from "../ui/feedback";
 import { PageScroller, ScreenHead, useOpenUrl } from "../ui/frame";
 import { Notice } from "../ui/states";
@@ -116,7 +117,7 @@ export function PostScreen() {
           {urlProblem && <span className="field-error">{urlProblem}</span>}
         </label>
         <label>Text
-          <textarea rows={6} value={text} autoCapitalize="sentences" onChange={event => data.draft.set({ text: event.target.value })} />
+          <GrowingTextarea rows={6} value={text} autoCapitalize="sentences" onChange={event => data.draft.set({ text: event.target.value })} />
         </label>
         <p className="meta">Leave the URL blank to ask a question. With a URL, the text appears as the first comment.</p>
         {problem && <InlineError>{problem}</InlineError>}
