@@ -1,6 +1,6 @@
 import { one } from "@nirvanacp/sdk/page";
 import { itemIdOf, searchOf, searchUrl, type MoreLink, type SearchHit } from "../model.ts";
-import { clean, hrefOf, richText } from "./read.ts";
+import { ageText, clean, hrefOf, richText } from "./read.ts";
 
 /**
  * HN's search site (hn.algolia.com). It is a script-drawn page: each result is an
@@ -25,7 +25,7 @@ const metaText = (meta: Element | null, pattern: RegExp) =>
 export function hit(article: Element): SearchHit | null {
   const meta = article.querySelector(".Story_meta");
   const author = clean(meta?.querySelector("a[href*='user?id=']")?.textContent, 64) || null;
-  const age = metaText(meta, /\bago$/);
+  const age = ageText(metaText(meta, /\bago$/));
   const title = article.querySelector(".Story_title");
   if (title) {
     const item = linkedItem(title);

@@ -6,6 +6,7 @@ import { parseHTML } from "linkedom";
 import module from "../src/page.ts";
 import { ROUTES, signInUrl, whenScreen } from "../src/routes.ts";
 import { threadParts } from "../src/adapter/item.ts";
+import { ageText } from "../src/adapter/read.ts";
 import { publishHn } from "../src/page/hn.ts";
 import { FEEDS, THREAD_MAX, threadPartKey } from "../src/shared/feeds.ts";
 
@@ -230,6 +231,11 @@ test("an item page publishes each part of its thread under its own key, and says
   assert.deepEqual([first.records.length, first.options.complete], [THREAD_MAX, false]);
   assert.deepEqual([second.records.length, second.options.complete], [50, true], "the last part completes the thread");
   assert.equal(second.records[0].key, String(5000 + THREAD_MAX), "the second part continues in page order");
+});
+
+test("an age under a minute reads as just now", () => {
+  assert.deepEqual(["0 minutes ago", "12 seconds ago", "1 minute ago", " 3 hours  ago", ""].map(ageText),
+    ["just now", "just now", "1 minute ago", "3 hours ago", null]);
 });
 
 test("a user page reads the profile table", () => {

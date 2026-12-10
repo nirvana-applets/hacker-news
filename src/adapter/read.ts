@@ -15,6 +15,13 @@ export function clean(value: string | null | undefined, limit = 300): string {
   return (value ?? "").replace(/\s+/g, " ").trim().slice(0, limit);
 }
 
+/** An item's age as HN writes it, with "0 minutes ago" (and seconds) said as "just now". */
+export function ageText(value: string | null | undefined): string | null {
+  const age = clean(value, 40);
+  if (!age) return null;
+  return /^(0 minutes?|\d+ seconds?) ago$/.test(age) ? "just now" : age;
+}
+
 /** The URL of the page a node belongs to; HN links are relative to it. */
 function baseOf(node: Node): string {
   return node.ownerDocument?.location?.href ?? `${ORIGIN}/`;
@@ -122,7 +129,7 @@ export function story(row: Element): Story | null {
     domain: clean(row.querySelector(".sitestr")?.textContent, 120) || null,
     submitter: userOf(sub),
     score: clean(sub?.querySelector(".score")?.textContent, 40) || null,
-    age: clean(sub?.querySelector(".age")?.textContent, 40) || null,
+    age: ageText(sub?.querySelector(".age")?.textContent),
     comments: commentsLink ? clean(commentsLink.textContent, 40) : null,
     rank: clean(row.querySelector(".rank")?.textContent, 8).replace(/\.$/, "") || null,
     ...voteState(row.id, row, sub),
@@ -152,7 +159,7 @@ export function comment(row: Element, { links = false } = {}): CommentEntry | nu
   return {
     id: row.id,
     author: userOf(row.querySelector(".comhead")),
-    age: clean(row.querySelector(".age")?.textContent, 40) || null,
+    age: ageText(row.querySelector(".age")?.textContent),
     depth: Math.min(20, Math.max(0, Number(row.querySelector(".ind")?.getAttribute("indent") ?? 0) || 0)),
     parent: parentOf(row),
     parts: text ? richText(text, 8_000) : [{ text: clean(body.textContent, 100) || "[no text]" }],
