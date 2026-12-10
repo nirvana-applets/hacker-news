@@ -9,7 +9,7 @@ import { PageScroller, RefreshButton, ScreenHead, useOpenUrl } from "../ui/frame
 import { CommentListSkeleton, StoryListSkeleton } from "../ui/skeletons";
 import { LoadError, useSawLoading } from "../ui/states";
 import { whenScreen } from "../routes";
-import { dataOf, onScreen, refreshing, signedIn as isSignedIn, usePageStatus, useScreenKey, viewOf } from "../screen";
+import { dataOf, onScreen, refreshing, useSignedIn, usePageStatus, useScreenKey, viewOf } from "../screen";
 
 /** The Home feed chooser. Each choice is an HN URL, so the route table still decides the screen. */
 const HOME_FEEDS = [
@@ -53,7 +53,7 @@ export function FeedScreen() {
   const pendingMore = usePending().some(input => invoking(input, "loadMore"));
   const [busyMore, runMore] = useBusy();
   const open = useOpenUrl();
-  const signedIn = isSignedIn(page);
+  const signedIn = useSignedIn(page);
   const list = onScreen(page, "feed");
   const path = page.url ? new URL(page.url).pathname : "/";
   const chosen = homeFeedOf(page.url);

@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { useGenesis, useRouter, type DataStatus, type RouteStatus } from "@nirvanacp/sdk/react";
+import { useGenesis, useRouter, useStore, type DataStatus, type RouteStatus } from "@nirvanacp/sdk/react";
+import { useData } from "./ui/data.ts";
 import type { FeedSnapshot } from "./data/index.ts";
 import { ROUTES } from "./routes";
 import { pageKey } from "./shared/feeds.ts";
@@ -10,8 +11,16 @@ const SCREEN_OF = new Map(ROUTES.map(route => [route.id, route.screen ?? route.i
 export const onScreen = (status: RouteStatus, screen: string) =>
   status.routeId !== null && SCREEN_OF.get(status.routeId) === screen;
 
-/** HN shows vote arrows and comment links only to an account; unknown counts as signed in, as HN decides. */
-export const signedIn = (status: RouteStatus) => status.signedIn !== false;
+/**
+ * Whether HN shows an account: the page's own answer, and while the page has none (a refresh, a
+ * kept copy, the search site) the account the session feed showed last. Rows read during a
+ * refresh then draw the same vote column as the rows that replace them. Unknown counts as signed out.
+ */
+export function useSignedIn(status: RouteStatus): boolean {
+  const session = useStore(useData().session).value;
+  if (typeof status.signedIn === "boolean") return status.signedIn;
+  return session !== null && session !== false;
+}
 
 /** The route status of a context, the active one by default. */
 export function usePageStatus(context?: string): RouteStatus {

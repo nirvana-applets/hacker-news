@@ -11,7 +11,7 @@ import { MIN_BUSY_MS, useBusy, useToast } from "../ui/feedback";
 import { PageScroller, RefreshButton, ScreenHead, useOpenUrl } from "../ui/frame";
 import { ItemSkeleton } from "../ui/skeletons";
 import { LoadError, Notice, useSawLoading, WebsiteCue } from "../ui/states";
-import { delivered, onScreen, refreshing, signedIn as isSignedIn, usePageStatus, useScreenKey } from "../screen";
+import { delivered, onScreen, refreshing, useSignedIn, usePageStatus, useScreenKey } from "../screen";
 
 /** For each comment, the ids of its ancestors (from the depths in page order) and how many replies it holds. */
 function threadOf(comments: readonly CommentEntry[]) {
@@ -101,7 +101,7 @@ export function ItemScreen() {
   const [target, setTarget] = useState<string | null>(null);
   const container = useRef<HTMLDivElement>(null);
   const { ancestors, replies } = useMemo(() => threadOf(thread.items), [thread.items]);
-  const signedIn = isSignedIn(page);
+  const signedIn = useSignedIn(page);
   const here = onScreen(page, "item");
   const data = here ? head : null;
   const id = data?.story?.id ?? data?.comment?.id ?? page.params.id ?? "";

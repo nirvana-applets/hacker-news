@@ -9,7 +9,7 @@ import { PageScroller, RefreshButton, ScreenHead, useOpenUrl } from "../ui/frame
 import { Icon } from "../ui/icons";
 import { ResultsSkeleton } from "../ui/skeletons";
 import { LoadError, Notice, useSawLoading } from "../ui/states";
-import { dataOf, onScreen, refreshing, signedIn as isSignedIn, usePageStatus, useScreenKey, viewOf } from "../screen";
+import { dataOf, onScreen, refreshing, useSignedIn, usePageStatus, useScreenKey, viewOf } from "../screen";
 
 const TYPES: { id: SearchQuery["type"]; label: string }[] = [{ id: "story", label: "Stories" }, { id: "comment", label: "Comments" }];
 const SORTS: { id: SearchQuery["sort"]; label: string }[] = [{ id: "byPopularity", label: "Popular" }, { id: "byDate", label: "Newest" }];
@@ -62,7 +62,7 @@ export function ResultsScreen() {
   const next = meta?.more ?? null;
   const open = useOpenUrl();
   const current = searchOf(page.url);
-  const signedIn = isSignedIn(page);
+  const signedIn = useSignedIn(page);
   const here = onScreen(page, "results");
   const hits = here ? results.items : [];
   const busy = refreshing(page);
