@@ -10,16 +10,18 @@ import { MeScreen } from "./screens/me";
 import { PostScreen } from "./screens/post";
 import { SaveScreen } from "./screens/save";
 import { SavedScreen } from "./screens/saved";
+import { SettingsScreen } from "./screens/settings";
 import { ResultsScreen, SearchScreen } from "./screens/search";
 import { UserScreen } from "./screens/user";
 import { useForgetOnSignOut } from "./screen";
+import { useAppliedTheme } from "./settings";
 import { CONTEXT } from "./data/index";
 import { ORIGIN } from "./model";
 import { useData } from "./ui/data";
 
 const SCREENS: Record<string, ComponentType> = {
   feed: FeedScreen, item: ItemScreen, user: UserScreen, info: InfoScreen, search: SearchScreen, results: ResultsScreen,
-  post: PostScreen, saved: SavedScreen, categories: CategoriesScreen, save: SaveScreen, me: MeScreen,
+  post: PostScreen, saved: SavedScreen, categories: CategoriesScreen, save: SaveScreen, me: MeScreen, settings: SettingsScreen,
 };
 
 /**
@@ -41,7 +43,7 @@ export function App() {
 /**
  * The tab roots, where the tab bar shows: Home's feeds (Top, New, Past, Comments, Ask, Show,
  * Jobs), search and its results, the Post form, Saved and Me. Pushed screens (a discussion, a
- * profile, a list opened from a profile, Categories, Save) show no tab bar; Back returns.
+ * profile, a list opened from a profile, Categories, Save, Settings) show no tab bar; Back returns.
  */
 export function isTabRoot(screen: CurrentScreen | null, url: string | null, depth: number): boolean {
   if (!screen) return false;
@@ -111,6 +113,7 @@ function Shell() {
   const { screen, active, state, select, navigate, status } = useRouter();
   useForgetOnSignOut(status(active).signedIn);
   useResumeAfterSignIn();
+  useAppliedTheme();
   const overlay = state.overlay;
   const depth = overlay.length;
   const root = isTabRoot(screen, state.contexts[active]?.url ?? null, depth);

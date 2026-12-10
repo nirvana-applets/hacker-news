@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useGenesis, useRouter, useStore } from "@nirvanacp/sdk/react";
 import { ORIGIN, userUrl } from "../model";
 import { useSavedCount } from "../library";
+import { useSettings } from "../settings";
+import { themeName } from "../ui/themes";
 import { signOut } from "../data/actions";
 import { InlineError } from "../components/states";
 import { formatCount } from "../components/ui";
@@ -29,6 +31,7 @@ export function MeScreen() {
   const [confirming, setConfirming] = useState(false);
   const [failed, setFailed] = useState(false);
   const savedCount = useSavedCount();
+  const [settings] = useSettings();
   const data = session.value || null;
   const signedOut = session.value === false;
   const page = usePageStatus(CONTEXT);
@@ -48,10 +51,13 @@ export function MeScreen() {
   const row = (label: string, url: string) => <button type="button" key={label} onClick={() => open(url)}>
     <span>{label}</span><Icon name="chevron" />
   </button>;
-  // Saved stories live in the applet, so they are there signed in or out.
+  // Saved stories and Settings live in the applet, so they are there signed in or out.
   const saved = <nav className="list" aria-label="This app">
     <button type="button" onClick={() => navigate({ screen: "saved", mode: "root" })}>
       <span>Saved stories</span><span className="list-end"><span className="meta">{savedCount.toLocaleString()}</span><Icon name="chevron" /></span>
+    </button>
+    <button type="button" onClick={() => navigate({ screen: "settings", mode: "push" })}>
+      <span>Settings</span><span className="list-end"><span className="meta">{themeName(settings.theme)}</span><Icon name="chevron" /></span>
     </button>
   </nav>;
   const about = <nav className="list" aria-label="About Hacker News">

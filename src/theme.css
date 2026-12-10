@@ -1,23 +1,8 @@
-/* Hacker News for Genesis: warm paper, HN orange, Verdana text, made native with the kit's motion and states. */
+/* Hacker News for Genesis: three themes (Solarized, the default, which follows the phone's light
+   and dark mode or keeps one variant; White; Black), HN orange in each, Verdana text, made native
+   with the kit's motion and states. `src/ui/themes.ts` puts one block's id on <html>; the blocks
+   are written as [data-theme=…] so a Settings swatch can carry one too. */
 :root {
-  color-scheme: light dark;
-  /* Color: HN's paper and orange */
-  --canvas: #faf7f2;        /* warm paper behind every screen */
-  --card: #ffffff;          /* cards, lists, inputs */
-  --surface: #f3e9dc;       /* chips at rest, inline errors, confirms, the pressed wash */
-  --ink: #24211c;           /* primary text */
-  --ink-2: #655d53;         /* metadata: points, users, ages, domains */
-  --ink-3: #8f8578;         /* icons at rest, rank numbers */
-  --line: #e5d9ca;          /* separators and borders */
-  --accent: #b93800;        /* HN orange, darkened for text contrast; also shell.accent */
-  --on-accent: #ffffff;
-  --danger: #a52525;
-  --press: rgba(36, 33, 28, .08);   /* the pressed state layer */
-  --skeleton: #e9e6e1;              /* placeholder shapes: neutral, never the accent */
-  --toast: #24211c;
-  --on-toast: #faf7f2;
-  --toast-action: #ff995f;
-  --shadow: 0 6px 24px rgba(36, 33, 28, .22);
   /* Type */
   --font: Verdana, Geneva, "DejaVu Sans", sans-serif;
   /* Layout */
@@ -32,19 +17,59 @@
   --dur-medium: .25s;
   --dur-long: .35s;
 }
+/* Color. Solarized Light, the default: base3 paper, base02 ink, Solarized orange darkened for text. */
+:root, [data-theme="solarized-light"] {
+  color-scheme: light;
+  --canvas: #fdf6e3;        /* behind every screen */
+  --card: #fffbf0;          /* cards, lists, inputs, the tab bar */
+  --surface: #eee8d5;       /* chips at rest, inline errors, confirms, the active tab pill */
+  --ink: #073642;           /* primary text */
+  --ink-2: #4f666d;         /* metadata: points, users, ages, domains */
+  --ink-3: #657b83;         /* icons at rest, rank numbers */
+  --line: #e0d9c3;          /* separators and borders */
+  --accent: #b5410f;
+  --on-accent: #fdf6e3;
+  --danger: #b72522;
+  --press: rgba(7, 54, 66, .08);    /* the pressed state layer */
+  --skeleton: #eee8d5;              /* placeholder shapes: neutral, never the accent */
+  --toast: #073642;
+  --on-toast: #fdf6e3;
+  --toast-action: #f08a5a;
+  --shadow: 0 6px 24px rgba(0, 43, 54, .16);
+}
+/* Without the script's attribute, Solarized still follows the phone. */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --canvas: #1d1b18; --card: #282520; --surface: #363027; --ink: #f5eee4; --ink-2: #c4b8a9; --ink-3: #8f8578;
-    --line: #52483c; --accent: #ff995f; --on-accent: #1d1b18; --danger: #ff9d96;
-    --press: rgba(245, 238, 228, .1); --skeleton: #34312d;
-    --toast: #f5eee4; --on-toast: #1d1b18; --toast-action: #b93800; --shadow: 0 6px 24px rgba(0, 0, 0, .5);
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --canvas: #002b36; --card: #073642; --surface: #0b3d4a; --ink: #eee8d5; --ink-2: #9fadad; --ink-3: #839496;
+    --line: #164855; --accent: #f08a55; --on-accent: #002b36; --danger: #f58a86;
+    --press: rgba(238, 232, 213, .10); --skeleton: #0b3d4a;
+    --toast: #eee8d5; --on-toast: #002b36; --toast-action: #a83c0e; --shadow: 0 6px 24px rgba(0, 0, 0, .45);
   }
 }
-:root[data-theme="dark"] {
-  --canvas: #1d1b18; --card: #282520; --surface: #363027; --ink: #f5eee4; --ink-2: #c4b8a9; --ink-3: #8f8578;
-  --line: #52483c; --accent: #ff995f; --on-accent: #1d1b18; --danger: #ff9d96;
-  --press: rgba(245, 238, 228, .1); --skeleton: #34312d;
-  --toast: #f5eee4; --on-toast: #1d1b18; --toast-action: #b93800; --shadow: 0 6px 24px rgba(0, 0, 0, .5);
+/* Solarized Dark: base03 ground, base02 cards, base2 ink. */
+[data-theme="solarized-dark"] {
+  color-scheme: dark;
+  --canvas: #002b36; --card: #073642; --surface: #0b3d4a; --ink: #eee8d5; --ink-2: #9fadad; --ink-3: #839496;
+  --line: #164855; --accent: #f08a55; --on-accent: #002b36; --danger: #f58a86;
+  --press: rgba(238, 232, 213, .10); --skeleton: #0b3d4a;
+  --toast: #eee8d5; --on-toast: #002b36; --toast-action: #a83c0e; --shadow: 0 6px 24px rgba(0, 0, 0, .45);
+}
+/* White: pure white ground and cards that read through hairlines, near-black ink, burnt orange. */
+[data-theme="white"] {
+  color-scheme: light;
+  --canvas: #ffffff; --card: #ffffff; --surface: #f2f3f5; --ink: #111318; --ink-2: #5a606b; --ink-3: #80868f;
+  --line: #e4e6ea; --accent: #c13f00; --on-accent: #ffffff; --danger: #c5221f;
+  --press: rgba(17, 19, 24, .06); --skeleton: #eceef1;
+  --toast: #16181d; --on-toast: #ffffff; --toast-action: #ff8a4c; --shadow: 0 6px 24px rgba(17, 19, 24, .12);
+}
+/* Black: true black for OLED, graphite surfaces, HN's own orange. */
+[data-theme="black"] {
+  color-scheme: dark;
+  --canvas: #000000; --card: #0f1012; --surface: #1c1d21; --ink: #f3f4f6; --ink-2: #a3a7b0; --ink-3: #7d828c;
+  --line: #2a2c31; --accent: #ff6600; --on-accent: #000000; --danger: #ff7b72;
+  --press: rgba(243, 244, 246, .12); --skeleton: #1c1d21;
+  --toast: #f3f4f6; --on-toast: #0b0c0e; --toast-action: #c13f00; --shadow: 0 6px 24px rgba(0, 0, 0, .7);
 }
 @media (prefers-contrast: more) {
   :root { --line: var(--ink-2); }
@@ -212,7 +237,7 @@ textarea { resize: none; overflow: hidden; }
 .confirm .row-buttons { justify-content: flex-end; }
 
 /* Pull to refresh: a disc that follows the finger, turns with the pull and spins while loading. */
-.pull-indicator { position: absolute; top: -44px; left: 50%; z-index: 3; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--card); color: var(--ink-3); box-shadow: 0 2px 8px rgba(0, 0, 0, .18); pointer-events: none; }
+.pull-indicator { position: absolute; top: -44px; left: 50%; z-index: 3; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--card); color: var(--ink-3); box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 18%, transparent), inset 0 0 0 1px var(--line); pointer-events: none; }
 .pull-indicator.armed, .pull-indicator.active { color: var(--accent); }
 .pull-indicator.active { transition: transform .25s var(--ease-out); }
 .pull-indicator.ending { transition: opacity .15s var(--ease-out), transform .15s var(--ease-out); }
@@ -374,3 +399,25 @@ button.vote.small::after { inset: 0 -2px; }
 textarea[aria-invalid="true"] { border-color: var(--danger); }
 .category .count { flex: none; min-width: 28px; text-align: center; font-variant-numeric: tabular-nums; }
 .more-trigger { display: flex; justify-content: center; align-items: center; min-height: 56px; color: var(--ink-2); }
+
+/* Settings: one swatch card per theme, each face drawn in its own theme's tokens (the face carries
+   data-theme), and the Solarized mode as a segmented control. */
+.theme-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 12px 0 0; }
+.theme-card { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-height: 48px; padding: 4px; border-radius: 16px; transition: transform var(--dur-short) var(--ease-out); }
+.theme-card:active { transform: scale(.97); }
+.theme-swatch { position: relative; display: block; aspect-ratio: 3 / 4; border-radius: var(--radius); transition: box-shadow var(--dur-short) var(--ease-out); }
+.theme-card[aria-checked="true"] .theme-swatch { box-shadow: 0 0 0 2px var(--canvas), 0 0 0 4px var(--accent); }
+.theme-face { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 10px 8px 8px; border-radius: inherit; background: var(--canvas); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.theme-face.upper { clip-path: polygon(0 0, 100% 0, 0 100%); }
+.face-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); }
+.face-card { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 8px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.face-ink { display: block; height: 5px; border-radius: 3px; background: var(--ink); }
+.face-ink.short { width: 62%; background: var(--ink-2); }
+.theme-name { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 20px; color: var(--ink-2); font-size: .85rem; }
+.theme-card[aria-checked="true"] .theme-name { color: var(--ink); font-weight: 700; }
+.theme-name .icon { width: 16px; height: 16px; color: var(--accent); stroke-width: 2.6; animation: pop .28s var(--ease-spring); }
+.theme-note { margin: 12px 4px 0; }
+.segmented { display: flex; gap: 2px; margin: 20px 0 0; padding: 3px; border-radius: 999px; background: var(--surface); }
+.segment { flex: 1; min-height: 48px; border-radius: 999px; color: var(--ink-2); font-size: .9rem; transition: background-color var(--dur-short), color var(--dur-short), transform var(--dur-short) var(--ease-out); }
+.segment:active { transform: scale(.97); }
+.segment[aria-checked="true"] { background: var(--card); color: var(--ink); font-weight: 700; box-shadow: inset 0 0 0 1px var(--line), 0 1px 3px color-mix(in srgb, var(--ink) 14%, transparent); }

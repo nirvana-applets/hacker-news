@@ -17,6 +17,7 @@
     }
   ],
   "capabilities": {
+    "storage": true,
     "services": [
       {
         "id": "library",
@@ -25,7 +26,7 @@
     ]
   },
   "shell": {
-    "accent": "#ff6600",
+    "accent": "#cb4b16",
     "icon": "assets/icon.png"
   },
   "build": {

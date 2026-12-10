@@ -33,8 +33,8 @@ export const ROUTES: RouterRoute[] = [
   { id: "submit-result", pattern: "/r", screen: "post", ready: { reader: "ready.submit" }, requiresAccount: true },
 ];
 
-/** Screens with no website page. Post and Me hold their state in the applet and use HN's pages only to act. */
-export const OVERLAY_SCREENS = ["search", "saved", "categories", "save", "post", "me"];
+/** Screens with no website page. Settings loads nothing. Post and Me hold their state in the applet and use HN's pages only to act. */
+export const OVERLAY_SCREENS = ["search", "saved", "categories", "save", "post", "me", "settings"];
 
 /** HN's login page for a URL that needs the account; it returns to the URL afterwards. */
 export function signInUrl(url: string) {
