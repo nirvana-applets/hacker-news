@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import { useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
 import { ToastProvider, ToastRegion } from "./ui/feedback";
 import { Icon, type IconName } from "./ui/icons";
@@ -76,6 +76,30 @@ function useResumeAfterSignIn() {
   }, [data, navigate, path, page.signedIn, page.status]);
 }
 
+/** True while a text field has focus or the keyboard covers part of the screen. */
+function useKeyboardOpen(): boolean {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const update = () => {
+      const field = document.activeElement?.matches("input:not([type=checkbox]):not([type=radio]), textarea, [contenteditable=true]") === true;
+      const covered = viewport !== null && viewport !== undefined && viewport.height < window.innerHeight * 0.85;
+      setOpen(field || covered);
+    };
+    // Focus moves before the next element has it: read the result after the event.
+    const later = () => window.setTimeout(update, 0);
+    document.addEventListener("focusin", update);
+    document.addEventListener("focusout", later);
+    viewport?.addEventListener("resize", update);
+    return () => {
+      document.removeEventListener("focusin", update);
+      document.removeEventListener("focusout", later);
+      viewport?.removeEventListener("resize", update);
+    };
+  }, []);
+  return open;
+}
+
 function Shell() {
   const { screen, active, state, select, navigate, status } = useRouter();
   useForgetOnSignOut(status(active).signedIn);
@@ -89,6 +113,8 @@ function Shell() {
   const match = screen && !screen.overlay ? /:(\d+)$/.exec(screen.key) : null;
   if (match) index.current = Number(match[1]);
   const root = isTabRoot(screen, state.contexts[active]?.url ?? null, depth);
+  // The tab bar stays under the keyboard instead of riding above it.
+  const keyboard = useKeyboardOpen();
   const place: Place = { id: screen?.key ?? "website", index: index.current, depth, tab: root, drawer: false };
   const motion = usePlaceMotion(place);
   const Screen = screen ? SCREENS[screen.id] : undefined;
@@ -110,12 +136,12 @@ function Shell() {
     navigate({ screen: tab.id, mode: "root" });
   };
 
-  return <div className={`app${root ? " has-tabs" : ""}`}>
+  return <div className={`app${root && !keyboard ? " has-tabs" : ""}`}>
     <main className="content">
       <Stage id={place.id} motion={motion} layer={layer} zIndex={10}>{Screen && <Screen key={screen!.key} />}</Stage>
       <GhostLayer layer={layer} />
     </main>
-    {root && <nav className="tabs" aria-label="Sections">
+    {root && !keyboard && <nav className="tabs" aria-label="Sections">
       {TABS.map(tab => {
         const here = tab.id === current;
         return <button type="button" key={tab.id} className="tab" aria-current={here ? "page" : undefined} onClick={() => choose(tab)}>
