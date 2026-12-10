@@ -63,10 +63,10 @@ export function ItemSkeleton() {
 }
 
 /** A discussion's thread under a story already drawn (see `knownStory`): the heading and an indented thread. */
-export function ThreadSkeleton() {
+export function ThreadSkeleton({ heading = true }: { heading?: boolean }) {
   const depths = [0, 1, 2, 1, 0, 1];
   return <Frame label="Loading comments">
-    <div className="sk-section" aria-hidden="true">{line("30%")}</div>
+    {heading && <div className="sk-section" aria-hidden="true">{line("30%")}</div>}
     {rows(depths.length, index => <CommentSkeleton index={index} depth={depths[index]} />)}
   </Frame>;
 }

@@ -200,6 +200,8 @@ export function ItemScreen() {
   // A story read from a list draws its row at once; only the thread waits (see `knownStory`).
   const seed = !data && !failed && page.params.id ? knownStory(page.params.id) : undefined;
   const fadeIn = useSawLoading(!data && !failed && !seed);
+  // "123 comments" rather than "discuss": the thread will open under a Comments heading.
+  const seedHasComments = /^\d/.test(seed?.comments ?? "");
   const title = data?.comment && !data.story ? "Comment" : "Discussion";
   const headRow = <ScreenHead title={title} actions={<RefreshButton busy={busy} onRefresh={retry} />} />;
 
@@ -209,7 +211,18 @@ export function ItemScreen() {
     {headRow}
     {failed ? <LoadError error={page.error ?? story.error} site="Hacker News" />
       : missing ? <div className="screen"><Notice title="No such item"><p>Hacker News has no story or comment with this id.</p></Notice></div>
-      : seed ? <PageScroller busy={busy}><div ref={container}>{null}<StoryRow heading story={seed} signedIn={signedIn} /><ThreadSkeleton /></div></PageScroller>
+      : seed ? <PageScroller busy={busy}><div ref={container}>
+        <StoryRow heading story={seed} signedIn={signedIn} />
+        {/* The actions and the heading the discussion will show, so nothing moves when it lands. */}
+        <div className="item-actions">
+          {signedIn ? <button type="button" className="button secondary" disabled>Add a comment <WebsiteCue /></button>
+            : <button type="button" className="button secondary" onClick={() => open(loginUrl(`item?id=${page.params.id}`))}>
+              Sign in to comment <WebsiteCue />
+            </button>}
+        </div>
+        {seedHasComments && <h2 className="section-title">Comments</h2>}
+        <ThreadSkeleton heading={!seedHasComments} />
+      </div></PageScroller>
       : <ItemSkeleton />}
   </>;
 
