@@ -7,7 +7,7 @@ import { InlineError } from "../components/states";
 import { GrowingTextarea } from "../components/ui";
 import { useBusy } from "../ui/feedback";
 import { PageScroller, ScreenHead, useOpenUrl } from "../ui/frame";
-import { Notice } from "../ui/states";
+import { Notice, WebsiteCue } from "../ui/states";
 import { useData } from "../ui/data";
 
 type Sent = "accepted" | "unknown" | null;
@@ -100,11 +100,9 @@ export function PostScreen() {
   return <>
     {head}
     <PageScroller busy={false} pull={false}>
-      <form className="form" onSubmit={event => { event.preventDefault(); if (ready) post(); }}>
-        {signedOut && <Notice title="Sign in to post">
-          <p>Hacker News takes posts from signed-in accounts. Your draft stays here while you sign in.</p>
-          <div className="row-buttons"><button type="button" className="button" onClick={signIn}>Sign in</button></div>
-        </Notice>}
+      <form className="form" onSubmit={event => { event.preventDefault(); if (ready && !signedOut) post(); }}>
+        {/* Signed out the form stays open for drafting; the one button at its end signs in. */}
+        {signedOut && <p className="status">Hacker News takes posts from signed-in accounts. Write your post now: it stays here while you sign in.</p>}
         {refused && <InlineError>{refused}</InlineError>}
         <label>Title
           <input value={title} maxLength={TITLE_LIMIT} required autoCapitalize="sentences" enterKeyHint="next"
@@ -122,9 +120,10 @@ export function PostScreen() {
         <p className="meta">Leave the URL blank to ask a question. With a URL, the text appears as the first comment.</p>
         {problem && <InlineError>{problem}</InlineError>}
         <div className="form-actions">
-          <button type="submit" className="button" disabled={!ready || signedOut} aria-busy={busy}>
-            {busy ? <><span className="spinner" aria-hidden="true" /> Posting…</> : "Post"}
-          </button>
+          {signedOut ? <button type="button" className="button" onClick={signIn}>Sign in to post <WebsiteCue /></button>
+            : <button type="submit" className="button" disabled={!ready} aria-busy={busy}>
+              {busy ? <><span className="spinner" aria-hidden="true" /> Posting…</> : "Post"}
+            </button>}
           {dirty && !busy && <button type="button" className="text-button" onClick={reset}>Discard draft</button>}
           <button type="button" className="text-button" onClick={() => open(`${ORIGIN}/newsguidelines.html`)}>Read the guidelines</button>
         </div>
