@@ -104,6 +104,15 @@ export const validUserName = (name: unknown): name is string =>
 export const itemUrl = (id: string) => `${ORIGIN}/item?id=${id}`;
 export const userUrl = (name: string) => `${ORIGIN}/user?id=${encodeURIComponent(name)}`;
 
+/**
+ * The address the context opens for a link: a plain `http:` link as `https:`. The website view
+ * refuses cleartext pages (ERR_CLEARTEXT_NOT_PERMITTED), and `links.openExternal` takes no `http`
+ * link and opens no browser, so the secure address of the same page is the one way to show it.
+ */
+export function openableUrl(url: string): string {
+  return /^http:\/\//i.test(url) ? `https://${url.slice(7)}` : url;
+}
+
 /** An http(s) URL without credentials, resolved against `base`, or null. */
 export function safeUrl(value: string, base: string = ORIGIN): string | null {
   try {

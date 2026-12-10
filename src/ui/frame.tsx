@@ -1,18 +1,19 @@
 import { useCallback, type ReactNode } from "react";
 import { ScrollMemory, useRouter } from "@nirvanacp/sdk/react";
+import { openableUrl } from "../model";
 import { ProgressBar } from "./feedback";
 import { PullIndicator, usePullToRefresh } from "./pull";
 import { Icon } from "./icons";
 
 /**
  * Website links go through the route table: a routed URL opens its screen with its skeleton at
- * once, any other URL shows the website in the same context. `navigate` throws only for a URL it
- * cannot open.
+ * once, any other URL shows the website in the same context. A plain `http:` link opens as
+ * `https:` (see `openableUrl`). `navigate` throws only for a URL it cannot open.
  */
 export function useOpenUrl() {
   const { navigate } = useRouter();
   return useCallback((url: string) => {
-    try { navigate({ url }); } catch (error) { console.error("Genesis could not open", url, error); }
+    try { navigate({ url: openableUrl(url) }); } catch (error) { console.error("Genesis could not open", url, error); }
   }, [navigate]);
 }
 
