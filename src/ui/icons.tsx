@@ -20,8 +20,15 @@ const MARKS: Partial<Record<IconName, string>> = {
   post: "M12 8.5v7M8.5 12h7",
 };
 
+/**
+ * Icons whose shape filled in reads as a blob, such as the search lens, which would cover its own
+ * opening. Selected, they keep the outline and draw it heavier, as Android's own search icon does.
+ */
+const HEAVY: ReadonlySet<IconName> = new Set(["search"]);
+
 export function Icon({ name, filled = false, className }: { name: IconName; filled?: boolean; className?: string }) {
-  return <svg viewBox="0 0 24 24" aria-hidden="true" className={`icon${filled ? " filled" : ""}${className ? ` ${className}` : ""}`}>
+  const state = filled ? (HEAVY.has(name) ? " heavy" : " filled") : "";
+  return <svg viewBox="0 0 24 24" aria-hidden="true" className={`icon${state}${className ? ` ${className}` : ""}`}>
     <path d={PATHS[name]} />
     {MARKS[name] && <path className="mark" d={MARKS[name]} />}
   </svg>;
