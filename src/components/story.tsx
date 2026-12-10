@@ -45,7 +45,9 @@ function VoteButton({ vote, canVote, title, signedIn, small = false }: {
   vote: Vote; canVote: boolean; title: string; signedIn: boolean; small?: boolean;
 }) {
   const className = `vote${small ? " small" : ""}${vote.shown ? " voted" : ""}`;
-  if (!signedIn || (!canVote && !vote.shown)) return <span className={className} aria-hidden="true" />;
+  // Signed out no row has an arrow, so none keeps the arrow's space either.
+  if (!signedIn) return null;
+  if (!canVote && !vote.shown) return <span className={className} aria-hidden="true" />;
   return <button type="button" className={className} aria-pressed={vote.shown} disabled={vote.busy}
     aria-label={vote.shown ? `Upvoted, remove upvote: ${title}` : `Upvote: ${title}`} onClick={vote.toggle}>
     <Icon name="up" filled={vote.shown} className={vote.busy && vote.shown ? "pop" : undefined} />
