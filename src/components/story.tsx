@@ -1,4 +1,4 @@
-import { memo, type CSSProperties } from "react";
+import { memo, type CSSProperties, type MouseEvent } from "react";
 import { useCommand, usePending, useRouter, type PendingInput } from "@nirvanacp/sdk/react";
 import { snapshotOf, useIsSaved } from "../library";
 import { itemUrl, ORIGIN, userUrl, type CommentEntry, type Story } from "../model";
@@ -62,18 +62,30 @@ function useSaveStory() {
 
 /**
  * A story title that opens its article, or its discussion for a text post. An article is another
- * website, so the title carries the website cue after its domain.
+ * website, so the title carries the one website cue of the row; the domain is in the meta line.
  */
-export function StoryTitle({ title, articleUrl, discussionUrl, domain, heading = false }: {
-  title: string; articleUrl: string | null; discussionUrl: string; domain?: string | null; heading?: boolean;
+export function StoryTitle({ title, articleUrl, discussionUrl, heading = false }: {
+  title: string; articleUrl: string | null; discussionUrl: string; heading?: boolean;
 }) {
   const Title = heading ? "h1" : "h2";
   return <Title className="story-title">
-    <Link url={articleUrl ?? discussionUrl}>
-      {title}
-      {articleUrl && <span className="domain">{domain ? ` (${domain})` : ""} <WebsiteCue /></span>}
-    </Link>
+    <Link url={articleUrl ?? discussionUrl}>{title}{articleUrl && <>{" "}<WebsiteCue /></>}</Link>
   </Title>;
+}
+
+/** The number in HN's "12 comments"; "discuss" has none yet. */
+const commentCount = (text: string) => /^\d[\d,]*/.exec(text)?.[0] ?? "0";
+
+/**
+ * A tap on a row's free space opens its discussion; its links and buttons keep their own action.
+ * The discussion is also the comments chip, so the row's tap only widens a target.
+ */
+export function useRowOpen(url: string | null) {
+  const open = useOpenUrl();
+  return url ? (event: MouseEvent<HTMLElement>) => {
+    if ((event.target as Element).closest("a, button") || window.getSelection()?.type === "Range") return;
+    open(url);
+  } : undefined;
 }
 
 /** A story in a list or at the top of its discussion. */
@@ -84,18 +96,23 @@ export const StoryRow = memo(function StoryRow({ story, signedIn, heading = fals
   const save = useSaveStory();
   const saved = useIsSaved(story.id);
   const discussion = itemUrl(story.id);
-  return <article className={`story${heading ? " heading" : ""}`}>
+  const openRow = useRowOpen(heading ? null : discussion);
+  return <article className={`story${heading ? " heading" : " tappable"}`} onClick={openRow}>
     {rank && !heading && <span className="rank" aria-hidden="true">{story.rank ?? ""}</span>}
     <VoteButton vote={vote} canVote={story.canVote} title={story.title} signedIn={signedIn} />
     <div className="story-body">
-      <StoryTitle heading={heading} title={story.title} articleUrl={story.articleUrl} discussionUrl={discussion} domain={story.domain} />
+      <StoryTitle heading={heading} title={story.title} articleUrl={story.articleUrl} discussionUrl={discussion} />
       <Meta parts={[
+        story.domain,
         story.score,
-        story.submitter && <Link url={userUrl(story.submitter)}>{story.submitter}</Link>,
         story.age,
-        story.comments && !heading && <Link url={discussion}>{story.comments}</Link>,
+        // The thread's head links the submitter's profile; a list row keeps one target per action.
+        story.submitter && (heading ? <Link url={userUrl(story.submitter)}>{story.submitter}</Link> : story.submitter),
       ]} />
     </div>
+    {story.comments && !heading && <Link url={discussion} className="comments-chip" label={`${story.comments}: ${story.title}`}>
+      <Icon name="comment" /><span>{commentCount(story.comments)}</span>
+    </Link>}
     <button type="button" className="icon-button save-button" aria-pressed={saved}
       aria-label={saved ? `Saved, edit or remove: ${story.title}` : `Save story: ${story.title}`} onClick={() => save(story)}>
       <Icon name="bookmark" filled={saved} />

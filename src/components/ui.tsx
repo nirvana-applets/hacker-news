@@ -29,7 +29,7 @@ export function Meta({ parts }: { parts: (ReactNode | null | false)[] }) {
 }
 
 /** A link inside metadata or text that opens through the route table. */
-export function Link({ url, className, children }: { url: string; className?: string; children: ReactNode }) {
+export function Link({ url, className, label, children }: { url: string; className?: string; label?: string; children: ReactNode }) {
   const open = useOpenUrl();
-  return <a href={url} className={className} onClick={event => { event.preventDefault(); open(url); }}>{children}</a>;
+  return <a href={url} className={className} aria-label={label} onClick={event => { event.preventDefault(); open(url); }}>{children}</a>;
 }
