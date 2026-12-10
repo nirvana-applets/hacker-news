@@ -75,10 +75,9 @@ jobs:
       tag: ${{ matrix.tag }}
       # Only when an applet has a local service: the repository and full commit sha that hold its
       # servelets, and the exact Go version that built them (go version).
-      # nirvana-applets/bookmark-servelet is private: make it public, or give CI a token for it, before enabling this.
-      # servelets-repository: nirvana-applets/bookmark-servelet
-      # servelets-ref: c12e729432fe79a356a63093d92c24ddc6870bc6
-      # go-version: 1.26.2
+      servelets-repository: nirvana-applets/bookmark-servelet
+      servelets-ref: f05d08058d571c79817428145bba663140112cee
+      go-version: 1.26.2
     permissions:
       contents: write
       id-token: write
