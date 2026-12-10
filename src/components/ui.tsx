@@ -23,9 +23,9 @@ export function RichText({ parts, onLink }: { parts: TextPart[]; onLink?: (url: 
 export const loginUrl = (goto: string) => `${ORIGIN}/login?goto=${encodeURIComponent(goto)}`;
 
 /** "3 hours ago" style metadata joined with separators, skipping unknown parts. */
-export function Meta({ parts }: { parts: (ReactNode | null | false)[] }) {
+export function Meta({ parts, className }: { parts: (ReactNode | null | false)[]; className?: string }) {
   const shown = parts.filter(Boolean);
-  return <p className="meta">{shown.map((part, index) => <span key={index}>{index > 0 && " · "}{part}</span>)}</p>;
+  return <p className={className ? `meta ${className}` : "meta"}>{shown.map((part, index) => <span key={index}>{index > 0 && " · "}{part}</span>)}</p>;
 }
 
 /** A link inside metadata or text that opens through the route table. */

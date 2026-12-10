@@ -146,7 +146,8 @@ export const CommentRow = memo(function CommentRow({ entry, storyId, signedIn, c
   return <article className={`comment${entry.depth === 0 ? " top" : ""}${collapsed ? " collapsed" : ""}`} id={`comment-${entry.id}`}
     style={{ "--depth": Math.min(entry.depth, 8) } as CSSProperties}>
     <header className="comment-head">
-      <Meta parts={[
+      {/* In a list the story's title follows on the same line, cut with an ellipsis. */}
+      <Meta className={head && entry.onStory ? "one-line" : undefined} parts={[
         entry.author && <Link url={userUrl(entry.author)} className="author">{entry.author}</Link>,
         entry.age,
         head && entry.onStory && <Link url={itemUrl(entry.onStory.id)}>on: {entry.onStory.title}</Link>,

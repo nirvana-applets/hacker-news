@@ -277,6 +277,7 @@ button.vote.small::after { inset: 0 -2px; }
 .comment.collapsed { padding-bottom: 0; }
 .comment-head { display: flex; align-items: center; gap: 0; min-height: 48px; }
 .comment-head .meta { flex: 1; min-width: 0; margin: 0; }
+.comment-head .meta.one-line { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .comment-head .author { display: inline-flex; align-items: center; min-height: 48px; color: var(--ink); font-weight: 700; }
 .toggle { margin-right: -12px; color: var(--ink-3); }
 .toggle .icon { width: 20px; height: 20px; transform: rotate(90deg); transition: transform var(--dur-short) var(--ease-out); }
