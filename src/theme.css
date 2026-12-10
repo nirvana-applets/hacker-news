@@ -84,9 +84,10 @@ a, button { overflow-wrap: anywhere; }
 .screen-head h1 { margin: 0; font-size: 1.2rem; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .screen-head .eyebrow { margin: 0; }
 .screen-head .icon-button { color: var(--ink-2); }
-.head-chips { flex: 1; min-width: 0; margin: 0 0 0 calc(-1 * var(--edge)); padding: 8px 4px 8px var(--edge); }
+/* The feed chips scroll inside their own box, which ends where the Refresh button starts: the
+   general .chips bleed to both edges, so this rule outranks it, and the button stays outside. */
+.chips.head-chips { position: relative; flex: 1; min-width: 0; margin: 0 0 0 calc(-1 * var(--edge)); padding: 8px 20px 8px var(--edge); }
 /* While more chips lie to the right, a short fade marks the cut chip as more to scroll, not a clipped control. */
-.head-chips { padding-right: 20px; }
 .head-chips.more { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
 .eyebrow { margin: 12px 0 0; color: var(--ink-2); font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; }
 .section-title { font-size: 1rem; margin: 20px 0 4px; }

@@ -25,7 +25,15 @@ const HOME_FEEDS = [
 
 type HomeFeed = typeof HOME_FEEDS[number];
 
-/** The Home feed chips. The fade shows only while more chips lie to the right, and the chosen chip scrolls into view. */
+/** Room kept beside a chip scrolled into view, wider than the fade at the row's end. */
+const CHIP_ROOM = 32;
+
+/**
+ * The Home feed chips. The fade shows only while more chips lie to the right. The row starts at
+ * its start when the first chip is chosen, and a chosen chip that is cut off scrolls fully into
+ * view with room beside it; a chip already in view leaves the row where it is. Nothing scrolls
+ * before the row has a width, as while the screen mounts off stage.
+ */
 function FeedChips({ chosen, choose }: { chosen: HomeFeed; choose: (feed: HomeFeed) => void }) {
   const row = useRef<HTMLElement>(null);
   const [more, setMore] = useState(false);
@@ -33,16 +41,25 @@ function FeedChips({ chosen, choose }: { chosen: HomeFeed; choose: (feed: HomeFe
     const nav = row.current;
     if (!nav) return;
     const measure = () => setMore(nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 2);
-    const picked = nav.querySelector<HTMLElement>("[aria-pressed=true]");
-    if (picked) {
-      const box = nav.getBoundingClientRect(), chip = picked.getBoundingClientRect();
-      const left = chip.left - box.left + nav.scrollLeft, right = left + chip.width;
-      if (left < nav.scrollLeft || right > nav.scrollLeft + nav.clientWidth - 24) nav.scrollLeft = Math.max(0, right - nav.clientWidth + 32);
-    }
+    const reveal = () => {
+      const width = nav.clientWidth;
+      const picked = nav.querySelector<HTMLElement>("[aria-pressed=true]");
+      if (!picked || width === 0) return false;
+      if (chosen === HOME_FEEDS[0]) { nav.scrollLeft = 0; return true; }
+      // The row is the chips' offset parent, so offsets are in its scrolled content and ignore transforms.
+      const left = picked.offsetLeft, right = left + picked.offsetWidth;
+      const start = nav.scrollLeft;
+      if (left - CHIP_ROOM < start) nav.scrollLeft = Math.max(0, left - CHIP_ROOM);
+      else if (right + CHIP_ROOM > start + width) nav.scrollLeft = right + CHIP_ROOM - width;
+      return true;
+    };
+    // The first frame may come before layout; one more try once the row has a width.
+    let frame = 0;
+    if (!reveal()) frame = requestAnimationFrame(() => { reveal(); measure(); });
     measure();
     nav.addEventListener("scroll", measure, { passive: true });
     window.addEventListener("resize", measure);
-    return () => { nav.removeEventListener("scroll", measure); window.removeEventListener("resize", measure); };
+    return () => { cancelAnimationFrame(frame); nav.removeEventListener("scroll", measure); window.removeEventListener("resize", measure); };
   }, [chosen]);
   return <nav ref={row} className={more ? "chips head-chips more" : "chips head-chips"} aria-label="Feeds">{HOME_FEEDS.map(feed =>
     <button type="button" key={feed.label} className="chip" aria-pressed={feed === chosen}
