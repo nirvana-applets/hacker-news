@@ -9,7 +9,8 @@ import { InlineError } from "../components/states";
 import { loginUrl, RichText } from "../components/ui";
 import { MIN_BUSY_MS, useBusy, useToast } from "../ui/feedback";
 import { PageScroller, RefreshButton, ScreenHead, useOpenUrl } from "../ui/frame";
-import { ItemSkeleton } from "../ui/skeletons";
+import { ItemSkeleton, ThreadSkeleton } from "../ui/skeletons";
+import { knownStory } from "../data/known.ts";
 import { LoadError, Notice, useSawLoading, WebsiteCue } from "../ui/states";
 import { delivered, onScreen, useRefresh, useSignedIn, usePageStatus, useScreenKey } from "../screen";
 
@@ -147,7 +148,9 @@ export function ItemScreen() {
 
   const { busy, failed: refreshFailed, retry } = useRefresh(page);
   const failed = page.status === "error" || (here && story.status === "error");
-  const fadeIn = useSawLoading(!data && !failed);
+  // A story read from a list draws its row at once; only the thread waits (see `knownStory`).
+  const seed = !data && !failed && page.params.id ? knownStory(page.params.id) : undefined;
+  const fadeIn = useSawLoading(!data && !failed && !seed);
   const title = data?.comment && !data.story ? "Comment" : "Discussion";
   const headRow = <ScreenHead title={title} actions={<RefreshButton busy={busy} onRefresh={retry} />} />;
 
@@ -157,6 +160,7 @@ export function ItemScreen() {
     {headRow}
     {failed ? <LoadError error={page.error ?? story.error} site="Hacker News" />
       : missing ? <div className="screen"><Notice title="No such item"><p>Hacker News has no story or comment with this id.</p></Notice></div>
+      : seed ? <PageScroller busy={busy}><div ref={container}>{null}<StoryRow heading story={seed} signedIn={signedIn} /><ThreadSkeleton /></div></PageScroller>
       : <ItemSkeleton />}
   </>;
 

@@ -1,7 +1,8 @@
 import type { Genesis } from "@nirvanacp/sdk";
 import { createScheduler, feedStore, type FeedSnapshot, type FeedStore, type Store } from "@nirvanacp/sdk/data";
-import { FEEDS, watchId, type SessionValue } from "../shared/feeds.ts";
+import { FEEDS, watchId, type SearchHit, type SessionValue, type Story } from "../shared/feeds.ts";
 import { createDraft, type Draft } from "./draft.ts";
+import { forgetStories, rememberStories, rememberStory } from "./known.ts";
 import { shownParts } from "./parts.ts";
 
 export type { FeedSnapshot } from "@nirvanacp/sdk/data";
@@ -58,6 +59,21 @@ export function createAppData(genesis: Genesis): AppData {
   const scheduler = createScheduler();
   const context = genesis.context(CONTEXT);
   const open = new Map<string, FeedStore<any, any>>();
+  // The story lists' stores fill the table of known stories (see `rememberStory`) as they change.
+  const learning = new Map<string, () => void>();
+  const learn = (id: string, name: string, store: FeedStore<any, any>) => {
+    const read = name === FEEDS.stories ? () => rememberStories(store.getSnapshot().items as Story[])
+      : name === FEEDS.hits ? () => { for (const hit of store.getSnapshot().items as SearchHit[]) if (hit.kind === "story") rememberStory(hit.story); }
+      : null;
+    if (!read) return;
+    read();
+    learning.set(id, store.subscribe(read));
+  };
+  const shut = (id: string, store: FeedStore<any, any>) => {
+    learning.get(id)?.();
+    learning.delete(id);
+    store.close();
+  };
   const session = feedStore<never, SessionValue>(context, FEEDS.session, { persist: true, scheduler });
   const draft = createDraft();
 
@@ -73,9 +89,10 @@ export function createAppData(genesis: Genesis): AppData {
     const changed = account !== null;
     account = now;
     if (!changed) return;
-    for (const store of open.values()) store.close();
+    for (const [id, store] of open) shut(id, store);
     open.clear();
     shownParts.clear();
+    forgetStories();
     // Drops the copies Genesis and the watches kept of the last account's pages, the persisted ones too.
     context.forget({ keepInputs: true });
     epoch += 1;
@@ -87,18 +104,22 @@ export function createAppData(genesis: Genesis): AppData {
       const id = watchId(name, key);
       let store = open.get(id);
       if (store) open.delete(id);
-      else store = feedStore<R, V>(context, name, { key, id, persist: PERSISTED.has(name) && PERSISTED_KEYS.has(key), scheduler });
+      else {
+        store = feedStore<R, V>(context, name, { key, id, persist: PERSISTED.has(name) && PERSISTED_KEYS.has(key), scheduler });
+        learn(id, name, store);
+      }
       open.set(id, store);
       while (open.size > OPEN_MAX) {
         const [oldest, closing] = open.entries().next().value!;
         open.delete(oldest);
-        closing.close();
+        shut(oldest, closing);
       }
       return store as FeedStore<R, V>;
     },
     reopen(name: string, key: string) {
       const id = watchId(name, key);
-      open.get(id)?.close();
+      const store = open.get(id);
+      if (store) shut(id, store);
       open.delete(id);
     },
     session,
@@ -110,7 +131,7 @@ export function createAppData(genesis: Genesis): AppData {
     },
     close() {
       unwatchSession();
-      for (const store of open.values()) store.close();
+      for (const [id, store] of open) shut(id, store);
       open.clear();
       session.close();
     },
