@@ -20,8 +20,11 @@ export const CONTEXT = "primary";
 const PERSISTED = new Set<string>([FEEDS.stories, FEEDS.comments, FEEDS.paging]);
 const PERSISTED_KEYS = new Set<string>(["/", "/news", "/newest", "/front", "/newcomments", "/ask", "/show", "/jobs"]);
 
-/** How many keyed stores stay open; the least recently used closes past it. A long thread alone opens up to `THREAD_PARTS`. */
-const OPEN_MAX = 60;
+/**
+ * The host's watches the app holds outside the keyed stores: the session, the router's account
+ * and ready watches (two while a handover runs), and one spare.
+ */
+const FIXED_WATCHES = 5;
 
 /** What a screen reads while it has no page key yet. */
 export const NO_FEED: FeedSnapshot<never, never> = Object.freeze({
@@ -58,6 +61,10 @@ export function createAppData(genesis: Genesis): AppData {
   // Stores sharing a scheduler change together, once per frame.
   const scheduler = createScheduler();
   const context = genesis.context(CONTEXT);
+  // How many keyed stores stay open; the least recently used closes past it. Each holds one of the
+  // context's watches, and Genesis refuses a watch past `watchesMax`, silently, until the app restarts.
+  // A long thread alone opens up to `THREAD_PARTS`.
+  const openMax = Math.max(1, genesis.limits.watchesMax - FIXED_WATCHES);
   const open = new Map<string, FeedStore<any, any>>();
   // The story lists' stores fill the table of known stories (see `rememberStory`) as they change.
   const learning = new Map<string, () => void>();
@@ -109,7 +116,7 @@ export function createAppData(genesis: Genesis): AppData {
         learn(id, name, store);
       }
       open.set(id, store);
-      while (open.size > OPEN_MAX) {
+      while (open.size > openMax) {
         const [oldest, closing] = open.entries().next().value!;
         open.delete(oldest);
         shut(oldest, closing);
