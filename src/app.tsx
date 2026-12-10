@@ -14,6 +14,7 @@ import { ResultsScreen, SearchScreen } from "./screens/search";
 import { UserScreen } from "./screens/user";
 import { useForgetOnSignOut } from "./screen";
 import { CONTEXT } from "./data/index";
+import { ORIGIN } from "./model";
 import { useData } from "./ui/data";
 
 const SCREENS: Record<string, ComponentType> = {
@@ -48,7 +49,10 @@ export function isTabRoot(screen: CurrentScreen | null, url: string | null, dept
     case "search": case "saved": return depth === 1;
     case "post": case "me": return screen.overlay && depth === 1;
     case "results": return screen.context === "primary" && depth === 0;
-    case "feed": return screen.context === "primary" && depth === 0 && homeFeedOf(url) !== null;
+    // A story's website loads in Home while the feed stays in view until the shell shows the
+    // site, so the bar stays with the feed instead of dropping a second before the site appears.
+    case "feed": return screen.context === "primary" && depth === 0
+      && (homeFeedOf(url) !== null || (url !== null && !url.startsWith(`${ORIGIN}/`)));
     default: return false;
   }
 }
