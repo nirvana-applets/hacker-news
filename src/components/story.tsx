@@ -1,10 +1,12 @@
-import { memo, type CSSProperties, type MouseEvent } from "react";
+import { memo, type CSSProperties } from "react";
 import { useCommand, usePending, useRouter, type PendingInput } from "@nirvanacp/sdk/react";
 import { snapshotOf, useIsSaved } from "../library";
 import { itemUrl, ORIGIN, userUrl, type CommentEntry, type Story } from "../model";
 import { useToast } from "../ui/feedback";
 import { useOpenUrl } from "../ui/frame";
 import { Icon } from "../ui/icons";
+import { tap } from "../ui/press";
+import { rememberStory } from "../data/known.ts";
 import { WebsiteCue } from "../ui/states";
 import { Link, loginUrl, Meta, RichText } from "./ui";
 
@@ -80,12 +82,10 @@ const commentCount = (text: string) => /^\d[\d,]*/.exec(text)?.[0] ?? "0";
  * A tap on a row's free space opens its discussion; its links and buttons keep their own action.
  * The discussion is also the comments chip, so the row's tap only widens a target.
  */
-export function useRowOpen(url: string | null) {
+export function useRowOpen(url: string | null, prepare?: () => void) {
   const open = useOpenUrl();
-  return url ? (event: MouseEvent<HTMLElement>) => {
-    if ((event.target as Element).closest("a, button") || window.getSelection()?.type === "Range") return;
-    open(url);
-  } : undefined;
+  // Opens on the finger's lift (see `tap`); a selection or a press on a link or button opens nothing.
+  return url ? tap(() => open(url), prepare) : undefined;
 }
 
 /** A story in a list or at the top of its discussion. */
@@ -96,8 +96,9 @@ export const StoryRow = memo(function StoryRow({ story, signedIn, heading = fals
   const save = useSaveStory();
   const saved = useIsSaved(story.id);
   const discussion = itemUrl(story.id);
-  const openRow = useRowOpen(heading ? null : discussion);
-  return <article className={`story${heading ? " heading" : " tappable"}`} onClick={openRow}>
+  // The press readies the story's head for the discussion's first frame (see `knownStory`).
+  const openRow = useRowOpen(heading ? null : discussion, () => rememberStory(story));
+  return <article className={`story${heading ? " heading" : " tappable"}`} {...openRow}>
     {rank && !heading && <span className="rank" aria-hidden="true">{story.rank ?? ""}</span>}
     <VoteButton vote={vote} canVote={story.canVote} title={story.title} signedIn={signedIn} />
     <div className="story-body">

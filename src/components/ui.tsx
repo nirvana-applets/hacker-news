@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { ORIGIN, type TextPart } from "../model";
 import { useOpenUrl } from "../ui/frame";
+import { tap } from "../ui/press";
 
 /** HN's formatted text. Links open through the route table; text is never parsed as HTML. */
 export function RichText({ parts, onLink }: { parts: TextPart[]; onLink?: (url: string) => void }) {
@@ -31,7 +32,7 @@ export function Meta({ parts, className }: { parts: (ReactNode | null | false)[]
 /** A link inside metadata or text that opens through the route table. */
 export function Link({ url, className, label, children }: { url: string; className?: string; label?: string; children: ReactNode }) {
   const open = useOpenUrl();
-  return <a href={url} className={className} aria-label={label} onClick={event => { event.preventDefault(); open(url); }}>{children}</a>;
+  return <a href={url} className={className} aria-label={label} {...tap(() => open(url))}>{children}</a>;
 }
 
 /**

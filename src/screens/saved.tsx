@@ -212,7 +212,7 @@ function SavedRow({ bookmark, folders }: { bookmark: SavedEntry; folders: Folder
   if ("unreadable" in bookmark) return <UnreadableRow bookmark={bookmark} />;
   const story = bookmark.snapshot;
   const names = bookmark.folderIds.flatMap(id => folders.find(folder => folder.id === id)?.name ?? []);
-  return <article className="story saved tappable" onClick={openRow}>
+  return <article className="story saved tappable" {...openRow}>
     <div className="story-body">
       <StoryTitle title={story.title} articleUrl={story.articleUrl} discussionUrl={story.discussionUrl} />
       {bookmark.note && <p className="saved-note">{bookmark.note}</p>}
