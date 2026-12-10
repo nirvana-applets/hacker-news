@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import { useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { ScreenStack, useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
 import { ToastProvider, ToastRegion } from "./ui/feedback";
 import { Icon, type IconName } from "./ui/icons";
-import { GhostLayer, Stage, usePlaceMotion, type Place } from "./ui/motion";
 import { CategoriesScreen } from "./screens/categories";
 import { FeedScreen, homeFeedOf } from "./screens/feed";
 import { InfoScreen } from "./screens/info";
@@ -108,20 +107,12 @@ function Shell() {
   const { screen, active, state, select, navigate, status } = useRouter();
   useForgetOnSignOut(status(active).signedIn);
   useResumeAfterSignIn();
-  const layer = useRef<HTMLDivElement>(null);
   const overlay = state.overlay;
   const depth = overlay.length;
-
-  // Context screen keys end in the history index; overlay screens keep the last index seen.
-  const index = useRef(0);
-  const match = screen && !screen.overlay ? /:(\d+)$/.exec(screen.key) : null;
-  if (match) index.current = Number(match[1]);
   const root = isTabRoot(screen, state.contexts[active]?.url ?? null, depth);
   // The tab bar stays under the keyboard instead of riding above it.
   const keyboard = useKeyboardOpen();
-  const place: Place = { id: screen?.key ?? "website", index: index.current, depth, tab: root, drawer: false };
-  const motion = usePlaceMotion(place);
-  const Screen = screen ? SCREENS[screen.id] : undefined;
+  const tabs = root && !keyboard;
 
   // An overlay opened from a tab (Categories from Saved, say) keeps that tab current. Search
   // results load in the Home context, and the Search tab stays current over them.
@@ -134,18 +125,20 @@ function Shell() {
     // (the router's `select`). An overlay tab scrolls its own screen to the top.
     if (tab.context) return select(tab.id);
     if (tab.id === current && first === tab.id && depth === 1) {
-      document.querySelector(".stage .screen")?.scrollTo({ top: 0, behavior: "smooth" });
+      // The front screen is the one the stack leaves interactive.
+      document.querySelector(".nv-stack > .stage:not([inert]) .screen")?.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
     navigate({ screen: tab.id, mode: "root" });
   };
 
-  return <div className={`app${root && !keyboard ? " has-tabs" : ""}`}>
+  // The stack keeps the screens under the front one mounted and animates the real screens, so a
+  // tap draws its destination at once and Back reveals the screen as it was.
+  return <div className={`app${tabs ? " has-tabs" : ""}`}>
     <main className="content">
-      <Stage id={place.id} motion={motion} layer={layer} zIndex={10}>{Screen && <Screen key={screen!.key} />}</Stage>
-      <GhostLayer layer={layer} />
+      <ScreenStack screens={SCREENS} screenClassName="stage" />
     </main>
-    {root && !keyboard && <nav className="tabs" aria-label="Sections">
+    {tabs && <nav className="tabs" aria-label="Sections">
       {TABS.map(tab => {
         const here = tab.id === current;
         return <button type="button" key={tab.id} className="tab" aria-current={here ? "page" : undefined} onClick={() => choose(tab)}>

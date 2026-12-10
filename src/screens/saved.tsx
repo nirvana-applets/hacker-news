@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter, VirtualList } from "@nirvanacp/sdk/react";
+import { useRouter, useScreen, VirtualList } from "@nirvanacp/sdk/react";
 import { domainOf, libraryMessage, listSaved, removeStory, useLibrary, type Folder, type FolderFilter, type SavedEntry, type UnreadableBookmark } from "../library";
 import { StoryTitle, useRowOpen } from "../components/story";
 import { InlineError } from "../components/states";
@@ -87,7 +87,9 @@ function useSettled(value: string, delay = 200) {
 
 /** The Saved tab: saved stories by folder, searched in the store. */
 export function SavedScreen() {
-  const { screen, navigate } = useRouter();
+  const { navigate } = useRouter();
+  // The screen's own params, also while another screen covers it.
+  const screen = useScreen();
   const library = useLibrary();
   const [query, setQuery] = useState("");
   const q = useSettled(query.trim());

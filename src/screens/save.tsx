@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "@nirvanacp/sdk/react";
+import { useRouter, useScreen } from "@nirvanacp/sdk/react";
 import {
   createFolder, getBookmark, libraryMessage, NOTE_LIMIT, readSnapshot, removeStory, restoreStory, saveStory,
   updateStory, useLibrary, type Bookmark,
@@ -16,7 +16,9 @@ const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.l
 
 /** Saves a story into folders with a note, edits a saved one, or removes it. Back closes it. */
 export function SaveScreen() {
-  const { screen, back } = useRouter();
+  const { back } = useRouter();
+  // The screen's own params, also while it leaves.
+  const screen = useScreen();
   const library = useLibrary();
   const snapshot = useMemo(() => {
     try { return readSnapshot(JSON.parse(screen?.params.snapshot ?? "")); } catch { return null; }

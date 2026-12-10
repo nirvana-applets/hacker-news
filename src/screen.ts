@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { useGenesis, useRouter, useStore, type DataStatus, type RouteStatus } from "@nirvanacp/sdk/react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useGenesis, useRouter, useScreen, useStore, type DataStatus, type RouteStatus } from "@nirvanacp/sdk/react";
 import { useData } from "./ui/data.ts";
 import type { FeedSnapshot } from "./data/index.ts";
 import { ROUTES } from "./routes";
@@ -22,9 +22,23 @@ export function useSignedIn(status: RouteStatus): boolean {
   return session !== null && session !== false;
 }
 
-/** The route status of a context, the active one by default. */
+/**
+ * The route status of a context, the active one by default, as the screen calling it sees it. The
+ * `ScreenStack` keeps covered screens mounted, and the router's status follows the page in front:
+ * a screen follows it only while it is the router's screen and, for a routed screen reading its
+ * own context, while the page is one of its routes (a Back's page that is still loading counts).
+ * Otherwise it keeps the status it saw last, so a feed under a discussion keeps its rows instead
+ * of turning into a skeleton as it is covered, and shows them at once on Back.
+ */
 export function usePageStatus(context?: string): RouteStatus {
-  return useRouter().status(context);
+  const router = useRouter();
+  const own = useScreen();
+  const live = router.status(context);
+  const kept = useRef<RouteStatus | null>(null);
+  const front = !own || router.screen?.key === own.key;
+  const mine = !own || own.overlay || context !== undefined || onScreen(live, own.id);
+  if (kept.current === null || (front && mine)) kept.current = live;
+  return kept.current;
 }
 
 /** The page key of a context's page, for its keyed feeds: null while the page is not this screen's. */
