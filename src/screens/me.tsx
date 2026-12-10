@@ -3,6 +3,7 @@ import { useGenesis, useRouter, useStore } from "@nirvanacp/sdk/react";
 import { ORIGIN, userUrl } from "../model";
 import { signOut } from "../data/actions";
 import { InlineError } from "../components/states";
+import { formatCount } from "../components/ui";
 import { useBusy, useToast } from "../ui/feedback";
 import { PageScroller, ScreenHead, useOpenUrl } from "../ui/frame";
 import { Icon } from "../ui/icons";
@@ -67,7 +68,7 @@ export function MeScreen() {
         <div className={fadeIn ? "reveal" : undefined}>
           <section className="card account">
             <h2>{data.name}</h2>
-            {data.karma && <p className="meta">{data.karma} karma</p>}
+            {data.karma && <p className="meta">{formatCount(data.karma)} karma</p>}
           </section>
           <nav className="list" aria-label="Your Hacker News">
             {row("Profile", userUrl(data.name))}

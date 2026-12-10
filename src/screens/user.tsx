@@ -1,6 +1,6 @@
 import { ORIGIN, type UserData } from "../model";
 import { InlineError } from "../components/states";
-import { RichText } from "../components/ui";
+import { formatCount, RichText } from "../components/ui";
 import { PageScroller, RefreshButton, ScreenHead, useOpenUrl } from "../ui/frame";
 import { Icon } from "../ui/icons";
 import { ProfileSkeleton } from "../ui/skeletons";
@@ -33,7 +33,7 @@ export function UserScreen() {
         <div className={fadeIn ? "reveal" : undefined}>
           {page.status === "error" && <InlineError>Couldn't refresh. Showing the last copy.</InlineError>}
           <dl className="facts">
-            {data.karma && <div><dt>Karma</dt><dd>{data.karma}</dd></div>}
+            {data.karma && <div><dt>Karma</dt><dd>{formatCount(data.karma)}</dd></div>}
             {data.created && <div><dt>Joined</dt><dd>{data.created}</dd></div>}
           </dl>
           {data.about.length > 0 && <section className="card"><h2 className="section-title">About</h2><RichText parts={data.about} /></section>}

@@ -48,3 +48,6 @@ export function GrowingTextarea(props: TextareaHTMLAttributes<HTMLTextAreaElemen
   }, [props.value]);
   return <textarea ref={area} {...props} />;
 }
+
+/** A count HN writes as bare digits ("1497"), with the reader's thousands separator; other text stays. */
+export const formatCount = (value: string) => (/^\d+$/.test(value) ? Number(value).toLocaleString() : value);
