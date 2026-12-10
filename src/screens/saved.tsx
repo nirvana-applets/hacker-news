@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter, VirtualList } from "@nirvanacp/sdk/react";
+import { useRouter, useScreen, VirtualList } from "@nirvanacp/sdk/react";
 import { domainOf, libraryMessage, listSaved, removeStory, useLibrary, type Folder, type FolderFilter, type SavedEntry, type UnreadableBookmark } from "../library";
-import { userUrl } from "../model";
-import { StoryTitle } from "../components/story";
+import { StoryTitle, useRowOpen } from "../components/story";
 import { InlineError } from "../components/states";
 import { Link, Meta } from "../components/ui";
-import { RetryButton, useBusy, useToast } from "../ui/feedback";
+import { RetryButton, useBusy, useShownLoading, useToast } from "../ui/feedback";
 import { PageScroller, RefreshButton, ScreenHead } from "../ui/frame";
 import { Icon } from "../ui/icons";
 import { SavedSkeleton } from "../ui/skeletons";
@@ -88,7 +87,9 @@ function useSettled(value: string, delay = 200) {
 
 /** The Saved tab: saved stories by folder, searched in the store. */
 export function SavedScreen() {
-  const { screen, navigate } = useRouter();
+  const { navigate } = useRouter();
+  // The screen's own params, also while another screen covers it.
+  const screen = useScreen();
   const library = useLibrary();
   const [query, setQuery] = useState("");
   const q = useSettled(query.trim());
@@ -189,8 +190,9 @@ function MoreTrigger({ onReach, loading }: { onReach(): void; loading: boolean }
     observer.observe(target);
     return () => observer.disconnect();
   }, [loading]);
+  const shown = useShownLoading(loading);
   return <div ref={element} className="more-trigger" aria-busy={loading}>
-    {loading && <span className="spinner" aria-label="Loading more saved stories" />}
+    {shown && <span className="spinner" aria-label="Loading more saved stories" />}
   </div>;
 }
 
@@ -207,19 +209,22 @@ function SavedList({ bookmarks, folders }: { bookmarks: SavedEntry[]; folders: F
 
 function SavedRow({ bookmark, folders }: { bookmark: SavedEntry; folders: Folder[] }) {
   const { navigate } = useRouter();
+  const openRow = useRowOpen("unreadable" in bookmark ? null : bookmark.snapshot.discussionUrl);
   if ("unreadable" in bookmark) return <UnreadableRow bookmark={bookmark} />;
   const story = bookmark.snapshot;
   const names = bookmark.folderIds.flatMap(id => folders.find(folder => folder.id === id)?.name ?? []);
-  return <article className="story saved">
+  return <article className="story saved tappable" {...openRow}>
     <div className="story-body">
-      <StoryTitle title={story.title} articleUrl={story.articleUrl} discussionUrl={story.discussionUrl} domain={domainOf(story.articleUrl)} />
+      <StoryTitle title={story.title} articleUrl={story.articleUrl} discussionUrl={story.discussionUrl} />
       {bookmark.note && <p className="saved-note">{bookmark.note}</p>}
       <Meta parts={[
-        story.submitter && <Link url={userUrl(story.submitter)}>{story.submitter}</Link>,
-        <Link url={story.discussionUrl}>discussion</Link>,
+        domainOf(story.articleUrl),
+        story.submitter,
         <span className="categories">{names.length > 0 ? names.join(", ") : "Unfiled"}</span>,
       ]} />
     </div>
+    {/* The snapshot keeps no comment count, so the way into the thread is the icon alone, with no pill. */}
+    <Link url={story.discussionUrl} className="comments-chip bare" label={`Discussion: ${story.title}`}><Icon name="comment" /></Link>
     <button type="button" className="icon-button save-button" aria-label={`Edit saved story: ${story.title}`} onClick={() =>
       navigate({ screen: "save", params: { snapshot: JSON.stringify(story) } })}>
       <Icon name="bookmark" filled />

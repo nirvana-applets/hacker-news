@@ -1,6 +1,6 @@
-import { list, one } from "@nirvanacp/sdk/page";
-import { itemIdOf, searchOf, searchUrl, type MoreLink, type SearchHit } from "../model.ts";
-import { clean, hrefOf, richText } from "./read.ts";
+import { one } from "@nirvanacp/sdk/page";
+import { hostOf, itemIdOf, searchOf, searchUrl, type MoreLink, type SearchHit } from "../model.ts";
+import { ageText, clean, hrefOf, richText } from "./read.ts";
 
 /**
  * HN's search site (hn.algolia.com). It is a script-drawn page: each result is an
@@ -25,7 +25,7 @@ const metaText = (meta: Element | null, pattern: RegExp) =>
 export function hit(article: Element): SearchHit | null {
   const meta = article.querySelector(".Story_meta");
   const author = clean(meta?.querySelector("a[href*='user?id=']")?.textContent, 64) || null;
-  const age = metaText(meta, /\bago$/);
+  const age = ageText(metaText(meta, /\bago$/));
   const title = article.querySelector(".Story_title");
   if (title) {
     const item = linkedItem(title);
@@ -33,12 +33,10 @@ export function hit(article: Element): SearchHit | null {
     if (!item || !name) return null;
     const link = title.querySelector("a.Story_link");
     const articleUrl = link ? hrefOf(link) : null;
-    let domain: string | null = null;
-    try { domain = articleUrl ? new URL(articleUrl).hostname.replace(/^www\./, "") : null; } catch { /* no domain */ }
-    return {
+        return {
       kind: "story",
       story: {
-        id: item.id, title: name, articleUrl, domain, submitter: author,
+        id: item.id, title: name, articleUrl, domain: hostOf(articleUrl), submitter: author,
         score: metaText(meta, /points?$/), age, comments: metaText(meta, /comments?$/),
         rank: null, canVote: false, voted: false,
       },
@@ -73,18 +71,6 @@ function nextPage(pagination: Element): MoreLink | null {
 
 /** Results arrive after the script runs; the page is ready once it shows results or says there are none. */
 export const searchReady = (doc: Document) => doc.querySelector(".SearchResults article.Story, .SearchResults .NoResults") !== null;
-
-export const results = list({
-  root: ".SearchResults",
-  items: "article.Story",
-  // A result without an item link reads as null; its text keeps its key unique and non-empty.
-  key: article => {
-    const found = hit(article);
-    return found ? (found.kind === "story" ? found.story.id : found.comment.id) : `unread:${clean(article.textContent, 120)}`;
-  },
-  read: hit,
-  more: ".Pagination_next",
-});
 
 export const total = one({ root: ".SearchFilters_meta", read: meta => clean(meta.querySelector("p")?.textContent, 60).replace(/\s*\(.*$/, "") || null });
 

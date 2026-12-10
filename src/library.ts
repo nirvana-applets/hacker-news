@@ -7,7 +7,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { GenesisError, serviceMessage } from "@nirvanacp/sdk";
 import { useAppResume, useGenesis, type Genesis } from "@nirvanacp/sdk/react";
-import { itemUrl, validItemId, type Story } from "./model";
+import { hostOf, itemUrl, validItemId, type Story } from "./model";
 
 /** The story fields a bookmark keeps. The servelet stores this object without reading it. */
 export interface StorySnapshot {
@@ -86,11 +86,8 @@ export const snapshotOf = (story: Story): StorySnapshot => ({
   capturedAtMs: Date.now(),
 });
 
-/** The article's host as HN shows it, without `www.`. */
-export function domainOf(url: string | null) {
-  if (!url) return null;
-  try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return null; }
-}
+/** The article's bare host, without `www.`: a saved snapshot keeps no copy of HN's site text. */
+export const domainOf = hostOf;
 
 const searchTextOf = (snapshot: StorySnapshot) =>
   [snapshot.title, snapshot.submitter ?? "", domainOf(snapshot.articleUrl) ?? ""].join(" ").trim();
@@ -276,6 +273,15 @@ export function useIsSaved(itemId: string): boolean {
     if (state.status === "idle" && !cachedIds) void load();
   }, []);
   return useSyncExternalStore(subscribe, () => state.savedIds.has(itemId));
+}
+
+/** How many stories are saved, from the same local copy of the saved ids as `useIsSaved`. */
+export function useSavedCount(): number {
+  session = useGenesis();
+  useEffect(() => {
+    if (state.status === "idle" && !cachedIds) void load();
+  }, []);
+  return useSyncExternalStore(subscribe, () => state.savedIds.size);
 }
 
 /** A sentence for a library failure. */

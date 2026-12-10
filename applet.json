@@ -14,17 +14,10 @@
     {
       "id": "primary",
       "startUrl": "https://news.ycombinator.com/"
-    },
-    {
-      "id": "post",
-      "startUrl": "https://news.ycombinator.com/submit"
-    },
-    {
-      "id": "me",
-      "startUrl": "https://news.ycombinator.com/news?account=1"
     }
   ],
   "capabilities": {
+    "storage": true,
     "services": [
       {
         "id": "library",
@@ -33,13 +26,13 @@
     ]
   },
   "shell": {
-    "accent": "#ff6600",
+    "accent": "#cb4b16",
     "icon": "assets/icon.png"
   },
   "build": {
     "foreground": {
       "entry": "src/main.tsx"
     },
-    "page": "src/page.ts"
+    "page": "src/page/module.ts"
   }
 }

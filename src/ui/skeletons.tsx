@@ -1,6 +1,6 @@
 /**
  * One skeleton per destination, each shaped like the content it stands for and built from the
- * kit's `.sk` classes, so all of them fade in late and shimmer the same way. Only `.sk` paints;
+ * kit's `.sk` classes, so all of them fade in late and breathe the same way. Only `.sk` paints;
  * the other classes here set layout and size.
  */
 import type { ReactNode } from "react";
@@ -12,7 +12,7 @@ function Frame({ label, children, className }: { label: string; children: ReactN
 const line = (width: string, className = "sk sk-line") => <span className={className} style={{ width }} />;
 const rows = (count: number, row: (index: number) => ReactNode) => Array.from({ length: count }, (_, index) => <div key={index} aria-hidden="true" className="sk-wrap">{row(index)}</div>);
 
-/** A story row: rank, vote arrow, a title of one or two lines, the metadata line and the Save button. */
+/** A story row: rank, vote arrow, a title of one or two lines, the metadata line, the comments chip and the Save button. */
 function StoryRowSkeleton({ index, rank }: { index: number; rank: boolean }) {
   return <div className="sk-story">
     {rank && <span className="sk-rank"><span className="sk sk-num" /></span>}
@@ -22,13 +22,14 @@ function StoryRowSkeleton({ index, rank }: { index: number; rank: boolean }) {
       {index % 2 === 0 && line(index % 4 === 0 ? "48%" : "62%", "sk sk-title")}
       {line(index % 3 === 2 ? "52%" : "64%")}
     </div>
+    <span className="sk-comments"><span className="sk" /></span>
     <span className="sk-save"><span className="sk sk-dot" /></span>
   </div>;
 }
 
 /** A comment: the author line, then a few lines of text, indented by its depth. */
 function CommentSkeleton({ index, depth = 0, story = false }: { index: number; depth?: number; story?: boolean }) {
-  return <div className="sk-comment" style={{ paddingLeft: `${depth * 12}px` }}>
+  return <div className="sk-comment" style={{ paddingLeft: `${depth * 14}px` }}>
     {line(story ? "58%" : index % 2 ? "34%" : "42%")}
     {line("96%")}
     {line(index % 3 === 0 ? "88%" : "70%")}
@@ -57,6 +58,15 @@ export function ItemSkeleton() {
       <span className="sk sk-pill" />
     </div>
     <div className="sk-section" aria-hidden="true">{line("30%")}</div>
+    {rows(depths.length, index => <CommentSkeleton index={index} depth={depths[index]} />)}
+  </Frame>;
+}
+
+/** A discussion's thread under a story already drawn (see `knownStory`): the heading and an indented thread. */
+export function ThreadSkeleton({ heading = true }: { heading?: boolean }) {
+  const depths = [0, 1, 2, 1, 0, 1];
+  return <Frame label="Loading comments">
+    {heading && <div className="sk-section" aria-hidden="true">{line("30%")}</div>}
     {rows(depths.length, index => <CommentSkeleton index={index} depth={depths[index]} />)}
   </Frame>;
 }

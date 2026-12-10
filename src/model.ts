@@ -37,6 +37,11 @@ export interface CommentEntry {
   /** The id of the comment it answers, from HN's "parent" link, or null at the top level. */
   parent: string | null;
   parts: TextPart[];
+  /**
+   * Set when `parts` hold only the start of the text: the comment passes the length the applet
+   * reads, or a record's byte limit. The screen then offers the comment on the website.
+   */
+  tooLong?: boolean;
   /** The story a comment belongs to, when the item is itself a comment. */
   onStory: { id: string; title: string } | null;
   /** Thread links such as parent and context, as absolute HN URLs; only on an item that is a comment. */
@@ -61,9 +66,10 @@ export interface MoreLink {
   url: string;
 }
 
-/** The comments of a busy thread that stay on HN's page (see `SHOWN_COMMENTS`). */
+/** The comments of a busy thread that stay on HN's page (see `threadOf`): those after the comment `after` names, or all when null. */
 export interface RestOfThread {
   count: number;
+  after: string | null;
 }
 
 export interface UserData {
@@ -102,6 +108,25 @@ export const validUserName = (name: unknown): name is string =>
 
 export const itemUrl = (id: string) => `${ORIGIN}/item?id=${id}`;
 export const userUrl = (name: string) => `${ORIGIN}/user?id=${encodeURIComponent(name)}`;
+
+/**
+ * The address the context opens for a link: a plain `http:` link as `https:`. The website view
+ * refuses cleartext pages (ERR_CLEARTEXT_NOT_PERMITTED), and `links.openExternal` takes no `http`
+ * link and opens no browser, so the secure address of the same page is the one way to show it.
+ */
+export function openableUrl(url: string): string {
+  return /^http:\/\//i.test(url) ? `https://${url.slice(7)}` : url;
+}
+
+/**
+ * A link's bare host without `www.`, or null. A list row shows HN's own site text instead (its
+ * `.sitestr`), which for some sites adds the first path segment, as in `github.com/user` or
+ * `twitter.com/i`; this is the fallback where HN's text is not at hand: search and Saved.
+ */
+export function hostOf(url: string | null): string | null {
+  if (!url) return null;
+  try { return new URL(url).hostname.replace(/^www\./, "") || null; } catch { return null; }
+}
 
 /** An http(s) URL without credentials, resolved against `base`, or null. */
 export function safeUrl(value: string, base: string = ORIGIN): string | null {

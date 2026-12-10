@@ -5,8 +5,10 @@ import { itemUrl, ORIGIN, userUrl, type CommentEntry, type Story } from "../mode
 import { useToast } from "../ui/feedback";
 import { useOpenUrl } from "../ui/frame";
 import { Icon } from "../ui/icons";
+import { tap } from "../ui/press";
+import { rememberStory } from "../data/known.ts";
 import { WebsiteCue } from "../ui/states";
-import { Link, Meta, RichText } from "./ui";
+import { Link, loginUrl, Meta, RichText } from "./ui";
 
 /** Whether `input` is a pending `invoke` of `command`. */
 export const invoking = (input: PendingInput, command: string) => input.op === "invoke" && input.args.command === command;
@@ -45,7 +47,9 @@ function VoteButton({ vote, canVote, title, signedIn, small = false }: {
   vote: Vote; canVote: boolean; title: string; signedIn: boolean; small?: boolean;
 }) {
   const className = `vote${small ? " small" : ""}${vote.shown ? " voted" : ""}`;
-  if (!signedIn || (!canVote && !vote.shown)) return <span className={className} aria-hidden="true" />;
+  // Signed out no row has an arrow, so none keeps the arrow's space either.
+  if (!signedIn) return null;
+  if (!canVote && !vote.shown) return <span className={className} aria-hidden="true" />;
   return <button type="button" className={className} aria-pressed={vote.shown} disabled={vote.busy}
     aria-label={vote.shown ? `Upvoted, remove upvote: ${title}` : `Upvote: ${title}`} onClick={vote.toggle}>
     <Icon name="up" filled={vote.shown} className={vote.busy && vote.shown ? "pop" : undefined} />
@@ -58,20 +62,39 @@ function useSaveStory() {
   return (story: Story) => navigate({ screen: "save", params: { snapshot: JSON.stringify(snapshotOf(story)), fresh: "1" } });
 }
 
+/** The longest last word kept on one line with the website cue. */
+const LAST_WORD_MAX = 24;
+
 /**
  * A story title that opens its article, or its discussion for a text post. An article is another
- * website, so the title carries the website cue after its domain.
+ * website, so the title carries the one website cue of the row; the domain is in the meta line.
  */
-export function StoryTitle({ title, articleUrl, discussionUrl, domain, heading = false }: {
-  title: string; articleUrl: string | null; discussionUrl: string; domain?: string | null; heading?: boolean;
+export function StoryTitle({ title, articleUrl, discussionUrl, heading = false }: {
+  title: string; articleUrl: string | null; discussionUrl: string; heading?: boolean;
 }) {
   const Title = heading ? "h1" : "h2";
+  // The website cue stays on the line of the title's last word instead of wrapping alone. A long
+  // last word, a URL say, may still wrap anywhere, and the cue with it.
+  const split = title.search(/\S+$/);
+  const last = articleUrl && split >= 0 && title.length - split <= LAST_WORD_MAX ? split : title.length;
   return <Title className="story-title">
-    <Link url={articleUrl ?? discussionUrl}>
-      {title}
-      {articleUrl && <span className="domain">{domain ? ` (${domain})` : ""} <WebsiteCue /></span>}
-    </Link>
+    <Link url={articleUrl ?? discussionUrl}>{title.slice(0, last)}{articleUrl && (last < title.length
+      ? <span className="nowrap">{title.slice(last)}{" "}<WebsiteCue /></span>
+      : <>{" "}<WebsiteCue /></>)}</Link>
   </Title>;
+}
+
+/** The number in HN's "12 comments"; "discuss" has none yet. */
+const commentCount = (text: string) => /^\d[\d,]*/.exec(text)?.[0] ?? "0";
+
+/**
+ * A tap on a row's free space opens its discussion; its links and buttons keep their own action.
+ * The discussion is also the comments chip, so the row's tap only widens a target.
+ */
+export function useRowOpen(url: string | null, prepare?: () => void) {
+  const open = useOpenUrl();
+  // Opens on the finger's lift (see `tap`); a selection or a press on a link or button opens nothing.
+  return url ? tap(() => open(url), prepare) : undefined;
 }
 
 /** A story in a list or at the top of its discussion. */
@@ -82,24 +105,48 @@ export const StoryRow = memo(function StoryRow({ story, signedIn, heading = fals
   const save = useSaveStory();
   const saved = useIsSaved(story.id);
   const discussion = itemUrl(story.id);
-  return <article className={`story${heading ? " heading" : ""}`}>
+  // The press readies the story's head for the discussion's first frame (see `knownStory`).
+  const openRow = useRowOpen(heading ? null : discussion, () => rememberStory(story));
+  return <article className={`story${heading ? " heading" : " tappable"}`} {...openRow}>
     {rank && !heading && <span className="rank" aria-hidden="true">{story.rank ?? ""}</span>}
     <VoteButton vote={vote} canVote={story.canVote} title={story.title} signedIn={signedIn} />
     <div className="story-body">
-      <StoryTitle heading={heading} title={story.title} articleUrl={story.articleUrl} discussionUrl={discussion} domain={story.domain} />
+      <StoryTitle heading={heading} title={story.title} articleUrl={story.articleUrl} discussionUrl={discussion} />
       <Meta parts={[
+        story.domain,
         story.score,
-        story.submitter && <Link url={userUrl(story.submitter)}>{story.submitter}</Link>,
         story.age,
-        story.comments && !heading && <Link url={discussion}>{story.comments}</Link>,
+        // The thread's head links the submitter's profile; a list row keeps one target per action.
+        story.submitter && (heading ? <Link url={userUrl(story.submitter)}>{story.submitter}</Link> : story.submitter),
       ]} />
     </div>
+    {story.comments && !heading && <Link url={discussion} className="comments-chip" label={`${story.comments}: ${story.title}`}>
+      <Icon name="comment" /><span>{commentCount(story.comments)}</span>
+    </Link>}
     <button type="button" className="icon-button save-button" aria-pressed={saved}
       aria-label={saved ? `Saved, edit or remove: ${story.title}` : `Save story: ${story.title}`} onClick={() => save(story)}>
       <Icon name="bookmark" filled={saved} />
     </button>
   </article>;
 });
+
+/**
+ * The notice under a comment the applet holds only the start of. HN's page in the context lists
+ * the comment, so it scrolls there and shows the website, where the whole text is.
+ */
+function TooLong({ id }: { id: string }) {
+  const showComment = useCommand<{ id: string }>("showComment");
+  const { viewWebsite } = useRouter();
+  const { show } = useToast();
+  const failed = () => show({ text: "Couldn't open the comment on the website. Try again." });
+  const open = () => void showComment({ id }).then(result => {
+    if (result.outcome === "failed") failed();
+    else viewWebsite();
+  }, failed);
+  return <p className="meta note too-long">Comment too long to show here ·{" "}
+    <button type="button" className="text-button" onClick={open}>Open on the website <WebsiteCue /></button>
+  </p>;
+}
 
 /** HN's reply page for a comment, which returns to the comment in its thread. */
 const replyUrl = (id: string, storyId: string) =>
@@ -122,28 +169,36 @@ export const CommentRow = memo(function CommentRow({ entry, storyId, signedIn, c
   const open = useOpenUrl();
   const vote = useVote(entry.id, entry.voted);
   const author = entry.author ?? "unknown";
-  return <article className={`comment${collapsed ? " collapsed" : ""}`} id={`comment-${entry.id}`}
+  // Signed out, HN's reply link leads to its login page, which returns to the reply form.
+  const reply = signedIn ? replyUrl(entry.id, storyId) : loginUrl(replyUrl(entry.id, storyId).slice(ORIGIN.length + 1));
+  return <article className={`comment${entry.depth === 0 ? " top" : ""}${collapsed ? " collapsed" : ""}`} id={`comment-${entry.id}`}
     style={{ "--depth": Math.min(entry.depth, 8) } as CSSProperties}>
     <header className="comment-head">
-      <VoteButton small vote={vote} canVote={entry.canVote} title={`comment by ${author}`} signedIn={signedIn} />
-      <Meta parts={[
+      {/* In a list the story's title follows on the same line, cut with an ellipsis. */}
+      <Meta className={head && entry.onStory ? "one-line" : undefined} parts={[
         entry.author && <Link url={userUrl(entry.author)} className="author">{entry.author}</Link>,
         entry.age,
         head && entry.onStory && <Link url={itemUrl(entry.onStory.id)}>on: {entry.onStory.title}</Link>,
+        collapsed && hidden ? `${hidden} more` : null,
       ]} />
-      {onToggle && <button type="button" className="toggle" aria-expanded={!collapsed}
+      <VoteButton small vote={vote} canVote={entry.canVote} title={`comment by ${author}`} signedIn={signedIn} />
+      {onToggle && <button type="button" className={`icon-button toggle${collapsed ? " closed" : ""}`} aria-expanded={!collapsed}
         aria-label={collapsed ? `Show comment by ${author}${hidden ? ` and ${hidden} more` : ""}` : `Hide comment by ${author}`}
         onClick={() => onToggle(entry.id)}>
-        {collapsed ? `[+${hidden ? hidden + 1 : ""}]` : "[–]"}
+        <Icon name="chevron" />
       </button>}
     </header>
     {!collapsed && <>
       <RichText parts={entry.parts} onLink={onLink} />
-      {(entry.links.length > 0 || entry.canReply) && <nav className="comment-links" aria-label="Comment links">
-        {entry.links.map(link => <a key={link.label + link.url} href={link.url} onClick={event => { event.preventDefault(); onLink(link.url); }}>{link.label}</a>)}
-        {entry.canReply && <a href={replyUrl(entry.id, storyId)} onClick={event => { event.preventDefault(); open(replyUrl(entry.id, storyId)); }}>
-          reply <WebsiteCue />
-        </a>}
+      {entry.tooLong && <TooLong id={entry.id} />}
+      {(entry.links.length > 0 || entry.canReply) && <nav className="comment-actions" aria-label="Comment actions">
+        {entry.links.map(link => <button type="button" key={link.label + link.url} className="text-button quiet" onClick={() => onLink(link.url)}>
+          {link.label.charAt(0).toUpperCase() + link.label.slice(1)}
+        </button>)}
+        {/* HN's reply form is the website, so Reply keeps the website cue. */}
+        {entry.canReply && <button type="button" className="text-button" aria-label={`Reply to ${author} on the website`} onClick={() => open(reply)}>
+          Reply <WebsiteCue />
+        </button>}
       </nav>}
     </>}
   </article>;

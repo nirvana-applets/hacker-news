@@ -1,43 +1,24 @@
-import { definePageModule, value } from "@nirvanacp/sdk/page";
-import { ORIGIN } from "./model.ts";
-import { accountProfile, signOut } from "./adapter/account.ts";
-import { feedComments, loadMore, more, stories } from "./adapter/feed.ts";
-import { infoAccount, infoReady, sections } from "./adapter/info.ts";
-import { head, itemComments, rest, showCommentForm, showRest } from "./adapter/item.ts";
-import { hnPage, loginForm, setVoted } from "./adapter/read.ts";
-import { results, searchMore, searchReady, total } from "./adapter/search.ts";
-import { form, setField, submit, submitAccount, submitReady } from "./adapter/submit.ts";
+import { definePageModule } from "@nirvanacp/sdk/page";
+import { accountProfile } from "./adapter/account.ts";
+import { more, stories } from "./adapter/feed.ts";
+import { sections } from "./adapter/info.ts";
+import { head, itemComments, rest } from "./adapter/item.ts";
+import { form } from "./adapter/submit.ts";
 import { profile } from "./adapter/user.ts";
+import shipped from "./page/module.ts";
+
+export { accountEvidence } from "./page/module.ts";
 
 /**
- * What the page shows about the account: the name while signed in, `false` while signed out and
- * `null` on a page that says nothing, such as the search site or a page still loading.
- */
-export function accountEvidence(doc: Document): string | false | null {
-  const href = doc.location?.href ?? "";
-  let url: URL;
-  try { url = new URL(href); } catch { return null; }
-  if (url.origin !== ORIGIN || doc.readyState === "loading") return null;
-  // HN's bare login page has no top bar, so the form itself says the person is signed out.
-  if (loginForm(doc)) return false;
-  if (url.pathname === "/submit" || url.pathname === "/r") return submitAccount(doc);
-  return infoAccount(doc);
-}
-
-/**
- * The page module: readers the screens watch and commands they invoke. Every reader reads only
- * the page it runs in; HN's own links and forms carry the account's tokens, which never leave it.
+ * The shipped page module (`src/page/module.ts`) plus the adapter's DOM readers, for the adapter
+ * tests only: the applet does not ship this file, and its screens read the feeds `start` publishes.
  */
 export default definePageModule({
+  start: shipped.start,
+  commands: shipped.commands,
   readers: {
-    "ready.hn": value(hnPage),
-    "ready.info": value(infoReady),
-    "ready.submit": value(submitReady),
-    "ready.search": value(searchReady),
-    account: value(accountEvidence),
-    signedOut: value(doc => accountEvidence(doc) === false),
+    ...shipped.readers,
     stories,
-    "feed.comments": feedComments,
     more,
     story: head,
     "item.comments": itemComments,
@@ -45,18 +26,6 @@ export default definePageModule({
     profile,
     sections,
     form,
-    results,
-    total,
-    "search.more": searchMore,
     "account.profile": accountProfile,
-  },
-  commands: {
-    setVoted: ({ document }, args) => setVoted(document, args),
-    loadMore: () => loadMore(),
-    showRest: ({ document }) => showRest(document),
-    showCommentForm: ({ document }) => showCommentForm(document),
-    setField: ({ document }, args) => setField(document, args),
-    submit: ({ document }) => submit(document),
-    signOut: ({ document }) => signOut(document),
   },
 });

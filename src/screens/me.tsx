@@ -1,71 +1,89 @@
 import { useState } from "react";
-import { useCommand, useGenesis, usePending, useRouter } from "@nirvanacp/sdk/react";
-import { ORIGIN, userUrl, type AccountData } from "../model";
-import { invoking } from "../components/story";
+import { useGenesis, useRouter, useStore } from "@nirvanacp/sdk/react";
+import { ORIGIN, userUrl } from "../model";
+import { useSavedCount } from "../library";
+import { useSettings } from "../settings";
+import { themeName } from "../ui/themes";
+import { signOut } from "../data/actions";
 import { InlineError } from "../components/states";
+import { formatCount } from "../components/ui";
 import { useBusy, useToast } from "../ui/feedback";
-import { PageScroller, RefreshButton, ScreenHead, useOpenUrl } from "../ui/frame";
+import { PageScroller, ScreenHead, useOpenUrl } from "../ui/frame";
 import { Icon } from "../ui/icons";
 import { AccountSkeleton } from "../ui/skeletons";
-import { LoadError, useSawLoading } from "../ui/states";
-import { onScreen, refreshing, usePageStatus, useScreenWatch } from "../screen";
-
-/** How long a sign-out that left the page without a verdict waits for the page to show no account. */
-const SIGNED_OUT_WAIT_MS = 5000;
+import { LoadError, Notice, useSawLoading } from "../ui/states";
+import { useData } from "../ui/data";
+import { CONTEXT } from "../data/index";
+import { dataOf, usePageStatus, viewOf } from "../screen";
 
 /**
- * The Me tab (`/news?account=1`, the `me` context). The page needs an account: signed out,
- * Genesis shows HN's login page in this context and returns here after sign-in.
+ * The Me tab, an applet screen. It shows the account HN's top bar showed last (the `session`
+ * feed, kept across starts). Signed out, it offers HN's login page, which returns to HN's front
+ * page; the session feed then names the account.
  */
 export function MeScreen() {
-  const page = usePageStatus();
-  const record = useScreenWatch<AccountData>("me", "account.profile").value;
   const genesis = useGenesis();
-  const signOut = useCommand("signOut");
-  const pending = usePending().some(input => invoking(input, "signOut"));
+  const session = useStore(useData().session);
   const open = useOpenUrl();
   const { navigate } = useRouter();
   const { show } = useToast();
   const [leaving, runLeave] = useBusy();
   const [confirming, setConfirming] = useState(false);
   const [failed, setFailed] = useState(false);
-  const data = onScreen(page, "me") && !page.stale ? record : null;
+  const savedCount = useSavedCount();
+  const [settings] = useSettings();
+  const data = session.value || null;
+  const signedOut = session.value === false;
+  const page = usePageStatus(CONTEXT);
+  // HN's page failed before any top bar came: the standard error with Retry, not a skeleton forever.
+  const failedToLoad = !data && !signedOut && viewOf(page, [dataOf(true, session)]) === "error";
+  const fadeIn = useSawLoading(!data && !signedOut && !failedToLoad);
 
-  const signedOutNow = () => genesis.context("me").wait({ read: { reader: "signedOut" } }, SIGNED_OUT_WAIT_MS)
-    .then(() => true, () => false);
-
-  const leave = () => void runLeave(() => {
+  const leave = () => void runLeave(async () => {
     setFailed(false);
-    return signOut(undefined, { expect: { read: { reader: "signedOut" } } }).then(async result => {
-      // Signed out, HN's next page shows no account: that is the evidence. The page can also be
-      // replaced while the logout loads, or the destination can be judged before it reads, so an
-      // unknown outcome counts once the Me tab's page shows no account.
-      const done = result.outcome === "observed" || result.code === "CONTEXT_REPLACED"
-        || (result.outcome === "unknown" && await signedOutNow());
-      setFailed(!done);
-      if (!done) return;
-      setConfirming(false);
-      show({ text: "Signed out of Hacker News" });
-      // HN's logout lands on its front page; the Me tab returns to its own page, which asks to sign in.
-      navigate({ url: `${ORIGIN}/news?account=1`, mode: "replace" });
-    }, () => setFailed(true));
+    const done = await signOut(genesis);
+    setFailed(!done);
+    if (!done) return;
+    setConfirming(false);
+    show({ text: "Signed out of Hacker News" });
   });
-  const busy = refreshing(page);
-  const signingOut = leaving || pending;
-  const fadeIn = useSawLoading(!data && page.status !== "error");
+  const signIn = () => navigate({ url: `${ORIGIN}/login?goto=news`, context: "primary" });
   const row = (label: string, url: string) => <button type="button" key={label} onClick={() => open(url)}>
     <span>{label}</span><Icon name="chevron" />
   </button>;
+  // Saved stories and Settings live in the applet, so they are there signed in or out.
+  const saved = <nav className="list" aria-label="This app">
+    <button type="button" onClick={() => navigate({ screen: "saved", mode: "root" })}>
+      <span>Saved stories</span><span className="list-end"><span className="meta">{savedCount.toLocaleString()}</span><Icon name="chevron" /></span>
+    </button>
+    <button type="button" onClick={() => navigate({ screen: "settings", mode: "push" })}>
+      <span>Settings</span><span className="list-end"><span className="meta">{themeName(settings.theme)}</span><Icon name="chevron" /></span>
+    </button>
+  </nav>;
+  const about = <nav className="list" aria-label="About Hacker News">
+    {row("Guidelines", `${ORIGIN}/newsguidelines.html`)}
+    {row("FAQ", `${ORIGIN}/newsfaq.html`)}
+  </nav>;
 
   return <>
-    <ScreenHead title="Me" actions={<RefreshButton busy={busy} />} />
-    {!data && page.status === "error" ? <LoadError error={page.error} site="Hacker News" />
+    <ScreenHead title="Me" />
+    {signedOut ? <PageScroller busy={false} pull={false}>
+        <div>
+          <Notice title="Not signed in">
+            <p>Sign in with your Hacker News account to vote, comment, post and see your lists.</p>
+            <div className="row-buttons"><button type="button" className="button" onClick={signIn}>Sign in</button></div>
+          </Notice>
+          {saved}
+          {about}
+        </div>
+      </PageScroller>
+      : failedToLoad ? <LoadError error={page.error ?? session.error} site="Hacker News" />
       : !data ? <AccountSkeleton />
-      : <PageScroller busy={busy}>
+      : <PageScroller busy={false} pull={false}>
         <div className={fadeIn ? "reveal" : undefined}>
           <section className="card account">
             <h2>{data.name}</h2>
-            {data.karma && <p className="meta">{data.karma} karma</p>}
+            {data.karma && <p className="meta">{formatCount(data.karma)} karma</p>}
           </section>
           <nav className="list" aria-label="Your Hacker News">
             {row("Profile", userUrl(data.name))}
@@ -75,21 +93,19 @@ export function MeScreen() {
             {row("Upvoted", `${ORIGIN}/upvoted?id=${encodeURIComponent(data.name)}`)}
             {row("Hidden", `${ORIGIN}/hidden?id=${encodeURIComponent(data.name)}`)}
           </nav>
-          <p className="meta note">Genesis Saved stories are separate from HN favorites.</p>
-          <nav className="list" aria-label="About Hacker News">
-            {row("Guidelines", `${ORIGIN}/newsguidelines.html`)}
-            {row("FAQ", `${ORIGIN}/newsfaq.html`)}
-          </nav>
+          {saved}
+          <p className="meta note">Saved stories stay in this app and are separate from HN favorites.</p>
+          {about}
           {failed && <InlineError>Couldn't sign out. Try again.</InlineError>}
           <div className="sign-out">
             {confirming
               ? <div className="confirm" role="group" aria-label="Confirm sign out">
                   <p>Sign out of Hacker News in this app?</p>
                   <div className="row-buttons">
-                    <button type="button" className="button danger" disabled={signingOut} aria-busy={signingOut} onClick={leave}>
-                      {signingOut ? <><span className="spinner" aria-hidden="true" /> Signing out…</> : "Sign out"}
+                    <button type="button" className="button danger" disabled={leaving} aria-busy={leaving} onClick={leave}>
+                      {leaving ? <><span className="spinner" aria-hidden="true" /> Signing out…</> : "Sign out"}
                     </button>
-                    <button type="button" className="button secondary" disabled={signingOut} onClick={() => setConfirming(false)}>Stay signed in</button>
+                    <button type="button" className="button secondary" disabled={leaving} onClick={() => setConfirming(false)}>Stay signed in</button>
                   </div>
                 </div>
               : <button type="button" className="button secondary" onClick={() => setConfirming(true)}>Sign out</button>}
