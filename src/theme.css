@@ -90,7 +90,7 @@ a, button { overflow-wrap: anywhere; }
 .eyebrow { margin: 12px 0 0; color: var(--ink-2); font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; }
 .section-title { font-size: 1rem; margin: 20px 0 4px; }
 .meta { margin: 2px 0 0; color: var(--ink-2); font-size: .8rem; line-height: 1.45; }
-.meta a { color: var(--ink-2); }
+.meta a { color: var(--ink-2); text-decoration: none; }
 .meta.total { margin: 4px 0 2px; }
 .meta.note { margin: 4px 4px 0; }
 
@@ -245,13 +245,12 @@ h1.story-title { font-size: 1.25rem; line-height: 1.3; font-weight: 700; }
 .vote:disabled { opacity: 1; }
 .vote.voted { color: var(--accent); }
 .vote .icon { width: 16px; height: 16px; }
-.vote.small { width: 36px; min-height: 40px; margin-left: -10px; }
-.vote.small .icon { width: 13px; height: 13px; }
-/* The hit area reaches 48×48 without moving anything: 4px into the gap on each side of a story's
-   arrow, and into the screen edge, the 6px gap and the comment's top padding for a comment's. */
+.vote.small { width: 44px; min-height: 48px; }
+.vote.small .icon { width: 14px; height: 14px; }
+/* The hit area reaches 48×48 without moving anything: 4px into the gaps beside the arrow. */
 button.vote { position: relative; }
 button.vote::after { content: ""; position: absolute; inset: 0 -4px; }
-button.vote.small::after { inset: -8px -6px 0; }
+button.vote.small::after { inset: 0 -2px; }
 .save-button { margin-right: -8px; }
 .save-button .icon.filled { color: var(--accent); }
 .story.heading { padding: 14px 0 10px; }
@@ -266,17 +265,21 @@ button.vote.small::after { inset: -8px -6px 0; }
 .more-error { display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--ink-2); }
 .more-error p { margin: 0; }
 
-/* Comments: indented by depth, HN's [–] toggle. */
-.comment { padding: 8px 0 10px calc(var(--depth, 0) * 12px); border-bottom: 1px solid var(--line); }
-.comment.collapsed { padding-bottom: 4px; }
-.comment-head { display: flex; align-items: center; gap: 6px; min-height: 40px; }
+/* Comments: one rule per level of depth, a divider only above a top-level comment, and the head,
+   text and actions on one left edge. The vote and the collapse chevron sit at the head's end. */
+.comment { --indent: calc(var(--depth, 0) * 14px); padding: 0 0 8px var(--indent); background: repeating-linear-gradient(to right, var(--line) 0 2px, transparent 2px 14px) 0 0 / var(--indent) 100% no-repeat; }
+.comment.top { border-top: 1px solid var(--line); }
+.comment.collapsed { padding-bottom: 0; }
+.comment-head { display: flex; align-items: center; gap: 0; min-height: 48px; }
 .comment-head .meta { flex: 1; min-width: 0; margin: 0; }
-.comment-head .author { color: var(--ink); font-weight: 700; }
-.toggle { flex: none; min-width: 48px; min-height: 40px; margin-right: -8px; border-radius: 8px; color: var(--ink-2); font-size: .8rem; font-family: var(--font); transition: background-color var(--dur-short); }
-.toggle:active { background: var(--press); }
-.comment-links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 2px; font-size: .78rem; }
-.comment-links a { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; color: var(--ink-2); text-decoration: underline; }
-.comment-links .website-cue { width: 11px; height: 11px; }
+.comment-head .author { display: inline-flex; align-items: center; min-height: 48px; color: var(--ink); font-weight: 700; }
+.toggle { margin-right: -12px; color: var(--ink-3); }
+.toggle .icon { width: 20px; height: 20px; transform: rotate(90deg); transition: transform var(--dur-short) var(--ease-out); }
+.toggle.closed .icon { transform: rotate(0deg); }
+.comment-actions { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 2px 0 -6px -10px; font-size: .82rem; }
+.comment-actions .text-button { padding: 0 10px; }
+.comment-actions .text-button.quiet { color: var(--ink-2); font-weight: 600; }
+.comment-actions .website-cue { width: 11px; height: 11px; }
 .rich { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 2px; font-size: .9rem; line-height: 1.5; }
 .rich a { color: var(--accent); }
 .rich code { font-family: ui-monospace, Menlo, monospace; font-size: .9em; }

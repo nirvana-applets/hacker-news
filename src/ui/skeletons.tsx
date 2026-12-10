@@ -29,7 +29,7 @@ function StoryRowSkeleton({ index, rank }: { index: number; rank: boolean }) {
 
 /** A comment: the author line, then a few lines of text, indented by its depth. */
 function CommentSkeleton({ index, depth = 0, story = false }: { index: number; depth?: number; story?: boolean }) {
-  return <div className="sk-comment" style={{ paddingLeft: `${depth * 12}px` }}>
+  return <div className="sk-comment" style={{ paddingLeft: `${depth * 14}px` }}>
     {line(story ? "58%" : index % 2 ? "34%" : "42%")}
     {line("96%")}
     {line(index % 3 === 0 ? "88%" : "70%")}

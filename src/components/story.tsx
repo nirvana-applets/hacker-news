@@ -6,7 +6,7 @@ import { useToast } from "../ui/feedback";
 import { useOpenUrl } from "../ui/frame";
 import { Icon } from "../ui/icons";
 import { WebsiteCue } from "../ui/states";
-import { Link, Meta, RichText } from "./ui";
+import { Link, loginUrl, Meta, RichText } from "./ui";
 
 /** Whether `input` is a pending `invoke` of `command`. */
 export const invoking = (input: PendingInput, command: string) => input.op === "invoke" && input.args.command === command;
@@ -141,28 +141,34 @@ export const CommentRow = memo(function CommentRow({ entry, storyId, signedIn, c
   const open = useOpenUrl();
   const vote = useVote(entry.id, entry.voted);
   const author = entry.author ?? "unknown";
-  return <article className={`comment${collapsed ? " collapsed" : ""}`} id={`comment-${entry.id}`}
+  // Signed out, HN's reply link leads to its login page, which returns to the reply form.
+  const reply = signedIn ? replyUrl(entry.id, storyId) : loginUrl(replyUrl(entry.id, storyId).slice(ORIGIN.length + 1));
+  return <article className={`comment${entry.depth === 0 ? " top" : ""}${collapsed ? " collapsed" : ""}`} id={`comment-${entry.id}`}
     style={{ "--depth": Math.min(entry.depth, 8) } as CSSProperties}>
     <header className="comment-head">
-      <VoteButton small vote={vote} canVote={entry.canVote} title={`comment by ${author}`} signedIn={signedIn} />
       <Meta parts={[
         entry.author && <Link url={userUrl(entry.author)} className="author">{entry.author}</Link>,
         entry.age,
         head && entry.onStory && <Link url={itemUrl(entry.onStory.id)}>on: {entry.onStory.title}</Link>,
+        collapsed && hidden ? `${hidden} more` : null,
       ]} />
-      {onToggle && <button type="button" className="toggle" aria-expanded={!collapsed}
+      <VoteButton small vote={vote} canVote={entry.canVote} title={`comment by ${author}`} signedIn={signedIn} />
+      {onToggle && <button type="button" className={`icon-button toggle${collapsed ? " closed" : ""}`} aria-expanded={!collapsed}
         aria-label={collapsed ? `Show comment by ${author}${hidden ? ` and ${hidden} more` : ""}` : `Hide comment by ${author}`}
         onClick={() => onToggle(entry.id)}>
-        {collapsed ? `[+${hidden ? hidden + 1 : ""}]` : "[–]"}
+        <Icon name="chevron" />
       </button>}
     </header>
     {!collapsed && <>
       <RichText parts={entry.parts} onLink={onLink} />
-      {(entry.links.length > 0 || entry.canReply) && <nav className="comment-links" aria-label="Comment links">
-        {entry.links.map(link => <a key={link.label + link.url} href={link.url} onClick={event => { event.preventDefault(); onLink(link.url); }}>{link.label}</a>)}
-        {entry.canReply && <a href={replyUrl(entry.id, storyId)} onClick={event => { event.preventDefault(); open(replyUrl(entry.id, storyId)); }}>
-          reply <WebsiteCue />
-        </a>}
+      {(entry.links.length > 0 || entry.canReply) && <nav className="comment-actions" aria-label="Comment actions">
+        {entry.links.map(link => <button type="button" key={link.label + link.url} className="text-button quiet" onClick={() => onLink(link.url)}>
+          {link.label.charAt(0).toUpperCase() + link.label.slice(1)}
+        </button>)}
+        {/* HN's reply form is the website, so Reply keeps the website cue. */}
+        {entry.canReply && <button type="button" className="text-button" aria-label={`Reply to ${author} on the website`} onClick={() => open(reply)}>
+          Reply <WebsiteCue />
+        </button>}
       </nav>}
     </>}
   </article>;
