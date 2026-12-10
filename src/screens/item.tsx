@@ -201,7 +201,7 @@ export function ItemScreen() {
   const seed = !data && !failed && page.params.id ? knownStory(page.params.id) : undefined;
   const fadeIn = useSawLoading(!data && !failed && !seed);
   // "123 comments" rather than "discuss": the thread will open under a Comments heading.
-  const seedHasComments = /^\d/.test(seed?.comments ?? "");
+  const seedHasComments = /^\d/.test((data?.story ?? seed)?.comments ?? "");
   const title = data?.comment && !data.story ? "Comment" : "Discussion";
   const headRow = <ScreenHead title={title} actions={<RefreshButton busy={busy} onRefresh={retry} />} />;
 
@@ -212,15 +212,20 @@ export function ItemScreen() {
     {failed ? <LoadError error={page.error ?? story.error} site="Hacker News" />
       : missing ? <div className="screen"><Notice title="No such item"><p>Hacker News has no story or comment with this id.</p></Notice></div>
       : seed ? <PageScroller busy={busy}><div ref={container}>
+        {/* The same children in the same places as the discussion below, so its nodes stay when the
+            discussion lands: no remount, and the actions and heading do not move. */}
+        {null}
         <StoryRow heading story={seed} signedIn={signedIn} />
-        {/* The actions and the heading the discussion will show, so nothing moves when it lands. */}
+        {null}
+        {null}
         <div className="item-actions">
-          {signedIn ? <button type="button" className="button secondary" disabled>Add a comment <WebsiteCue /></button>
-            : <button type="button" className="button secondary" onClick={() => open(loginUrl(`item?id=${page.params.id}`))}>
-              Sign in to comment <WebsiteCue />
-            </button>}
+          {signedIn && <button type="button" className="button secondary" disabled><>Add a comment <WebsiteCue /></></button>}
+          {!signedIn && <button type="button" className="button secondary" onClick={() => open(loginUrl(`item?id=${page.params.id}`))}>
+            Sign in to comment <WebsiteCue />
+          </button>}
         </div>
         {seedHasComments && <h2 className="section-title">Comments</h2>}
+        {null}
         <ThreadSkeleton heading={!seedHasComments} />
       </div></PageScroller>
       : <ItemSkeleton />}
@@ -237,7 +242,11 @@ export function ItemScreen() {
   };
   const goto = `item?id=${id}`;
   // "No comments yet" only once this page's comments have been read; until then the heading waits.
-  const heading = entries.length > 0 ? "Comments" : here && delivered(comments) ? "No comments yet" : null;
+  // Until the first part arrives the thread keeps the skeleton (and the heading a count promises),
+  // as the seeded screen drew it, instead of a blank that the comments then push into.
+  const threadWaiting = here && entries.length === 0 && !delivered(comments) && comments.status !== "error";
+  const heading = entries.length > 0 ? "Comments" : here && delivered(comments) ? "No comments yet"
+    : threadWaiting && seedHasComments ? "Comments" : null;
 
   // Both actions open HN's own form or thread in this context, so they carry the website cue.
   const comment = () => void runComment(() => showCommentForm().then(result => {
@@ -267,7 +276,8 @@ export function ItemScreen() {
         </div>
         {heading && <h2 className="section-title">{heading}</h2>}
         {here && comments.status === "error" && <InlineError>Some comments couldn't be read.</InlineError>}
-        <VirtualList id={`thread:${key}`} keys={keys} estimateHeight={COMMENT_HEIGHT} renderItem={renderComment} />
+        {threadWaiting ? <ThreadSkeleton heading={!seedHasComments} />
+          : <VirtualList id={`thread:${key}`} keys={keys} estimateHeight={COMMENT_HEIGHT} renderItem={renderComment} />}
         {here && !allParts && <div className="more">
           {thread.failed ? <div className="more-error" role="alert">
             <p>Couldn't load more comments.</p>

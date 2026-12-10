@@ -1,7 +1,7 @@
 import { useCallback, type ReactNode } from "react";
 import { ScrollMemory, useRouter } from "@nirvanacp/sdk/react";
 import { openableUrl } from "../model";
-import { ProgressBar } from "./feedback";
+import { ProgressBar, useShownLoading } from "./feedback";
 import { PullIndicator, usePullToRefresh } from "./pull";
 import { Icon } from "./icons";
 
@@ -37,9 +37,11 @@ export function ScreenHead({ title, eyebrow, actions, children }: {
 /** The labeled Refresh control for people who do not pull. It turns while the page reloads. */
 export function RefreshButton({ busy, onRefresh }: { busy: boolean; onRefresh?: () => void }) {
   const { reload } = useRouter();
+  // The icon turns only for a reload that lasts, and then for a whole turn or so, never a twitch.
+  const turning = useShownLoading(busy);
   return <button type="button" className="icon-button" aria-label={busy ? "Refreshing" : "Refresh"} aria-busy={busy} disabled={busy}
     onClick={() => (onRefresh ? onRefresh() : reload())}>
-    <Icon name="refresh" className={busy ? "spinning" : undefined} />
+    <Icon name="refresh" className={turning ? "spinning" : undefined} />
   </button>;
 }
 

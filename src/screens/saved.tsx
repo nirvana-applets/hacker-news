@@ -4,7 +4,7 @@ import { domainOf, libraryMessage, listSaved, removeStory, useLibrary, type Fold
 import { StoryTitle, useRowOpen } from "../components/story";
 import { InlineError } from "../components/states";
 import { Link, Meta } from "../components/ui";
-import { RetryButton, useBusy, useToast } from "../ui/feedback";
+import { RetryButton, useBusy, useShownLoading, useToast } from "../ui/feedback";
 import { PageScroller, RefreshButton, ScreenHead } from "../ui/frame";
 import { Icon } from "../ui/icons";
 import { SavedSkeleton } from "../ui/skeletons";
@@ -190,8 +190,9 @@ function MoreTrigger({ onReach, loading }: { onReach(): void; loading: boolean }
     observer.observe(target);
     return () => observer.disconnect();
   }, [loading]);
+  const shown = useShownLoading(loading);
   return <div ref={element} className="more-trigger" aria-busy={loading}>
-    {loading && <span className="spinner" aria-label="Loading more saved stories" />}
+    {shown && <span className="spinner" aria-label="Loading more saved stories" />}
   </div>;
 }
 

@@ -62,7 +62,7 @@ function FolderManager({ folders }: { folders: Folder[] }) {
     </form>
     <p className="meta">{folders.length} of 200 folders</p>
     {folders.length === 0 && <p className="meta empty-line">No folders yet. Saved stories stay in Unfiled until you add one.</p>}
-    {folders.map(folder => <FolderRow key={`${folder.id}:${folder.revision}`} folder={folder} busy={busy}
+    {folders.map(folder => <FolderRow key={folder.id} folder={folder} busy={busy}
       rename={value => perform(() => renameFolder(folder, value), "Folder renamed")}
       remove={() => perform(() => deleteFolder(folder), `Deleted “${folder.name}”`)} />)}
   </section>;
@@ -72,6 +72,13 @@ function FolderRow({ folder, busy, rename, remove }: {
   folder: Folder; busy: boolean; rename(value: string): void; remove(): void;
 }) {
   const [name, setName] = useState(folder.name);
+  // A new name from the store replaces the field's text; a new count or revision keeps the row
+  // and whatever is being typed, where a key on the revision remounted the row on every save.
+  const [stored, setStored] = useState(folder.name);
+  if (stored !== folder.name) {
+    setStored(folder.name);
+    setName(folder.name);
+  }
   const [confirming, setConfirming] = useState(false);
   const changed = name.trim() !== "" && name !== folder.name;
   return <div className="category">
