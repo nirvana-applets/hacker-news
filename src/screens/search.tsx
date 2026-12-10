@@ -9,7 +9,7 @@ import { PageScroller, RefreshButton, ScreenHead, useOpenUrl } from "../ui/frame
 import { Icon } from "../ui/icons";
 import { ResultsSkeleton } from "../ui/skeletons";
 import { LoadError, Notice, useSawLoading } from "../ui/states";
-import { dataOf, onScreen, refreshing, useSignedIn, usePageStatus, useScreenKey, viewOf } from "../screen";
+import { dataOf, onScreen, useRefresh, useSignedIn, usePageStatus, useScreenKey, viewOf } from "../screen";
 
 const TYPES: { id: SearchQuery["type"]; label: string }[] = [{ id: "story", label: "Stories" }, { id: "comment", label: "Comments" }];
 const SORTS: { id: SearchQuery["sort"]; label: string }[] = [{ id: "byPopularity", label: "Popular" }, { id: "byDate", label: "Newest" }];
@@ -65,14 +65,14 @@ export function ResultsScreen() {
   const signedIn = useSignedIn(page);
   const here = onScreen(page, "results");
   const hits = here ? results.items : [];
-  const busy = refreshing(page);
+  const { busy, failed: refreshFailed, retry } = useRefresh(page);
   // "No results" only once the results reader has read this search on a settled page.
   const view = viewOf(page, [dataOf(here, results)]);
   const fadeIn = useSawLoading(view === "loading");
   const change = (patch: Partial<SearchQuery>) => current && navigate({ url: searchUrl({ ...current, ...patch, page: 0 }), mode: "replace" });
 
   return <>
-    <ScreenHead title="Search" actions={<RefreshButton busy={busy} />} />
+    <ScreenHead title="Search" actions={<RefreshButton busy={busy} onRefresh={retry} />} />
     <PageScroller busy={busy}>
       <SearchForm key={page.url} current={current} onSearch={query => navigate({ url: searchUrl(query), mode: "replace" })} />
       {current && <nav className="chips" aria-label="Filters">
@@ -91,7 +91,7 @@ export function ResultsScreen() {
             </div>}
           </Notice>
         : <div className={fadeIn ? "reveal" : undefined}>
-          {page.status === "error" && <InlineError>Couldn't refresh. Showing the last results.</InlineError>}
+          {refreshFailed && <InlineError onRetry={retry}>Couldn't refresh. Showing the last results.</InlineError>}
           {total && <p className="meta total">{total}{current && current.page > 0 ? ` · page ${current.page + 1}` : ""}</p>}
           {hits.map(found => found.kind === "story"
             ? <StoryRow key={found.story.id} story={found.story} signedIn={signedIn} rank={false} />

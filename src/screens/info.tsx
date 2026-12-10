@@ -4,7 +4,7 @@ import { RichText } from "../components/ui";
 import { PageScroller, RefreshButton, ScreenHead } from "../ui/frame";
 import { InfoSkeleton } from "../ui/skeletons";
 import { LoadError, useSawLoading } from "../ui/states";
-import { onScreen, refreshing, usePageStatus, useScreenKey } from "../screen";
+import { onScreen, useRefresh, usePageStatus, useScreenKey } from "../screen";
 import { FEEDS } from "../shared/feeds";
 import { useFeed } from "../ui/data";
 
@@ -14,16 +14,16 @@ export function InfoScreen() {
   const watch = useFeed<never, InfoData>(FEEDS.info, useScreenKey("info"));
   const here = onScreen(page, "info");
   const data = here ? watch.value : null;
-  const busy = refreshing(page);
+  const { busy, failed: refreshFailed, retry } = useRefresh(page);
   const failed = page.status === "error" || (here && watch.status === "error");
   const fadeIn = useSawLoading(!data && !failed);
 
   return <>
-    <ScreenHead title={data?.title ?? "Hacker News"} actions={<RefreshButton busy={busy} />} />
+    <ScreenHead title={data?.title ?? "Hacker News"} actions={<RefreshButton busy={busy} onRefresh={retry} />} />
     {!data ? (failed ? <LoadError error={page.error ?? watch.error} site="Hacker News" /> : <InfoSkeleton />)
       : <PageScroller busy={busy}>
         <div className={fadeIn ? "reveal" : undefined}>
-          {page.status === "error" && <InlineError>Couldn't refresh. Showing the last copy.</InlineError>}
+          {refreshFailed && <InlineError onRetry={retry}>Couldn't refresh. Showing the last copy.</InlineError>}
           <div className="card prose"><RichText parts={data.parts} /></div>
         </div>
       </PageScroller>}

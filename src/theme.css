@@ -201,6 +201,8 @@ textarea { resize: none; overflow: hidden; }
 .notice p { margin: 0; color: var(--ink-2); }
 .row-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
 .inline-error { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: var(--surface); color: var(--ink); font-size: .85rem; }
+.inline-error.with-action { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-block: 0; padding-right: 2px; }
+.inline-error.with-action > span { padding-block: 10px; }
 .field-error { color: var(--danger); font-size: .85rem; font-weight: 400; }
 .status { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: var(--surface); font-size: .85rem; }
 .confirm { margin: 12px 0; padding: 14px; border-radius: var(--radius); background: var(--surface); animation: fade var(--dur-medium) var(--ease-out); }

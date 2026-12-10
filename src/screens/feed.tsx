@@ -10,7 +10,7 @@ import { PageScroller, RefreshButton, ScreenHead, useOpenUrl } from "../ui/frame
 import { CommentListSkeleton, StoryListSkeleton } from "../ui/skeletons";
 import { LoadError, useSawLoading } from "../ui/states";
 import { whenScreen } from "../routes";
-import { dataOf, onScreen, refreshing, useSignedIn, usePageStatus, useScreenKey, viewOf } from "../screen";
+import { dataOf, onScreen, useRefresh, useSignedIn, usePageStatus, useScreenKey, viewOf } from "../screen";
 
 /** The Home feed chooser. Each choice is an HN URL, so the route table still decides the screen. */
 const HOME_FEEDS = [
@@ -86,7 +86,7 @@ export function FeedScreen() {
   const chosen = homeFeedOf(page.url);
   const storyRows = list ? stories.items : [];
   const commentRows = list && storyRows.length === 0 ? comments.items : [];
-  const busy = refreshing(page);
+  const { busy, failed: refreshFailed, retry } = useRefresh(page);
   const partial = list && (stories.status === "error" || comments.status === "error");
   // Empty only once both lists have read this page: a comments page has no stories, and its
   // comments watch can deliver after the stories watch.
@@ -100,17 +100,17 @@ export function FeedScreen() {
   }));
 
   const head = chosen
-    ? <ScreenHead actions={<RefreshButton busy={busy} />}>
+    ? <ScreenHead actions={<RefreshButton busy={busy} onRefresh={retry} />}>
         <FeedChips chosen={chosen} choose={feed => navigate({ url: ORIGIN + feed.paths[0], mode: "replace" })} />
       </ScreenHead>
-    : <ScreenHead title={TITLES[path] ?? "Hacker News"} actions={<RefreshButton busy={busy} />} />;
+    : <ScreenHead title={TITLES[path] ?? "Hacker News"} actions={<RefreshButton busy={busy} onRefresh={retry} />} />;
 
   return <>
     {head}
     {view === "error" ? <LoadError error={page.error ?? stories.error ?? comments.error} site="Hacker News" />
       : view === "loading" ? (COMMENT_LISTS.has(path) ? <CommentListSkeleton /> : <StoryListSkeleton rank={chosen !== null} />)
       : <PageScroller busy={busy}>
-        {page.status === "error" && <InlineError>Couldn't refresh. Showing the last copy.</InlineError>}
+        {refreshFailed && <InlineError onRetry={retry}>Couldn't refresh. Showing the last copy.</InlineError>}
         {partial && view === "content" && <InlineError>Some rows couldn't be read.</InlineError>}
         {view === "empty" && <EmptyNotice title="Nothing here yet"><p>This list is empty on Hacker News.</p></EmptyNotice>}
         {view === "content" && <div className={fadeIn ? "reveal" : undefined}>

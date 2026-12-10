@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useGenesis, useRouter, useStore, type DataStatus, type RouteStatus } from "@nirvanacp/sdk/react";
 import { useData } from "./ui/data.ts";
 import type { FeedSnapshot } from "./data/index.ts";
@@ -68,8 +68,30 @@ export function viewOf(page: RouteStatus, data: readonly DataStatus[]): View {
   return "loading";
 }
 
-/** True while the page reloads or shows a kept copy: the progress bar shows and page actions wait. */
-export const refreshing = (page: RouteStatus) => page.status === "loading" || page.stale;
+/** How long a reload may turn the Refresh icon before the screen calls it failed and offers Retry. */
+export const REFRESH_LIMIT_MS = 10_000;
+
+/**
+ * The refresh state of a routed screen. `busy` (the turning icon and the progress bar) holds only
+ * while the page loads, and at most `REFRESH_LIMIT_MS` per reload: a failed reload reports `error`
+ * with `stale` set, which is not loading, and a reload that never settles stops turning at the
+ * limit. `failed` then shows "Couldn't refresh" over the kept copy, and `retry` reloads and starts
+ * the limit again. A load that settles later still replaces the copy and clears `failed`.
+ */
+export function useRefresh(page: RouteStatus): { busy: boolean; failed: boolean; retry: () => void } {
+  const { reload } = useRouter();
+  const loading = page.status === "loading";
+  const [late, setLate] = useState(false);
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    setLate(false);
+    if (!loading) return;
+    const timer = window.setTimeout(() => setLate(true), REFRESH_LIMIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [loading, round, page.url]);
+  const retry = useCallback(() => { setRound(value => value + 1); reload(); }, [reload]);
+  return { busy: loading && !late, failed: page.status === "error" || (loading && late), retry };
+}
 
 const SIGNED_OUT_KEY = "hn-bookmarks.signedOut";
 

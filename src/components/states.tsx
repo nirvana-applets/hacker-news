@@ -11,7 +11,14 @@ export function EmptyNotice({ title, children }: { title: string; children?: Rea
   </Notice>;
 }
 
-/** A problem shown above content that stays: a failed refresh, rows that could not be read. */
-export function InlineError({ children }: { children: ReactNode }) {
-  return <p className="inline-error" role="alert">{children}</p>;
+/**
+ * A problem shown above content that stays: a failed refresh, rows that could not be read. With
+ * `onRetry` it carries a Retry button, so a failed refresh never leaves only the icon to try again.
+ */
+export function InlineError({ children, onRetry }: { children: ReactNode; onRetry?: () => void }) {
+  if (!onRetry) return <p className="inline-error" role="alert">{children}</p>;
+  return <div className="inline-error with-action" role="alert">
+    <span>{children}</span>
+    <button type="button" className="text-button" onClick={onRetry}>Retry</button>
+  </div>;
 }

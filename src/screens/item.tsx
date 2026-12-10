@@ -11,7 +11,7 @@ import { MIN_BUSY_MS, useBusy, useToast } from "../ui/feedback";
 import { PageScroller, RefreshButton, ScreenHead, useOpenUrl } from "../ui/frame";
 import { ItemSkeleton } from "../ui/skeletons";
 import { LoadError, Notice, useSawLoading, WebsiteCue } from "../ui/states";
-import { delivered, onScreen, refreshing, useSignedIn, usePageStatus, useScreenKey } from "../screen";
+import { delivered, onScreen, useRefresh, useSignedIn, usePageStatus, useScreenKey } from "../screen";
 
 /** For each comment, the ids of its ancestors (from the depths in page order) and how many replies it holds. */
 function threadOf(comments: readonly CommentEntry[]) {
@@ -138,11 +138,11 @@ export function ItemScreen() {
     return next;
   }), []);
 
-  const busy = refreshing(page);
+  const { busy, failed: refreshFailed, retry } = useRefresh(page);
   const failed = page.status === "error" || (here && story.status === "error");
   const fadeIn = useSawLoading(!data && !failed);
   const title = data?.comment && !data.story ? "Comment" : "Discussion";
-  const headRow = <ScreenHead title={title} actions={<RefreshButton busy={busy} />} />;
+  const headRow = <ScreenHead title={title} actions={<RefreshButton busy={busy} onRefresh={retry} />} />;
 
   // "No such item" only once this page published its head and it had none.
   const missing = here && !failed && delivered(story) && !page.stale && page.status === "ready";
@@ -182,7 +182,7 @@ export function ItemScreen() {
     {headRow}
     <PageScroller busy={busy}>
       <div ref={container} className={fadeIn ? "reveal" : undefined}>
-        {page.status === "error" && <InlineError>Couldn't refresh. Showing the last copy.</InlineError>}
+        {refreshFailed && <InlineError onRetry={retry}>Couldn't refresh. Showing the last copy.</InlineError>}
         {data.story && <StoryRow heading story={data.story} signedIn={signedIn} />}
         {data.comment && <CommentRow head entry={data.comment} storyId={storyId} signedIn={signedIn} onLink={follow} />}
         {data.text.length > 0 && <div className="toptext"><RichText parts={data.text} onLink={follow} /></div>}
