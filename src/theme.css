@@ -43,7 +43,7 @@
     color-scheme: dark;
     --canvas: #002b36; --card: #073642; --surface: #0b3d4a; --ink: #eee8d5; --ink-2: #9fadad; --ink-3: #839496;
     --line: #164855; --accent: #f08a55; --on-accent: #002b36; --danger: #f58a86;
-    --press: rgba(238, 232, 213, .10); --skeleton: #0b3d4a;
+    --press: rgba(238, 232, 213, .10); --skeleton: #164855;
     --toast: #eee8d5; --on-toast: #002b36; --toast-action: #a83c0e; --shadow: 0 6px 24px rgba(0, 0, 0, .45);
   }
 }
@@ -52,7 +52,7 @@
   color-scheme: dark;
   --canvas: #002b36; --card: #073642; --surface: #0b3d4a; --ink: #eee8d5; --ink-2: #9fadad; --ink-3: #839496;
   --line: #164855; --accent: #f08a55; --on-accent: #002b36; --danger: #f58a86;
-  --press: rgba(238, 232, 213, .10); --skeleton: #0b3d4a;
+  --press: rgba(238, 232, 213, .10); --skeleton: #164855;
   --toast: #eee8d5; --on-toast: #002b36; --toast-action: #a83c0e; --shadow: 0 6px 24px rgba(0, 0, 0, .45);
 }
 /* White: pure white ground and cards that read through hairlines, near-black ink, burnt orange. */
@@ -68,7 +68,7 @@
   color-scheme: dark;
   --canvas: #000000; --card: #0f1012; --surface: #1c1d21; --ink: #f3f4f6; --ink-2: #a3a7b0; --ink-3: #7d828c;
   --line: #2a2c31; --accent: #ff6600; --on-accent: #000000; --danger: #ff7b72;
-  --press: rgba(243, 244, 246, .12); --skeleton: #1c1d21;
+  --press: rgba(243, 244, 246, .12); --skeleton: #2a2c31;
   --toast: #f3f4f6; --on-toast: #0b0c0e; --toast-action: #c13f00; --shadow: 0 6px 24px rgba(0, 0, 0, .7);
 }
 @media (prefers-contrast: more) {
