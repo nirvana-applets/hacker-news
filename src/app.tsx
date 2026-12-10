@@ -113,6 +113,9 @@ function Shell() {
   // The tab bar stays under the keyboard instead of riding above it.
   const keyboard = useKeyboardOpen();
   const tabs = root && !keyboard;
+  // The bar rises once, with the app; coming back with a tab root or a closed keyboard it is simply there.
+  const risen = useRef(false);
+  useEffect(() => { if (tabs) risen.current = true; }, [tabs]);
 
   // An overlay opened from a tab (Categories from Saved, say) keeps that tab current. Search
   // results load in the Home context, and the Search tab stays current over them.
@@ -138,7 +141,7 @@ function Shell() {
     <main className="content">
       <ScreenStack screens={SCREENS} screenClassName="stage" />
     </main>
-    {tabs && <nav className="tabs" aria-label="Sections">
+    {tabs && <nav className={`tabs${risen.current ? "" : " rise"}`} aria-label="Sections">
       {TABS.map(tab => {
         const here = tab.id === current;
         return <button type="button" key={tab.id} className="tab" aria-current={here ? "page" : undefined} onClick={() => choose(tab)}>

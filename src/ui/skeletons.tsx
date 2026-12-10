@@ -1,6 +1,6 @@
 /**
  * One skeleton per destination, each shaped like the content it stands for and built from the
- * kit's `.sk` classes, so all of them fade in late and shimmer the same way. Only `.sk` paints;
+ * kit's `.sk` classes, so all of them fade in late and breathe the same way. Only `.sk` paints;
  * the other classes here set layout and size.
  */
 import type { ReactNode } from "react";
