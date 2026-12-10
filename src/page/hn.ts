@@ -2,11 +2,11 @@ import type { PageRecordInput, PageRuntime } from "@nirvanacp/sdk/page";
 import { accountProfile } from "../adapter/account.ts";
 import { feedComments, more, stories } from "../adapter/feed.ts";
 import { sections } from "../adapter/info.ts";
-import { head, threadOf } from "../adapter/item.ts";
+import { head, threadParts } from "../adapter/item.ts";
 import { entityPage, loginForm, moreLink } from "../adapter/read.ts";
 import { FORM, form } from "../adapter/submit.ts";
 import { profile } from "../adapter/user.ts";
-import { FEEDS, THREAD_MAX, type ItemValue, type PagingValue, type SessionValue } from "../shared/feeds.ts";
+import { FEEDS, THREAD_MAX, THREAD_PARTS, threadPartKey, type ItemValue, type PagingValue, type SessionValue } from "../shared/feeds.ts";
 
 /** The records of rows that read; a row that does not read, or repeats a key, is left out. */
 function records<T>(rows: Iterable<Element>, read: (row: Element) => T | null): PageRecordInput[] {
@@ -54,16 +54,20 @@ export function publishHn(page: PageRuntime, doc: Document, key: string) {
   if (path === "/item") {
     const table = doc.querySelector("table.fatitem");
     const tree = doc.querySelector("table.comment-tree");
-    // Exactly the comments that fit one publish, so the platform never trims the thread and the
-    // rest is counted from the last comment shown.
-    const thread = tree ? threadOf(tree, THREAD_MAX) : { comments: [], rest: null };
+    // The thread in parts that each fit one publish, so the platform never trims a part; the
+    // screen watches the first and opens the next ones as the person asks for more.
+    const thread = tree ? threadParts(tree, { max: THREAD_MAX, parts: THREAD_PARTS }) : { parts: [[]], total: 0, rest: null };
     const value: ItemValue = {
       head: table ? head.read(table) : null,
+      parts: thread.parts.length,
+      total: thread.total,
       rest: thread.rest,
       more: moreOf(doc),
     };
     page.feed(FEEDS.item, key).set(value);
-    page.feed(FEEDS.thread, key).publish(thread.comments, { complete: value.more === null && value.rest === null });
+    const complete = value.more === null && value.rest === null;
+    thread.parts.forEach((part, index) =>
+      page.feed(FEEDS.thread, threadPartKey(key, index)).publish(part, { complete: complete && index === thread.parts.length - 1 }));
     return;
   }
   if (path === "/user") {

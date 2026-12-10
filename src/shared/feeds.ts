@@ -12,9 +12,9 @@ export const FEEDS = {
   comments: "list.comments",
   /** Keyed by page: the list page's "More" link. */
   paging: "list.paging",
-  /** Keyed by page: an item's head, the rest of a busy thread and the thread's "More" link. */
+  /** Keyed by page: an item's head, how the thread is split into parts, the rest of a busy thread and the thread's "More" link. */
   item: "item.head",
-  /** Keyed by page: an item's comments, in page order. */
+  /** Keyed by thread part (`threadPartKey`): one part of an item's comments, in page order. */
   thread: "item.thread",
   /** Keyed by page: a user's profile. */
   profile: "user.profile",
@@ -30,11 +30,23 @@ export const FEEDS = {
   session: "session",
 } as const;
 
-/** The most comments of a thread the applet reads; the rest stay on HN's page. */
+/** The most comments of one thread part (one key of the thread feed). */
 export const THREAD_MAX = 200;
+/**
+ * The most parts of one thread: 2,400 comments, more than HN puts on one page of nearly every
+ * thread, and far below the 50 keys a keyed feed keeps per document.
+ */
+export const THREAD_PARTS = 12;
+
+/** The key the part `index` of the thread on the page `key` is published under; `#` never appears in a page key. */
+export const threadPartKey = (key: string, index: number) => (index === 0 ? key : `${key}#${index}`);
 
 export interface PagingValue { more: MoreLink | null }
-export interface ItemValue { head: ItemHead | null; rest: RestOfThread | null; more: MoreLink | null }
+/**
+ * An item page: its head, the number of thread parts published (`threadPartKey`) and the comments
+ * they hold, the comments past the last part that stay on HN's page, and HN's "More" link.
+ */
+export interface ItemValue { head: ItemHead | null; parts: number; total: number; rest: RestOfThread | null; more: MoreLink | null }
 export interface SearchMeta { total: string | null; more: MoreLink | null }
 export type SessionValue = AccountData | false;
 export type { CommentEntry, InfoData, SearchHit, Story, SubmitForm, UserData };

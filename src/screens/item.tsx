@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCommand, useRouter } from "@nirvanacp/sdk/react";
 import type { CommentEntry } from "../model";
-import { FEEDS, type ItemValue } from "../shared/feeds";
-import { useFeed } from "../ui/data";
+import { FEEDS, THREAD_PARTS, threadPartKey, type ItemValue } from "../shared/feeds";
+import { useData, useFeed } from "../ui/data";
+import type { FeedSnapshot } from "../data/index.ts";
 import { CommentRow, StoryRow } from "../components/story";
 import { InlineError } from "../components/states";
 import { loginUrl, RichText } from "../components/ui";
-import { useBusy, useToast } from "../ui/feedback";
+import { MIN_BUSY_MS, useBusy, useToast } from "../ui/feedback";
 import { PageScroller, RefreshButton, ScreenHead, useOpenUrl } from "../ui/frame";
 import { ItemSkeleton } from "../ui/skeletons";
 import { LoadError, Notice, useSawLoading, WebsiteCue } from "../ui/states";
@@ -27,6 +28,52 @@ function threadOf(comments: readonly CommentEntry[]) {
   return { ancestors, replies };
 }
 
+/** How long a thread part may take to arrive before the screen offers Retry. */
+const PART_WAIT_MS = 10_000;
+
+/**
+ * The thread's parts (see `threadPartKey`): the first always, the next ones as the person asks
+ * for them. Comments join in page order up to the first part that has not arrived; that part is
+ * `loading`, or `failed` once its watch fails or takes longer than PART_WAIT_MS. Every part
+ * lives in the same HN document, so loading one never navigates and the scroll position stays.
+ */
+function useThreadParts(key: string | null, parts: number) {
+  const data = useData();
+  const [asked, setAsked] = useState(1);
+  const [attempt, setAttempt] = useState(0);
+  const [late, setLate] = useState<number | null>(null);
+  const wanted = Math.max(1, Math.min(asked, parts));
+  const snapshots: FeedSnapshot<CommentEntry, unknown>[] = [];
+  // A fixed number of calls in a fixed order, so the hooks stay the same between renders.
+  for (let index = 0; index < THREAD_PARTS; index++) {
+    snapshots.push(useFeed<CommentEntry>(FEEDS.thread, key && index < wanted ? threadPartKey(key, index) : null));
+  }
+  const first = snapshots[0];
+  let loaded = 0;
+  while (loaded < wanted && snapshots[loaded].status !== "loading" && snapshots[loaded].status !== "error") loaded++;
+  // Parts after the first wait for the person; a failed first part is the screen's own error.
+  const pending = loaded < wanted && loaded > 0 ? loaded : null;
+  const failed = pending !== null && (snapshots[pending].status === "error" || late === pending);
+  const count = Math.max(loaded, first.items.length > 0 ? 1 : 0);
+  const lists = snapshots.map((snapshot, index) => (index < count ? snapshot.items : null));
+  // The dependencies are the parts' item arrays, always THREAD_PARTS of them.
+  const items = useMemo(() => lists.flatMap(list => list ?? []), lists);
+
+  useEffect(() => {
+    if (pending === null || failed) return;
+    const timer = window.setTimeout(() => setLate(pending), PART_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [pending, failed, attempt]);
+
+  const more = useCallback(() => setAsked(current => Math.min(THREAD_PARTS, current + 1)), []);
+  const retry = useCallback(() => {
+    if (key && pending !== null) data.reopen(FEEDS.thread, threadPartKey(key, pending));
+    setLate(null);
+    setAttempt(current => current + 1);
+  }, [data, key, pending]);
+  return { first, items, loaded, pending, failed, more, retry };
+}
+
 /**
  * A discussion (`/item?id=`): the story or comment at the top, then the thread. Comment rows
  * are `memo` components keyed by comment id; the callbacks they get keep their identity.
@@ -36,7 +83,10 @@ export function ItemScreen() {
   const key = useScreenKey("item");
   const story = useFeed<never, ItemValue>(FEEDS.item, key);
   const head = story.value?.head ?? null;
-  const comments = useFeed<CommentEntry>(FEEDS.thread, key);
+  const parts = story.value?.parts ?? 1;
+  const total = story.value?.total ?? 0;
+  const thread = useThreadParts(key, parts);
+  const comments = thread.first;
   const more = story.value?.more ?? null;
   const rest = story.value?.rest ?? null;
   const showRest = useCommand("showRest");
@@ -46,10 +96,11 @@ export function ItemScreen() {
   const open = useOpenUrl();
   const [commenting, runComment] = useBusy();
   const [reading, runRest] = useBusy();
+  const [holding, setHolding] = useState(false);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [target, setTarget] = useState<string | null>(null);
   const container = useRef<HTMLDivElement>(null);
-  const { ancestors, replies } = useMemo(() => threadOf(comments.items), [comments.items]);
+  const { ancestors, replies } = useMemo(() => threadOf(thread.items), [thread.items]);
   const signedIn = isSignedIn(page);
   const here = onScreen(page, "item");
   const data = here ? head : null;
@@ -102,7 +153,16 @@ export function ItemScreen() {
       : <ItemSkeleton />}
   </>;
 
-  const entries = here ? comments.items : [];
+  const entries = here ? thread.items : [];
+  // Every part read: HN's next page or the comments left on HN's page may follow.
+  const allParts = thread.loaded >= parts;
+  const left = Math.max(0, total - entries.length);
+  const loadingPart = here && thread.pending !== null && !thread.failed;
+  const loadMore = () => {
+    setHolding(true);
+    window.setTimeout(() => setHolding(false), MIN_BUSY_MS);
+    thread.more();
+  };
   const visible = entries.filter(entry => !ancestors.get(entry.id)?.some(parent => collapsed.has(parent)));
   const goto = `item?id=${id}`;
   // "No comments yet" only once this page's comments have been read; until then the heading waits.
@@ -138,12 +198,23 @@ export function ItemScreen() {
         {here && comments.status === "error" && <InlineError>Some comments couldn't be read.</InlineError>}
         {visible.map(entry => <CommentRow key={entry.id} entry={entry} storyId={storyId} signedIn={signedIn}
           collapsed={collapsed.has(entry.id)} hidden={replies.get(entry.id) ?? 0} onToggle={toggle} onLink={follow} />)}
-        {more && <div className="more"><button type="button" className="button secondary" disabled={page.stale} onClick={() => open(more.url)}>
-          More comments
+        {here && !allParts && <div className="more">
+          {thread.failed ? <div className="more-error" role="alert">
+            <p>Couldn't load more comments.</p>
+            <button type="button" className="button secondary" onClick={thread.retry}>Retry</button>
+          </div>
+          : <button type="button" className="button secondary" disabled={loadingPart || holding} aria-busy={loadingPart || holding}
+              onClick={loadMore}>
+            {loadingPart || holding ? <><span className="spinner" aria-hidden="true" /> Loading comments…</>
+              : <>Load more comments{left > 0 && <span className="more-count"> · {left} more</span>}</>}
+          </button>}
+        </div>}
+        {more && allParts && <div className="more"><button type="button" className="button secondary" disabled={page.stale} onClick={() => open(more.url)}>
+          Next page of comments
         </button></div>}
-        {rest && here && <div className="more"><button type="button" className="button secondary" disabled={reading} aria-busy={reading} onClick={readRest}>
+        {rest && here && allParts && <div className="more"><button type="button" className="button secondary" disabled={reading} aria-busy={reading} onClick={readRest}>
           {reading ? <><span className="spinner" aria-hidden="true" /> Opening…</>
-            : <>Read {rest.count} more {rest.count === 1 ? "comment" : "comments"} on Hacker News <WebsiteCue /></>}
+            : <>Open the other {rest.count} {rest.count === 1 ? "comment" : "comments"} on the website <WebsiteCue /></>}
         </button></div>}
       </div>
     </PageScroller>

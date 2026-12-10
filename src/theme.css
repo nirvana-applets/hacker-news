@@ -252,6 +252,9 @@ button.vote.small::after { inset: -8px -6px 0; }
 .item-actions:empty { display: none; }
 .toptext { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .more { display: flex; justify-content: center; padding: 16px 0 8px; }
+.more-count { color: var(--ink-2); font-weight: 400; }
+.more-error { display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--ink-2); }
+.more-error p { margin: 0; }
 
 /* Comments: indented by depth, HN's [–] toggle. */
 .comment { padding: 8px 0 10px calc(var(--depth, 0) * 12px); border-bottom: 1px solid var(--line); }

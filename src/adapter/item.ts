@@ -17,25 +17,40 @@ function itemHead(table: Element): ItemHead {
 /**
  * Comments read into the applet. HN puts a whole thread on one page, and a busy thread's text
  * passes the platform's publish limit (200,000 bytes, records past it dropped from the end), so
- * the applet reads comments in page order while they stay within `SHOWN_COMMENTS` and
- * `THREAD_BYTES`; the comments after the last one read stay on HN's page (`rest`).
+ * the applet reads the thread in parts, in page order: each part holds at most `SHOWN_COMMENTS`
+ * comments and `THREAD_BYTES` bytes and is published under its own key, so the screen shows one
+ * part and loads the next on request. Comments past the last part stay on HN's page (`rest`).
  */
 export const SHOWN_COMMENTS = 200;
 export const THREAD_BYTES = 190_000;
 const COMMENT_ROWS = "tr.athing.comtr";
 const encoder = new TextEncoder();
 
+type ThreadEntry = { key: string; value: CommentEntry };
+
 export interface ThreadRead {
-  comments: { key: string; value: CommentEntry }[];
+  comments: ThreadEntry[];
   rest: RestOfThread | null;
 }
 
-/** A thread's comments within the limits, and what stays on HN's page, counted from the last comment read. */
-export function threadOf(tree: Element, max = SHOWN_COMMENTS, bytes = THREAD_BYTES): ThreadRead {
+export interface ThreadParts {
+  /** The comments read, part by part; the first part is there even when empty. */
+  parts: ThreadEntry[][];
+  /** How many comments the parts hold. */
+  total: number;
+  rest: RestOfThread | null;
+}
+
+/**
+ * A thread's comments in parts within the limits, and what stays on HN's page, counted from the
+ * last comment read.
+ */
+export function threadParts(tree: Element, { max = SHOWN_COMMENTS, bytes = THREAD_BYTES, parts: most = 1 } = {}): ThreadParts {
   const rows = [...tree.querySelectorAll(COMMENT_ROWS)];
-  const comments: ThreadRead["comments"] = [];
+  const parts: ThreadEntry[][] = [[]];
   const seen = new Set<string>();
   let size = 2;
+  let total = 0;
   let last = -1;
   let cut = false;
   for (let index = 0; index < rows.length; index++) {
@@ -45,14 +60,29 @@ export function threadOf(tree: Element, max = SHOWN_COMMENTS, bytes = THREAD_BYT
     const entry = { key: row.id, value };
     // As the platform counts a publish: each record's JSON in UTF-8 and a separator.
     const cost = encoder.encode(JSON.stringify(entry)).byteLength + 1;
-    if (comments.length >= max || size + cost > bytes) { cut = true; break; }
+    let part = parts[parts.length - 1];
+    if (part.length >= max || (part.length > 0 && size + cost > bytes)) {
+      if (parts.length >= most) { cut = true; break; }
+      part = [];
+      parts.push(part);
+      size = 2;
+    }
+    // A single comment larger than a part is left out, as the platform would drop it.
+    if (size + cost > bytes) continue;
     size += cost;
     seen.add(row.id);
-    comments.push(entry);
+    part.push(entry);
+    total += 1;
     last = index;
   }
   const left = rows.length - (last + 1);
-  return { comments, rest: cut && left > 0 ? { count: left, after: last >= 0 ? rows[last].id : null } : null };
+  return { parts, total, rest: cut && left > 0 ? { count: left, after: last >= 0 ? rows[last].id : null } : null };
+}
+
+/** A thread's first part, and what stays on HN's page after it. */
+export function threadOf(tree: Element, max = SHOWN_COMMENTS, bytes = THREAD_BYTES): ThreadRead {
+  const read = threadParts(tree, { max, bytes, parts: 1 });
+  return { comments: read.parts[0], rest: read.rest };
 }
 
 /** Scrolls HN's page to an element, before the website shows it. */

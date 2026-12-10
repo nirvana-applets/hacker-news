@@ -5,6 +5,9 @@ import { test } from "node:test";
 import { parseHTML } from "linkedom";
 import module from "../src/page.ts";
 import { ROUTES, signInUrl, whenScreen } from "../src/routes.ts";
+import { threadParts } from "../src/adapter/item.ts";
+import { publishHn } from "../src/page/hn.ts";
+import { FEEDS, THREAD_MAX, threadPartKey } from "../src/shared/feeds.ts";
 
 const layout = (body, { me = "alice" } = {}) => `<!doctype html><html><body><center><table id="hnmain"><tbody>
 <tr><td><span class="pagetop"><b class="hnname"><a href="news">Hacker News</a></b></span>
@@ -184,6 +187,49 @@ test("an item page reads its head, a keyed thread with parents and depths, and i
 
   assert.deepEqual(call("setVoted", doc, { id: "3001", voted: true }).steps, [{ op: "click", target: { css: '[id="up_3001"]' } }]);
   assert.deepEqual(call("setVoted", doc, { id: "2001", voted: true }).steps, [{ op: "click", target: { css: '[id="up_2001"]' } }]);
+});
+
+// A thread page with `count` comments; every third one is a reply to the one before it.
+const longThread = count => layout(`<table class="fatitem"><tbody>
+${storyRows("2001", { rank: "", title: "Show HN: A thread", href: "https://example.org/", site: "example.org", score: "8 points", user: "dave" })}
+</tbody></table><br><table class="comment-tree"><tbody>
+${Array.from({ length: count }, (_, index) => commentRow(String(5000 + index), index % 3 === 2
+    ? { indent: 1, parent: String(5000 + index - 1), user: "erin", text: `Reply ${index}` }
+    : { indent: 0, user: "frank", text: `Comment ${index}` })).join("")}
+</tbody></table>`);
+
+test("a long thread splits into parts in page order, within the count and byte limits", () => {
+  const tree = parse(longThread(7)).querySelector("table.comment-tree");
+  const split = threadParts(tree, { max: 3, parts: 2 });
+  assert.deepEqual(split.parts.map(part => part.map(entry => entry.key)), [["5000", "5001", "5002"], ["5003", "5004", "5005"]]);
+  assert.equal(split.total, 6);
+  assert.deepEqual(split.rest, { count: 1, after: "5005" }, "the comments past the last part stay on HN's page");
+  assert.deepEqual(threadParts(tree, { max: 3, parts: 3 }).parts.map(part => part.length), [3, 3, 1]);
+  assert.equal(threadParts(tree, { max: 3, parts: 3 }).rest, null);
+  // A part also ends before its JSON passes the byte limit.
+  const one = JSON.stringify(split.parts[0][0]).length + 1;
+  assert.deepEqual(threadParts(tree, { max: 10, bytes: 2 + one * 2 + 4, parts: 4 }).parts.map(part => part.length), [2, 2, 2, 1]);
+  assert.deepEqual(threadParts(parse(itemPage()).querySelector("table.comment-tree")).parts.map(part => part.length), [3]);
+});
+
+test("an item page publishes each part of its thread under its own key, and says how many", () => {
+  const doc = parse(longThread(THREAD_MAX + 50), "https://news.ycombinator.com/item?id=2001");
+  const published = new Map();
+  const page = {
+    feed: (name, key) => ({
+      publish: (records, options) => published.set(`${name} ${key}`, { records, options }),
+      set: value => published.set(`${name} ${key ?? ""}`, { value }),
+    }),
+  };
+  publishHn(page, doc, "/item?id=2001");
+  const item = published.get(`${FEEDS.item} /item?id=2001`).value;
+  assert.deepEqual([item.parts, item.total, item.rest, item.more], [2, THREAD_MAX + 50, null, null]);
+  const first = published.get(`${FEEDS.thread} ${threadPartKey("/item?id=2001", 0)}`);
+  const second = published.get(`${FEEDS.thread} ${threadPartKey("/item?id=2001", 1)}`);
+  assert.equal(threadPartKey("/item?id=2001", 1), "/item?id=2001#1");
+  assert.deepEqual([first.records.length, first.options.complete], [THREAD_MAX, false]);
+  assert.deepEqual([second.records.length, second.options.complete], [50, true], "the last part completes the thread");
+  assert.equal(second.records[0].key, String(5000 + THREAD_MAX), "the second part continues in page order");
 });
 
 test("a user page reads the profile table", () => {

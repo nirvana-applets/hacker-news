@@ -17,8 +17,8 @@ export const CONTEXT = "primary";
 const PERSISTED = new Set<string>([FEEDS.stories, FEEDS.comments, FEEDS.paging]);
 const PERSISTED_KEYS = new Set<string>(["/", "/news", "/newest", "/front", "/newcomments", "/ask", "/show", "/jobs"]);
 
-/** How many keyed stores stay open; the least recently used closes past it. */
-const OPEN_MAX = 40;
+/** How many keyed stores stay open; the least recently used closes past it. A long thread alone opens up to `THREAD_PARTS`. */
+const OPEN_MAX = 60;
 
 /** What a screen reads while it has no page key yet. */
 export const NO_FEED: FeedSnapshot<never, never> = Object.freeze({
@@ -32,6 +32,8 @@ export const NO_FEED: FeedSnapshot<never, never> = Object.freeze({
 export interface AppData {
   /** The store of a keyed feed for one page key, opened on first use and kept while used recently. */
   feed<R = unknown, V = unknown>(name: string, key: string): FeedStore<R, V>;
+  /** Closes the store of a keyed feed, so the next `feed` call opens a new watch: Retry for one feed. */
+  reopen(name: string, key: string): void;
   /** The account HN's top bar showed last, or false while signed out; persisted. */
   session: FeedStore<never, SessionValue>;
   /** The Post draft, held in the applet until it is sent. */
@@ -90,6 +92,11 @@ export function createAppData(genesis: Genesis): AppData {
         closing.close();
       }
       return store as FeedStore<R, V>;
+    },
+    reopen(name: string, key: string) {
+      const id = watchId(name, key);
+      open.get(id)?.close();
+      open.delete(id);
     },
     session,
     draft,
