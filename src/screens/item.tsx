@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useCommand, useRouter } from "@nirvanacp/sdk/react";
+import { useCommand, useRouter, VirtualList } from "@nirvanacp/sdk/react";
 import type { CommentEntry } from "../model";
 import { FEEDS, THREAD_PARTS, threadPartKey, type ItemValue } from "../shared/feeds";
 import { useData, useFeed } from "../ui/data";
@@ -27,6 +27,40 @@ function threadOf(comments: readonly CommentEntry[]) {
     path.push({ id: key, depth: entry.depth });
   }
   return { ancestors, replies };
+}
+
+const NO_COMMENTS: readonly CommentEntry[] = [];
+
+/** A comment row's expected height before it is measured. */
+const COMMENT_HEIGHT = 120;
+/** How many frames a jump to a comment in the thread may take to bring it in. */
+const JUMP_FRAMES = 30;
+
+/**
+ * Scrolls the thread to a comment. The thread renders only the rows near the view, so a comment
+ * far away is not in the document yet: each frame scrolls towards it, by the rendered rows'
+ * average height, until the list renders it, then brings it to the top.
+ */
+function jumpTo(container: HTMLElement, order: readonly string[], target: string): () => void {
+  const index = order.indexOf(target);
+  let frame = 0;
+  let left = JUMP_FRAMES;
+  const step = () => {
+    frame = 0;
+    const element = container.querySelector(`[id="comment-${target}"]`);
+    if (element) { element.scrollIntoView({ block: "start" }); return; }
+    const rows = [...container.querySelectorAll<HTMLElement>("[data-key]")];
+    const scroller = container.closest<HTMLElement>(".screen");
+    if (index < 0 || rows.length === 0 || !scroller || --left <= 0) return;
+    const first = order.indexOf(rows[0]!.dataset.key!);
+    const last = order.indexOf(rows[rows.length - 1]!.dataset.key!);
+    const average = (rows[rows.length - 1]!.getBoundingClientRect().bottom - rows[0]!.getBoundingClientRect().top) / rows.length;
+    const rowsAway = index < first ? index - first : index - last;
+    scroller.scrollTop += rowsAway * (average || COMMENT_HEIGHT);
+    frame = requestAnimationFrame(step);
+  };
+  step();
+  return () => cancelAnimationFrame(frame);
 }
 
 /** How long a thread part may take to arrive before the screen offers Retry. */
@@ -120,10 +154,12 @@ export function ItemScreen() {
   latest.current = { ancestors, url: page.url };
 
   // Scroll to a comment after its collapsed ancestors have opened.
+  const order = useRef<readonly string[]>([]);
   useEffect(() => {
-    if (!target) return;
-    container.current?.querySelector(`[id="comment-${target}"]`)?.scrollIntoView({ block: "start" });
+    if (!target || !container.current) return;
+    const stop = jumpTo(container.current, order.current, target);
     setTarget(null);
+    return stop;
   }, [target]);
 
   /** A link to a comment on this page reveals it; anything else goes through the manifest. */
@@ -146,6 +182,19 @@ export function ItemScreen() {
     return next;
   }), []);
 
+  // The thread draws only the comments near the view (a long one holds hundreds), each a memo row.
+  const entries = here ? thread.items : NO_COMMENTS;
+  const visible = useMemo(() => entries.filter(entry => !ancestors.get(entry.id)?.some(parent => collapsed.has(parent))),
+    [entries, ancestors, collapsed]);
+  const keys = useMemo(() => visible.map(entry => entry.id), [visible]);
+  order.current = keys;
+  const byId = useMemo(() => new Map(entries.map(entry => [entry.id, entry])), [entries]);
+  const renderComment = useCallback((key: string) => {
+    const entry = byId.get(key);
+    return entry ? <CommentRow entry={entry} storyId={storyId} signedIn={signedIn}
+      collapsed={collapsed.has(key)} hidden={replies.get(key) ?? 0} onToggle={toggle} onLink={follow} /> : null;
+  }, [byId, storyId, signedIn, collapsed, replies, toggle, follow]);
+
   const { busy, failed: refreshFailed, retry } = useRefresh(page);
   const failed = page.status === "error" || (here && story.status === "error");
   // A story read from a list draws its row at once; only the thread waits (see `knownStory`).
@@ -164,7 +213,6 @@ export function ItemScreen() {
       : <ItemSkeleton />}
   </>;
 
-  const entries = here ? thread.items : [];
   // Every part read: HN's next page or the comments left on HN's page may follow.
   const allParts = thread.loaded >= parts;
   const left = Math.max(0, total - entries.length);
@@ -174,7 +222,6 @@ export function ItemScreen() {
     window.setTimeout(() => setHolding(false), MIN_BUSY_MS);
     thread.more();
   };
-  const visible = entries.filter(entry => !ancestors.get(entry.id)?.some(parent => collapsed.has(parent)));
   const goto = `item?id=${id}`;
   // "No comments yet" only once this page's comments have been read; until then the heading waits.
   const heading = entries.length > 0 ? "Comments" : here && delivered(comments) ? "No comments yet" : null;
@@ -207,8 +254,7 @@ export function ItemScreen() {
         </div>
         {heading && <h2 className="section-title">{heading}</h2>}
         {here && comments.status === "error" && <InlineError>Some comments couldn't be read.</InlineError>}
-        {visible.map(entry => <CommentRow key={entry.id} entry={entry} storyId={storyId} signedIn={signedIn}
-          collapsed={collapsed.has(entry.id)} hidden={replies.get(entry.id) ?? 0} onToggle={toggle} onLink={follow} />)}
+        <VirtualList id={`thread:${key}`} keys={keys} estimateHeight={COMMENT_HEIGHT} renderItem={renderComment} />
         {here && !allParts && <div className="more">
           {thread.failed ? <div className="more-error" role="alert">
             <p>Couldn't load more comments.</p>
