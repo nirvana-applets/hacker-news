@@ -2,7 +2,7 @@
 const PATHS = {
   home: "M3.5 10 12 3.5l8.5 6.5v9.5a1 1 0 0 1-1 1H15v-6.2H9v6.2H4.5a1 1 0 0 1-1-1z",
   search: "M10.8 18a7.2 7.2 0 1 1 0-14.4 7.2 7.2 0 0 1 0 14.4zM16 16l4.6 4.6",
-  post: "M12 4.5a7.5 7.5 0 1 1 0 15 7.5 7.5 0 0 1 0-15zM12 8.5v7M8.5 12h7",
+  post: "M12 4.5a7.5 7.5 0 1 1 0 15 7.5 7.5 0 0 1 0-15z",
   bookmark: "M6 3.5h12a.5.5 0 0 1 .5.5v16.6L12 16.2l-6.5 4.4V4a.5.5 0 0 1 .5-.5z",
   person: "M12 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.2 20.5c.7-3.9 3.9-6.3 7.8-6.3s7.1 2.4 7.8 6.3",
   up: "M12 6.5l6.5 10h-13z",
@@ -15,8 +15,14 @@ const PATHS = {
 };
 export type IconName = keyof typeof PATHS;
 
+/** Marks drawn over an icon's shape, which stay lines cut out of it when the icon is filled. */
+const MARKS: Partial<Record<IconName, string>> = {
+  post: "M12 8.5v7M8.5 12h7",
+};
+
 export function Icon({ name, filled = false, className }: { name: IconName; filled?: boolean; className?: string }) {
   return <svg viewBox="0 0 24 24" aria-hidden="true" className={`icon${filled ? " filled" : ""}${className ? ` ${className}` : ""}`}>
     <path d={PATHS[name]} />
+    {MARKS[name] && <path className="mark" d={MARKS[name]} />}
   </svg>;
 }

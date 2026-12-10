@@ -97,6 +97,9 @@ a, button { overflow-wrap: anywhere; }
 /* Icons */
 .icon { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .icon.filled { fill: currentColor; }
+.icon .mark { fill: none; }
+.icon.filled .mark { stroke: var(--card); }
+.tab .icon.filled .mark { stroke: var(--surface); }
 .website-cue { width: 13px; height: 13px; flex: none; vertical-align: -1px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
 
 /* Controls. Pressed states answer every tap at once. */
