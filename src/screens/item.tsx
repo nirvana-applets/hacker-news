@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useCommand, useRouter, VirtualList } from "@nirvanacp/sdk/react";
+import { useCommand, useRouter, VirtualList } from "hacklet/sdk/react";
 import type { CommentEntry } from "../model";
 import { FEEDS, THREAD_PARTS, threadPartKey, type ItemValue } from "../shared/feeds";
 import { useData, useFeed } from "../ui/data";

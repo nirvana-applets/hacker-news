@@ -1,5 +1,5 @@
-import type { ContextHandle, Hacklet } from "@nirvanacp/sdk";
-import type { FeedStore } from "@nirvanacp/sdk/data";
+import type { ContextHandle, Hacklet } from "hacklet/sdk";
+import type { FeedStore } from "hacklet/sdk/data";
 import { ORIGIN, type SubmitForm } from "../model.ts";
 import { whenScreen } from "../routes.ts";
 import { FEEDS, pageKey } from "../shared/feeds.ts";

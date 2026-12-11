@@ -4,7 +4,7 @@
  * first paint, and the stored document wins when the two disagree.
  */
 import { useCallback, useEffect, useSyncExternalStore } from "react";
-import { useHacklet, useRecords } from "@nirvanacp/sdk/react";
+import { useHacklet, useRecords } from "hacklet/sdk/react";
 import { useToast } from "./ui/feedback";
 import {
   appliedChoice, applyTheme, DEFAULT_CHOICE, mergeChoice, sameChoice, watchSystemScheme, type ThemeChoice,

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useHacklet, useRouter, useStore } from "@nirvanacp/sdk/react";
+import { useHacklet, useRouter, useStore } from "hacklet/sdk/react";
 import { ORIGIN, safeUrl, TITLE_LIMIT } from "../model";
 import { sendPost, type PostOutcome } from "../data/actions";
 import { CONTEXT } from "../data/index";

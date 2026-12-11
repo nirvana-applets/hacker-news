@@ -1,4 +1,4 @@
-import type { PageRecordInput, PageRuntime } from "@nirvanacp/sdk/page";
+import type { PageRecordInput, PageRuntime } from "hacklet/sdk/page";
 import { accountProfile } from "../adapter/account.ts";
 import { feedComments, more, stories } from "../adapter/feed.ts";
 import { sections } from "../adapter/info.ts";

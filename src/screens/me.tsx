@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useHacklet, useRouter, useStore } from "@nirvanacp/sdk/react";
+import { useHacklet, useRouter, useStore } from "hacklet/sdk/react";
 import { ORIGIN, userUrl } from "../model";
 import { useSavedCount } from "../library";
 import { useSettings } from "../settings";

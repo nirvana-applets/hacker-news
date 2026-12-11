@@ -1,5 +1,5 @@
 import { useCallback, type ReactNode } from "react";
-import { ScrollMemory, useRouter } from "@nirvanacp/sdk/react";
+import { ScrollMemory, useRouter } from "hacklet/sdk/react";
 import { openableUrl } from "../model";
 import { ProgressBar, useShownLoading } from "./feedback";
 import { PullIndicator, usePullToRefresh } from "./pull";

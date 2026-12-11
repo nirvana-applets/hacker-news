@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useHacklet, useRouter, useScreen, useStore, type DataStatus, type RouteStatus } from "@nirvanacp/sdk/react";
+import { useHacklet, useRouter, useScreen, useStore, type DataStatus, type RouteStatus } from "hacklet/sdk/react";
 import { useData } from "./ui/data.ts";
 import type { FeedSnapshot } from "./data/index.ts";
 import { ROUTES } from "./routes";

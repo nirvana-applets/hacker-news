@@ -1,4 +1,4 @@
-import { list, one } from "@nirvanacp/sdk/page";
+import { list, one } from "hacklet/sdk/page";
 import { comment, moreLink, story, type CommandResult } from "./read.ts";
 
 /**

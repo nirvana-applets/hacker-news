@@ -5,8 +5,8 @@
  * page from the servelet, which also searches them.
  */
 import { useEffect, useSyncExternalStore } from "react";
-import { HackletError, serviceMessage } from "@nirvanacp/sdk";
-import { useAppResume, useHacklet, type Hacklet } from "@nirvanacp/sdk/react";
+import { HackletError, serviceMessage } from "hacklet/sdk";
+import { useAppResume, useHacklet, type Hacklet } from "hacklet/sdk/react";
 import { hostOf, itemUrl, validItemId, type Story } from "./model";
 
 /** The story fields a bookmark keeps. The servelet stores this object without reading it. */

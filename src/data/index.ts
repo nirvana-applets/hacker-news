@@ -1,11 +1,11 @@
-import type { Hacklet } from "@nirvanacp/sdk";
-import { createScheduler, feedStore, type FeedSnapshot, type FeedStore, type Store } from "@nirvanacp/sdk/data";
+import type { Hacklet } from "hacklet/sdk";
+import { createScheduler, feedStore, type FeedSnapshot, type FeedStore, type Store } from "hacklet/sdk/data";
 import { FEEDS, watchId, type SearchHit, type SessionValue, type Story } from "../shared/feeds.ts";
 import { createDraft, type Draft } from "./draft.ts";
 import { forgetStories, rememberStories, rememberStory } from "./known.ts";
 import { shownParts } from "./parts.ts";
 
-export type { FeedSnapshot } from "@nirvanacp/sdk/data";
+export type { FeedSnapshot } from "hacklet/sdk/data";
 export type { Draft, DraftValue } from "./draft.ts";
 export { shownParts };
 
