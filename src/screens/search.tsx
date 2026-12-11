@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useRouter } from "@nirvanacp/sdk/react";
+import { useRouter } from "hacklet/sdk/react";
 import { searchOf, searchUrl, type SearchHit, type SearchQuery } from "../model";
 import { FEEDS, type SearchMeta } from "../shared/feeds";
 import { useFeed } from "../ui/data";

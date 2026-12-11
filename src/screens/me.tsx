@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useGenesis, useRouter, useStore } from "@nirvanacp/sdk/react";
+import { useHacklet, useRouter, useStore } from "hacklet/sdk/react";
 import { ORIGIN, userUrl } from "../model";
 import { useSavedCount } from "../library";
 import { useSettings } from "../settings";
@@ -22,7 +22,7 @@ import { dataOf, usePageStatus, viewOf } from "../screen";
  * page; the session feed then names the account.
  */
 export function MeScreen() {
-  const genesis = useGenesis();
+  const hacklet = useHacklet();
   const session = useStore(useData().session);
   const open = useOpenUrl();
   const { navigate } = useRouter();
@@ -41,7 +41,7 @@ export function MeScreen() {
 
   const leave = () => void runLeave(async () => {
     setFailed(false);
-    const done = await signOut(genesis);
+    const done = await signOut(hacklet);
     setFailed(!done);
     if (!done) return;
     setConfirming(false);

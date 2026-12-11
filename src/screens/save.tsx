@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useRouter, useScreen } from "@nirvanacp/sdk/react";
+import { useRouter, useScreen } from "hacklet/sdk/react";
 import {
   createFolder, getBookmark, libraryMessage, NOTE_LIMIT, readSnapshot, removeStory, restoreStory, saveStory,
   updateStory, useLibrary, type Bookmark,
@@ -127,7 +127,7 @@ export function SaveScreen() {
       <section className="card save-story">
         <p className="story-title">{title}</p>
         <p className="meta">{snapshot.submitter ? `By ${snapshot.submitter} · ` : ""}HN item {snapshot.itemId}</p>
-        <p className="meta">Saved in Genesis, separate from your HN favorites.</p>
+        <p className="meta">Saved in Hacklet, separate from your HN favorites.</p>
       </section>
       {loading && <ChoicesSkeleton />}
       {!loading && !readFailed && <>

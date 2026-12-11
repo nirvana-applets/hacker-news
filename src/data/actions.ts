@@ -1,5 +1,5 @@
-import type { ContextHandle, Genesis } from "@nirvanacp/sdk";
-import type { FeedStore } from "@nirvanacp/sdk/data";
+import type { ContextHandle, Hacklet } from "hacklet/sdk";
+import type { FeedStore } from "hacklet/sdk/data";
 import { ORIGIN, type SubmitForm } from "../model.ts";
 import { whenScreen } from "../routes.ts";
 import { FEEDS, pageKey } from "../shared/feeds.ts";
@@ -85,8 +85,8 @@ async function restore(page: ContextHandle, prior: string, start: number) {
  * an overlay over the context's page, so whatever the verdict the context then returns to the
  * page it showed before.
  */
-export async function sendPost(genesis: Genesis, data: AppData, draft: DraftValue): Promise<PostOutcome> {
-  const page = genesis.context(CONTEXT);
+export async function sendPost(hacklet: Hacklet, data: AppData, draft: DraftValue): Promise<PostOutcome> {
+  const page = hacklet.context(CONTEXT);
   const prior = page.state.url;
   const start = page.state.index;
   try {
@@ -130,8 +130,8 @@ async function post(page: ContextHandle, data: AppData, draft: DraftValue): Prom
  * shows, or from HN's front page when that page has no top bar. HN's next page showing no account
  * is the evidence.
  */
-export async function signOut(genesis: Genesis): Promise<boolean> {
-  const page = genesis.context(CONTEXT);
+export async function signOut(hacklet: Hacklet): Promise<boolean> {
+  const page = hacklet.context(CONTEXT);
   const expect = { read: { reader: "signedOut" } };
   const attempt = async () => {
     const result = await page.invoke("signOut", undefined, { expect });

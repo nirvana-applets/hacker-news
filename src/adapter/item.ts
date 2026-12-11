@@ -1,4 +1,4 @@
-import { list, one } from "@nirvanacp/sdk/page";
+import { list, one } from "hacklet/sdk/page";
 import { validItemId, type CommentEntry, type ItemHead, type RestOfThread } from "../model.ts";
 import { comment, richText, story, type CommandResult } from "./read.ts";
 

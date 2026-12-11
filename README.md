@@ -4,12 +4,12 @@ The `hn-bookmarks` applet: a native Hacker News app with Home, Search, Post, Sav
 
 ## Build
 
-From this directory, after installing the dependencies. Until the Let packages are on npm, install them from a Let checkout instead of the registry: in a workspace, `node ../let/scripts/link-framework.mjs applets/<repository>` from the workspace folder.
+From this directory, after installing the dependencies. Until the `hacklet` package is on npm, install it from a Hacklet checkout instead of the registry: in a workspace, `node hacklet/scripts/link-framework.mjs applets/<repository>` from the workspace folder.
 
 ```sh
 npm run check
 npm run build
-npx genesis-applet dev install . --device <serial>
+npx hacklet applet dev install . --device <serial>
 ```
 
 `dev install` sends the last build; run `build` first. `npm test` runs the page module and route tests.
@@ -18,11 +18,11 @@ npx genesis-applet dev install . --device <serial>
 
 Saved stories live in the `library` service: the shared `bookmarks` servelet from [nirvana-applets/bookmark-servelet](https://github.com/nirvana-applets/bookmark-servelet), run on the phone under the namespace `hn`. This repository has no servelet code and must have no `servelets/` directory.
 
-- `build` and `check` look for the servelet in `--servelets`, then `LET_SERVELETS_DIR`, then the nearest ancestor directory named `servelets/`. In a workspace, clone the servelet repository as `applets/servelets`; elsewhere set `LET_SERVELETS_DIR` to its checkout.
+- `build` and `check` look for the servelet in `--servelets`, then `HACKLET_SERVELETS_DIR`, then the nearest ancestor directory named `servelets/`. In a workspace, clone the servelet repository as `applets/servelets`; elsewhere set `HACKLET_SERVELETS_DIR` to its checkout.
 - The build compiles it to WebAssembly and needs Go 1.24 or later on PATH.
 - CI checks out the servelet repository at the commit pinned in the workflows. It is private today, so CI needs it made public or a token with read access.
 
-Its data stays in Genesis's private storage on the phone and is deleted when the applet is removed or its data is cleared. There is no port, token or tunnel. The earlier Node backend is under [legacy/](legacy/README.md), kept for history only.
+Its data stays in Hacklet's private storage on the phone and is deleted when the applet is removed or its data is cleared. There is no port, token or tunnel. The earlier Node backend is under [legacy/](legacy/README.md), kept for history only.
 
 ## Limits
 

@@ -1,5 +1,5 @@
-import type { UrlGuard } from "@nirvanacp/sdk/page";
-import type { RouterRoute } from "@nirvanacp/sdk/router";
+import type { UrlGuard } from "hacklet/sdk/page";
+import type { RouterRoute } from "hacklet/sdk/router";
 
 const HN = { reader: "ready.hn" };
 /** An item or profile: HN's layout, or HN's bare "No such item." or "No such user." answer. */
