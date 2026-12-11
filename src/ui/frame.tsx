@@ -13,7 +13,7 @@ import { Icon } from "./icons";
 export function useOpenUrl() {
   const { navigate } = useRouter();
   return useCallback((url: string) => {
-    try { navigate({ url: openableUrl(url) }); } catch (error) { console.error("Genesis could not open", url, error); }
+    try { navigate({ url: openableUrl(url) }); } catch (error) { console.error("Hacklet could not open", url, error); }
   }, [navigate]);
 }
 

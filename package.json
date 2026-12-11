@@ -1,11 +1,11 @@
 {
-  "name": "@genesis/applet-hacker-news",
+  "name": "@hacklet/applet-hacker-news",
   "version": "0.4.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "genesis-applet check .",
-    "build": "genesis-applet build .",
+    "check": "hacklet applet check .",
+    "build": "hacklet applet build .",
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --test test/*.test.mjs"
   },

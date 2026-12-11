@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useGenesis, useRouter, useScreen, useStore, type DataStatus, type RouteStatus } from "@nirvanacp/sdk/react";
+import { useHacklet, useRouter, useScreen, useStore, type DataStatus, type RouteStatus } from "@nirvanacp/sdk/react";
 import { useData } from "./ui/data.ts";
 import type { FeedSnapshot } from "./data/index.ts";
 import { ROUTES } from "./routes";
@@ -110,12 +110,12 @@ export function useRefresh(page: RouteStatus): { busy: boolean; failed: boolean;
 const SIGNED_OUT_KEY = "hn-bookmarks.signedOut";
 
 /**
- * Forgets the pages Genesis kept, in memory and on the phone, when HN shows no account and the
+ * Forgets the pages Hacklet kept, in memory and on the phone, when HN shows no account and the
  * applet last saw one (or never saw either), so a signed-out start never shows the last account's
  * feed or votes. Only the sign-in state is remembered here, never website data.
  */
 export function useForgetOnSignOut(signedIn: boolean | undefined) {
-  const genesis = useGenesis();
+  const hacklet = useHacklet();
   useEffect(() => {
     if (signedIn === undefined) return;
     const now = signedIn ? "no" : "yes";
@@ -123,6 +123,6 @@ export function useForgetOnSignOut(signedIn: boolean | undefined) {
     try { last = localStorage.getItem(SIGNED_OUT_KEY); } catch { /* storage unavailable */ }
     if (last === now) return;
     try { localStorage.setItem(SIGNED_OUT_KEY, now); } catch { /* storage unavailable */ }
-    if (!signedIn) genesis.forgetCached().catch(error => console.error("Genesis could not forget kept pages", error));
-  }, [genesis, signedIn]);
+    if (!signedIn) hacklet.forgetCached().catch(error => console.error("Hacklet could not forget kept pages", error));
+  }, [hacklet, signedIn]);
 }

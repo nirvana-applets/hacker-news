@@ -1,4 +1,4 @@
-/* Hacker News for Genesis: three themes (Solarized, the default, which follows the phone's light
+/* Hacker News for Hacklet: three themes (Solarized, the default, which follows the phone's light
    and dark mode or keeps one variant; White; Black), HN orange in each, Verdana text, made native
    with the kit's motion and states. `src/ui/themes.ts` puts one block's id on <html>; the blocks
    are written as [data-theme=…] so a Settings swatch can carry one too. */

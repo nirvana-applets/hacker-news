@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useGenesis, useRouter, useStore } from "@nirvanacp/sdk/react";
+import { useHacklet, useRouter, useStore } from "@nirvanacp/sdk/react";
 import { ORIGIN, safeUrl, TITLE_LIMIT } from "../model";
 import { sendPost, type PostOutcome } from "../data/actions";
 import { CONTEXT } from "../data/index";
@@ -32,7 +32,7 @@ function signInFrom(url: string | undefined) {
  * posts HN's own form (`sendPost`), so HN decides the outcome and its tokens stay in the page.
  */
 export function PostScreen() {
-  const genesis = useGenesis();
+  const hacklet = useHacklet();
   const data = useData();
   const draft = useStore(data.draft);
   const session = useStore(data.session).value;
@@ -57,7 +57,7 @@ export function PostScreen() {
     setProblem(null);
     setRefused(null);
     setNeedsAccount(false);
-    const outcome: PostOutcome = await sendPost(genesis, data, draft);
+    const outcome: PostOutcome = await sendPost(hacklet, data, draft);
     switch (outcome.kind) {
       case "accepted": data.draft.clear(); setSent("accepted"); break;
       case "unknown": setSent("unknown"); break;
@@ -74,7 +74,7 @@ export function PostScreen() {
   const signIn = () => {
     data.afterSignIn.screen = "post";
     data.afterSignIn.seen = false;
-    navigate({ url: signInFrom(genesis.context(CONTEXT).state.url), context: CONTEXT, mode: "replace" });
+    navigate({ url: signInFrom(hacklet.context(CONTEXT).state.url), context: CONTEXT, mode: "replace" });
   };
   const reset = () => { data.draft.clear(); setSent(null); };
   const head = <ScreenHead title="Post" />;

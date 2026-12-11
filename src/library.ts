@@ -5,8 +5,8 @@
  * page from the servelet, which also searches them.
  */
 import { useEffect, useSyncExternalStore } from "react";
-import { GenesisError, serviceMessage } from "@nirvanacp/sdk";
-import { useAppResume, useGenesis, type Genesis } from "@nirvanacp/sdk/react";
+import { HackletError, serviceMessage } from "@nirvanacp/sdk";
+import { useAppResume, useHacklet, type Hacklet } from "@nirvanacp/sdk/react";
 import { hostOf, itemUrl, validItemId, type Story } from "./model";
 
 /** The story fields a bookmark keeps. The servelet stores this object without reading it. */
@@ -50,27 +50,27 @@ const NAME_LIMIT = 80;
 interface ErrorBody { error?: { code?: string; message?: string } }
 
 /** A failure the servelet answered, with its own code as `reason`. */
-export type LibraryError = GenesisError & { reason?: string };
+export type LibraryError = HackletError & { reason?: string };
 
 function failure(status: number, body: unknown): LibraryError {
   const detail = (body as ErrorBody | null)?.error;
   const code = status === 409 ? "CONFLICT" : status === 404 ? "NOT_FOUND" : status === 400 ? "INVALID_ARGUMENT" : "SERVICE_FAILURE";
-  const error = new GenesisError(code, detail?.message ?? "The bookmark store refused the request.") as LibraryError;
+  const error = new HackletError(code, detail?.message ?? "The bookmark store refused the request.") as LibraryError;
   error.reason = detail?.code;
   return error;
 }
 
-let session: Genesis | null = null;
+let session: Hacklet | null = null;
 
 async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
-  if (!session) throw new GenesisError("SERVICE_FAILURE", "The library is not ready yet.");
+  if (!session) throw new HackletError("SERVICE_FAILURE", "The library is not ready yet.");
   const response = await session.services.request<T>(SERVICE, BASE + path, body === undefined ? { method } : { method, body });
   if (response.status < 200 || response.status >= 300) throw failure(response.status, response.body);
   return response.body;
 }
 
 const reasonOf = (error: unknown) => (error as LibraryError | null)?.reason;
-const changedElsewhere = () => new GenesisError("CONFLICT", "This changed elsewhere. Try again.");
+const changedElsewhere = () => new HackletError("CONFLICT", "This changed elsewhere. Try again.");
 
 // ---- Snapshots ------------------------------------------------------------------------------
 
@@ -112,7 +112,7 @@ function readBookmark(raw: RawBookmark): Bookmark | null {
 /** Trims a folder name to the form the servelet keeps, or throws a message for the user. */
 export function folderName(raw: string): string {
   const name = raw.trim().replace(/\s+/gu, " ");
-  if (!name || [...name].length > NAME_LIMIT) throw new GenesisError("INVALID_ARGUMENT", "Use a folder name of 1 to 80 characters.");
+  if (!name || [...name].length > NAME_LIMIT) throw new HackletError("INVALID_ARGUMENT", "Use a folder name of 1 to 80 characters.");
   return name;
 }
 
@@ -253,8 +253,8 @@ export interface Library extends LibraryState {
 
 /** The library store; the first use reads it, and each return to the app reads it again. */
 export function useLibrary(): Library {
-  const genesis = useGenesis();
-  session = genesis;
+  const hacklet = useHacklet();
+  session = hacklet;
   const current = useSyncExternalStore(subscribe, () => state);
   useEffect(() => {
     if (state.status === "idle") void load();
@@ -268,7 +268,7 @@ export function useLibrary(): Library {
  * It reads the local copy of the saved ids, and the store only when there is no copy.
  */
 export function useIsSaved(itemId: string): boolean {
-  session = useGenesis();
+  session = useHacklet();
   useEffect(() => {
     if (state.status === "idle" && !cachedIds) void load();
   }, []);
@@ -277,7 +277,7 @@ export function useIsSaved(itemId: string): boolean {
 
 /** How many stories are saved, from the same local copy of the saved ids as `useIsSaved`. */
 export function useSavedCount(): number {
-  session = useGenesis();
+  session = useHacklet();
   useEffect(() => {
     if (state.status === "idle" && !cachedIds) void load();
   }, []);
@@ -287,7 +287,7 @@ export function useSavedCount(): number {
 /** A sentence for a library failure. */
 export function libraryMessage(error: unknown): string {
   if ((error as { code?: string } | null)?.code === "CONFIGURATION_REQUIRED") {
-    return "Saved stories need the bookmark store. Reinstall the applet, or connect it under Service connections in the Genesis menu.";
+    return "Saved stories need the bookmark store. Reinstall the applet, or connect it under Service connections in the Hacklet menu.";
   }
   return serviceMessage(error);
 }
@@ -299,7 +299,7 @@ export async function getBookmark(itemId: string): Promise<Bookmark | null> {
   const raw = await getRaw(itemId);
   if (!raw) return null;
   const bookmark = readBookmark(raw);
-  if (!bookmark) throw new GenesisError("SERVICE_FAILURE", "This saved story has an unsupported format. Its data has been preserved.");
+  if (!bookmark) throw new HackletError("SERVICE_FAILURE", "This saved story has an unsupported format. Its data has been preserved.");
   return bookmark;
 }
 
@@ -426,7 +426,7 @@ export function restoreStory(removed: Bookmark): Promise<Bookmark> {
 export async function createFolder(raw: string): Promise<Folder> {
   const name = folderName(raw);
   if (state.folders.some(folder => folder.name.toLowerCase() === name.toLowerCase())) {
-    throw new GenesisError("CONFLICT", "A folder with this name already exists.");
+    throw new HackletError("CONFLICT", "A folder with this name already exists.");
   }
   try {
     const folder = await request<Folder>("/folders", "POST", { id: crypto.randomUUID(), name });
@@ -434,7 +434,7 @@ export async function createFolder(raw: string): Promise<Folder> {
     return folder;
   } catch (error) {
     void load();
-    throw reasonOf(error) === "FOLDER_NAME_TAKEN" ? new GenesisError("CONFLICT", "A folder with this name already exists.") : error;
+    throw reasonOf(error) === "FOLDER_NAME_TAKEN" ? new HackletError("CONFLICT", "A folder with this name already exists.") : error;
   }
 }
 
@@ -449,7 +449,7 @@ export async function renameFolder(folder: Folder, raw: string): Promise<void> {
     set({ folders: previous });
     void load();
     const reason = reasonOf(error);
-    throw reason === "FOLDER_NAME_TAKEN" ? new GenesisError("CONFLICT", "A folder with this name already exists.")
+    throw reason === "FOLDER_NAME_TAKEN" ? new HackletError("CONFLICT", "A folder with this name already exists.")
       : reason === "REVISION_CONFLICT" ? changedElsewhere() : error;
   }
 }

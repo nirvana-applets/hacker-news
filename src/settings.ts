@@ -4,7 +4,7 @@
  * first paint, and the stored document wins when the two disagree.
  */
 import { useCallback, useEffect, useSyncExternalStore } from "react";
-import { useGenesis, useRecords } from "@nirvanacp/sdk/react";
+import { useHacklet, useRecords } from "@nirvanacp/sdk/react";
 import { useToast } from "./ui/feedback";
 import {
   appliedChoice, applyTheme, DEFAULT_CHOICE, mergeChoice, sameChoice, watchSystemScheme, type ThemeChoice,
@@ -65,7 +65,7 @@ let writing: Promise<void> = Promise.resolve();
  */
 export function useSettings(): [Settings, (next: Settings) => Promise<void>] {
   useSyncExternalStore(subscribe, () => version);
-  const { storage } = useGenesis();
+  const { storage } = useHacklet();
   const { show } = useToast();
   const save = useCallback((next: Settings) => {
     const choice = { theme: next.theme, solarized: next.solarized };
