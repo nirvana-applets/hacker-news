@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import { ScreenStack, useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { ScreenStack, useRouter, type CurrentScreen } from "hacklet/sdk/react";
 import { ToastProvider, ToastRegion } from "./ui/feedback";
 import { Icon, type IconName } from "./ui/icons";
 import { CategoriesScreen } from "./screens/categories";

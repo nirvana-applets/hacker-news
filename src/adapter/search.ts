@@ -1,4 +1,4 @@
-import { one } from "@nirvanacp/sdk/page";
+import { one } from "hacklet/sdk/page";
 import { hostOf, itemIdOf, searchOf, searchUrl, type MoreLink, type SearchHit } from "../model.ts";
 import { ageText, clean, hrefOf, richText } from "./read.ts";
 

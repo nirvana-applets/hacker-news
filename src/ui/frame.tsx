@@ -1,5 +1,5 @@
 import { useCallback, type ReactNode } from "react";
-import { ScrollMemory, useRouter } from "@nirvanacp/sdk/react";
+import { ScrollMemory, useRouter } from "hacklet/sdk/react";
 import { openableUrl } from "../model";
 import { ProgressBar, useShownLoading } from "./feedback";
 import { PullIndicator, usePullToRefresh } from "./pull";
@@ -13,7 +13,7 @@ import { Icon } from "./icons";
 export function useOpenUrl() {
   const { navigate } = useRouter();
   return useCallback((url: string) => {
-    try { navigate({ url: openableUrl(url) }); } catch (error) { console.error("Genesis could not open", url, error); }
+    try { navigate({ url: openableUrl(url) }); } catch (error) { console.error("Hacklet could not open", url, error); }
   }, [navigate]);
 }
 

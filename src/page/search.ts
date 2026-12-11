@@ -1,4 +1,4 @@
-import type { PageRecordInput, PageRuntime } from "@nirvanacp/sdk/page";
+import type { PageRecordInput, PageRuntime } from "hacklet/sdk/page";
 import { hit, searchMore, total } from "../adapter/search.ts";
 import { clean, richText } from "../adapter/read.ts";
 import { hostOf, searchOf, searchUrl, safeUrl, validItemId, validUserName, type SearchHit } from "../model.ts";

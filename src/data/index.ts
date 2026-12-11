@@ -1,11 +1,11 @@
-import type { Genesis } from "@nirvanacp/sdk";
-import { createScheduler, feedStore, type FeedSnapshot, type FeedStore, type Store } from "@nirvanacp/sdk/data";
+import type { Hacklet } from "hacklet/sdk";
+import { createScheduler, feedStore, type FeedSnapshot, type FeedStore, type Store } from "hacklet/sdk/data";
 import { FEEDS, watchId, type SearchHit, type SessionValue, type Story } from "../shared/feeds.ts";
 import { createDraft, type Draft } from "./draft.ts";
 import { forgetStories, rememberStories, rememberStory } from "./known.ts";
 import { shownParts } from "./parts.ts";
 
-export type { FeedSnapshot } from "@nirvanacp/sdk/data";
+export type { FeedSnapshot } from "hacklet/sdk/data";
 export type { Draft, DraftValue } from "./draft.ts";
 export { shownParts };
 
@@ -57,14 +57,14 @@ export interface AppData {
   close(): void;
 }
 
-export function createAppData(genesis: Genesis): AppData {
+export function createAppData(hacklet: Hacklet): AppData {
   // Stores sharing a scheduler change together, once per frame.
   const scheduler = createScheduler();
-  const context = genesis.context(CONTEXT);
+  const context = hacklet.context(CONTEXT);
   // How many keyed stores stay open; the least recently used closes past it. Each holds one of the
-  // context's watches, and Genesis refuses a watch past `watchesMax`, silently, until the app restarts.
+  // context's watches, and Hacklet refuses a watch past `watchesMax`, silently, until the app restarts.
   // A long thread alone opens up to `THREAD_PARTS`.
-  const openMax = Math.max(1, genesis.limits.watchesMax - FIXED_WATCHES);
+  const openMax = Math.max(1, hacklet.limits.watchesMax - FIXED_WATCHES);
   const open = new Map<string, FeedStore<any, any>>();
   // The story lists' stores fill the table of known stories (see `rememberStory`) as they change.
   const learning = new Map<string, () => void>();
@@ -100,7 +100,7 @@ export function createAppData(genesis: Genesis): AppData {
     open.clear();
     shownParts.clear();
     forgetStories();
-    // Drops the copies Genesis and the watches kept of the last account's pages, the persisted ones too.
+    // Drops the copies Hacklet and the watches kept of the last account's pages, the persisted ones too.
     context.forget({ keepInputs: true });
     epoch += 1;
     for (const listener of epochListeners) listener();

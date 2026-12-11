@@ -1,4 +1,4 @@
-import { definePageModule } from "@nirvanacp/sdk/page";
+import { definePageModule } from "hacklet/sdk/page";
 import { accountProfile } from "./adapter/account.ts";
 import { more, stories } from "./adapter/feed.ts";
 import { sections } from "./adapter/info.ts";

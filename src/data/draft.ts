@@ -1,4 +1,4 @@
-import type { Store } from "@nirvanacp/sdk/data";
+import type { Store } from "hacklet/sdk/data";
 
 export interface DraftValue { title: string; url: string; text: string }
 

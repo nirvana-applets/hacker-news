@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useCommand, usePending, useRouter } from "@nirvanacp/sdk/react";
+import { useCommand, usePending, useRouter } from "hacklet/sdk/react";
 import { ORIGIN, type CommentEntry, type Story } from "../model";
 import { FEEDS, type PagingValue } from "../shared/feeds";
 import { useFeed } from "../ui/data";
