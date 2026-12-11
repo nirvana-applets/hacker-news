@@ -76,7 +76,7 @@ jobs:
       # Only when an applet has a local service: the repository and full commit sha that hold its
       # servelets, and the exact Go version that built them (go version).
       servelets-repository: nirvana-applets/bookmark-servelet
-      servelets-ref: f05d08058d571c79817428145bba663140112cee
+      servelets-ref: dc6469fd8fcbf0f7e3d7271fda68c45a39e29b04
       go-version: 1.26.2
     permissions:
       contents: write
