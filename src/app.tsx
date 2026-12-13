@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import { ScreenStack, useRouter, type CurrentScreen } from "hacklet/sdk/react";
+import { ScreenStack, useStore, useRouter, type CurrentScreen } from "hacklet/sdk/react";
 import { ToastProvider, ToastRegion } from "./ui/feedback";
 import { Icon, type IconName } from "./ui/icons";
 import { CategoriesScreen } from "./screens/categories";
@@ -37,7 +37,8 @@ const TABS: { id: string; label: string; icon: IconName; context: boolean }[] = 
 ];
 
 export function App() {
-  return <ToastProvider><Shell /></ToastProvider>;
+  const epoch = useStore(useData().epoch);
+  return <ToastProvider key={epoch}><Shell /></ToastProvider>;
 }
 
 /**

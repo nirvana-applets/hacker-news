@@ -238,3 +238,8 @@
 ## Command admission and receipt lookup
 
 2026-12-14. Check pending submission results before navigation. Require the active account at command entry and again before each effect.
+
+
+## Account and delivery boundaries, 2026-12-14
+
+Use the SDK's ordered watch stream. A slow UI must not skip intermediate dependent patches. Keep account changes separate from refreshes. Only a result tied to the same operation and owner may clear a pending action. Uncertain actions require checking the site before trying again.

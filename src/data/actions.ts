@@ -152,7 +152,7 @@ async function post(page: ContextHandle, data: AppData, draft: DraftValue, dataR
     await (await grant.finish("reject")).consume();
     return { kind: "unverified" };
   }
-  const result = await page.invoke("submit", { account: owner, title: draft.title.trim(), url: draft.url.trim(), text: draft.text },
+  const result = await page.invoke("submit", { receipt: grant.submission, account: owner, title: draft.title.trim(), url: draft.url.trim(), text: draft.text },
     { navigates: true, expect: SUBMITTED }).catch(() => ({ outcome: "unknown" as const, code: undefined }));
   if (result.outcome === "observed") {
     // HN also redirects duplicates to an old discussion. Matching its author,
@@ -203,7 +203,7 @@ export async function signOut(hacklet: Hacklet, data: AppData, owner: string): P
       await (await grant.finish("reject")).consume();
       return false;
     }
-    const result = await page.invoke("signOut", { account: owner }, { expect }).catch(() => null);
+    const result = await page.invoke("signOut", { receipt: grant.submission, account: owner }, { expect }).catch(() => null);
     const done = await page.wait(expect, SIGNED_OUT_WAIT_MS).then(() => true, () => false);
     const verdict = done ? "confirm" : result?.outcome === "failed" ? "reject" : "unknown";
     const receipt = await grant.finish(verdict);

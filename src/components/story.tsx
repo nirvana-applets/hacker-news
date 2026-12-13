@@ -14,7 +14,7 @@ import { Link, loginUrl, Meta, RichText } from "./ui";
 /** Whether `input` is a pending `invoke` of `command`. */
 export const invoking = (input: PendingInput, command: string) => input.op === "invoke" && input.args.command === command;
 
-interface VoteArgs { account: string; id: string; voted: boolean }
+interface VoteArgs { receipt: string; account: string; id: string; voted: boolean }
 
 /** All visible copies of a story share one pending vote, including while the host grants it. */
 function useVote(id: string, voted: boolean) {
@@ -39,7 +39,12 @@ function useVote(id: string, voted: boolean) {
     const release = data.votes.reserve(id, !shown);
     if (!release) return;
     const key = "vote:" + id;
-    const uncertain = () => owns() && show({ text: "Check your vote on Hacker News. The page has not confirmed it." });
+    const uncertain = (receipt?: { consume(): Promise<unknown> }) => owns() && show({
+      text: "Check your vote on Hacker News. The page has not confirmed it.",
+      ...(receipt ? { action: { label: "I checked", run: async () => {
+        if (owns()) await receipt.consume();
+      } } } : {}),
+    });
     try {
       const previous = await hacklet.actions.lookup(account, key);
       if (!owns()) return;
@@ -56,15 +61,14 @@ function useVote(id: string, voted: boolean) {
         await (await grant.finish("reject")).consume();
         return;
       }
-      const result = await setVoted({ account, id, voted: !shown }).catch(() => null);
+      const result = await setVoted({ receipt: grant.submission, account, id, voted: !shown }).catch(() => null);
       if (!result) {
-        await grant.finish("unknown");
-        return uncertain();
+        return uncertain(await grant.finish("unknown"));
       }
       // HN changes the arrow optimistically. Only a pre-existing value is a no-op.
       const verdict = result.noop ? "confirm" : result.outcome === "failed" || result.outcome === "cancelled" ? "reject" : "unknown";
       const receipt = await grant.finish(verdict);
-      if (verdict === "unknown") return uncertain();
+      if (verdict === "unknown") return uncertain(receipt);
       if (verdict === "reject" && owns()) show({ text: "Hacker News could not apply this vote." });
       await receipt.consume();
     } catch { uncertain(); }

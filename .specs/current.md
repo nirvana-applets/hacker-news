@@ -224,3 +224,7 @@ If the submission form has no account name, retain the local draft without filli
 ## Command admission and receipt lookup
 
 2026-12-14. Check pending submission results before navigation. Require the active account at command entry and again before each effect.
+
+## Ordered feeds and action recovery
+
+Remount feedback on account changes. Bind votes, submissions and sign-out to their original receipt. An uncertain vote offers an explicit check before another attempt.
