@@ -1,4 +1,4 @@
-import type { PageRecordInput, PageRuntime } from "hacklet/sdk/page";
+import { readBatch, type PageRecordInput, type PageRuntime } from "hacklet/sdk/page";
 import { hit, searchMore, total } from "../adapter/search.ts";
 import { clean, richText } from "../adapter/read.ts";
 import { hostOf, searchOf, searchUrl, safeUrl, validItemId, validUserName, type SearchHit } from "../model.ts";
@@ -27,7 +27,7 @@ interface AlgoliaHit {
   _highlightResult?: { comment_text?: { value?: unknown } };
 }
 
-interface AlgoliaResult { hits?: unknown; nbHits?: unknown; page?: unknown; nbPages?: unknown; query?: unknown }
+interface AlgoliaResult { index?: unknown; params?: unknown; hits?: unknown; nbHits?: unknown; page?: unknown; nbPages?: unknown; query?: unknown }
 
 const text = (value: unknown, limit: number) => (typeof value === "string" ? clean(value, limit) : "");
 const count = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : null);
@@ -126,7 +126,7 @@ export function startSearch(page: PageRuntime) {
   const tapped = new Set<string>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let observer: MutationObserver | null = null;
-  let pending: ReturnType<typeof setTimeout> | undefined;
+  const batch = readBatch(readDom);
 
   const current = () => searchOf(page.location.href);
   const currentKey = () => {
@@ -137,7 +137,7 @@ export function startSearch(page: PageRuntime) {
   const stopObserving = () => {
     observer?.disconnect();
     observer = null;
-    clearTimeout(pending);
+    batch.cancel();
   };
 
   page.net.tap(TAP_PATTERNS, response => {
@@ -145,9 +145,17 @@ export function startSearch(page: PageRuntime) {
     const result = resultOf(response.body);
     const search = current();
     if (!result || !search) return;
-    const query = typeof result.query === "string" ? result.query : search.query;
-    const pageNumber = count(result.page) ?? search.page;
-    const key = searchKey(query, search.type, search.sort, pageNumber);
+    // Never infer a late reply's filters from the current route. If Algolia
+    // omits attribution, leave the DOM reader in charge.
+    const query = result.query;
+    const pageNumber = count(result.page);
+    if (query !== search.query || pageNumber !== search.page || typeof result.params !== "string") return;
+    const params = new URLSearchParams(result.params);
+    const tags = (params.get("tags") ?? params.get("tagFilters") ?? "").split(/[^a-z]+/);
+    if (!tags.includes(search.type) || tags.includes(search.type === "story" ? "comment" : "story")) return;
+    const index = result.index ?? response.url.match(/\/indexes\/([^/]+)\/query(?:\?|$)/)?.[1];
+    if (index !== (search.sort === "byDate" ? "Item_production_sort_by_date" : "Item_production")) return;
+    const key = searchKey(search.query, search.type, search.sort, pageNumber);
     const now = Date.now();
     const hits = (result.hits as AlgoliaHit[]).flatMap(raw => {
       const found = raw && typeof raw === "object" ? hitOf(raw, doc, now) : null;
@@ -155,7 +163,7 @@ export function startSearch(page: PageRuntime) {
     });
     const n = count(result.nbHits);
     const pages = count(result.nbPages);
-    const next = pages !== null && pageNumber + 1 < pages ? searchUrl({ ...search, query, page: pageNumber + 1 }) : null;
+    const next = pages !== null && pageNumber + 1 < pages ? searchUrl({ ...search, page: pageNumber + 1 }) : null;
     tapped.add(key);
     stopObserving();
     publish(page, key, hits, {
@@ -188,15 +196,14 @@ export function startSearch(page: PageRuntime) {
     if (key && tapped.has(key)) return;
     readDom();
     if (observer || !doc.body) return;
-    observer = new MutationObserver(() => {
-      clearTimeout(pending);
-      pending = setTimeout(readDom, 250);
-    });
-    observer.observe(doc.body, { childList: true, subtree: true, characterData: true });
+    observer = new MutationObserver(batch.schedule);
+    observer.observe(doc, { childList: true, subtree: true, characterData: true });
   }
 
   page.onDocument(() => {
     clearTimeout(timer);
+    stopObserving();
+    tapped.clear();
     if (!page.net.supported) fallBack();
     else timer = setTimeout(fallBack, TAP_WAIT_MS);
   });

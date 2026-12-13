@@ -202,3 +202,7 @@ Report each step as verified, failed or blocked. Fix a failure in the applet whe
 ## Interaction migration, 2026-12-14
 
 The current development source uses the shared React tap and pull bindings. Existing routes and refresh callbacks remain screen-owned. Type checks, existing tests and local builds pass. Physical interaction checks remain pending. The previous release record uses protocol 3 and SDK 0.0.1.
+
+## Bounded reads
+
+2026-12-14. Use the shared mutation scheduler for HN and search. Reconnect when the layout table changes. Only a response matching the selected query, page, product and ranking can replace the DOM fallback.
