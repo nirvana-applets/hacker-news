@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { useCommand, usePending, useRouter } from "hacklet/sdk/react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCommand, usePending, useRouter, VirtualList } from "hacklet/sdk/react";
 import { ORIGIN, type CommentEntry, type Story } from "../model";
 import { FEEDS, type PagingValue } from "../shared/feeds";
 import { useFeed } from "../ui/data";
@@ -58,8 +58,9 @@ function FeedChips({ chosen, choose }: { chosen: HomeFeed; choose: (feed: HomeFe
     if (!reveal()) frame = requestAnimationFrame(() => { reveal(); measure(); });
     measure();
     nav.addEventListener("scroll", measure, { passive: true });
-    window.addEventListener("resize", measure);
-    return () => { cancelAnimationFrame(frame); nav.removeEventListener("scroll", measure); window.removeEventListener("resize", measure); };
+    const resize = () => { reveal(); measure(); };
+    window.addEventListener("resize", resize);
+    return () => { cancelAnimationFrame(frame); nav.removeEventListener("scroll", measure); window.removeEventListener("resize", resize); };
   }, [chosen]);
   return <nav ref={row} className={more ? "chips head-chips has-more" : "chips head-chips"} aria-label="Feeds">{HOME_FEEDS.map(feed =>
     <button type="button" key={feed.label} className="chip" aria-pressed={feed === chosen}
@@ -103,6 +104,15 @@ export function FeedScreen() {
   const chosen = homeFeedOf(page.url);
   const storyRows = list ? stories.items : [];
   const commentRows = list && storyRows.length === 0 ? comments.items : [];
+  // A single Comments page can contain dozens of long rich-text bodies.
+  // Keep the header and paging button outside the measured window.
+  const byId = useMemo(() => new Map(comments.items.map(entry => [entry.id, entry])), [comments.items]);
+  const commentKeys = useMemo(() => [...byId.keys()], [byId]);
+  const renderComment = useCallback((id: string) => {
+    const entry = byId.get(id);
+    return entry ? <CommentRow head entry={entry} storyId={entry.onStory?.id ?? entry.id}
+      signedIn={signedIn} onLink={open} /> : null;
+  }, [byId, signedIn, open]);
   const { busy, failed: refreshFailed, retry } = useRefresh(page);
   const partial = list && (stories.status === "error" || comments.status === "error");
   // Empty only once both lists have read this page: a comments page has no stories, and its
@@ -132,8 +142,8 @@ export function FeedScreen() {
         {view === "empty" && <EmptyNotice title="Nothing here yet"><p>This list is empty on Hacker News.</p></EmptyNotice>}
         {view === "content" && <div className={fadeIn ? "reveal" : undefined}>
           {storyRows.map(story => <StoryRow key={story.id} story={story} signedIn={signedIn} />)}
-          {commentRows.map(entry => <CommentRow key={entry.id} head entry={entry} storyId={entry.onStory?.id ?? entry.id}
-            signedIn={signedIn} onLink={open} />)}
+          {commentRows.length > 0 && <VirtualList id={`comments:${key}`} keys={commentKeys}
+            estimateHeight={250} renderItem={renderComment} />}
           {more && <div className="more">
             <button type="button" className="button secondary" disabled={loadingMore || page.stale} aria-busy={loadingMore} onClick={next}>
               {loadingMore ? <><span className="spinner" aria-hidden="true" /> Loading more</> : "More"}

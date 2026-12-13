@@ -228,3 +228,5 @@ If the submission form has no account name, retain the local draft without filli
 ## Ordered feeds and action recovery
 
 Remount feedback on account changes. Bind votes, submissions and sign-out to their original receipt. An uncertain vote offers an explicit check before another attempt.
+
+The Comments feed uses a measured window for rich-text rows. Resizing the header reveals its selected chip.
