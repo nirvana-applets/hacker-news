@@ -198,3 +198,7 @@ Verify on the phone with the current Hacklet debug build (`android/gradlew -p an
 6. Regression. Home chips, a thread with Back keeping the scroll, Search with a filter, Saved with the service stopped, and the Post form's leave guard.
 
 Report each step as verified, failed or blocked. Fix a failure in the applet when the applet's code causes it; describe a platform failure with a sanitized reproduction instead of working around it in the applet.
+
+## Interaction migration, 2026-12-14
+
+The current development source uses the shared React tap and pull bindings. Existing routes and refresh callbacks remain screen-owned. Type checks, existing tests and local builds pass. Physical interaction checks remain pending. The previous release record uses protocol 3 and SDK 0.0.1.

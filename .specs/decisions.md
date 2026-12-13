@@ -214,3 +214,7 @@
 - Date and origin: 2026-12-11. The developer found the ember gradient frame around every applet icon odd and asked for it to go.
 - Choice and rationale: `shell.icon` is [assets/icon.png](../assets/icon.png), 512 × 512 and opaque: Y Combinator's favicon tile filling the whole square, its own tile color (#FF6600) to the edges, the glyph at the same size relative to the tile as before. Genesis rounds and masks the icon itself, so the art carries no frame, corner or shadow of its own.
 - Evidence and supersession: [icon](../assets/icon.png). Supersedes decision-0023.
+
+## decision-0036: Shared gesture handling
+
+2026-12-14. The owner requested smoother interactions while data arrives. Use the SDK for tap identity, press feedback, cancellation and pull thresholds. Keep the screen's own refresh operation, indicator and navigation. A second finger, nested button or cancelled drag must never activate a row. Check on a physical phone before release.
