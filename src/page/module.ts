@@ -44,13 +44,38 @@ export default definePageModule({
     signedOut: value(doc => accountEvidence(doc) === false),
   },
   commands: {
-    setVoted: ({ document }, args) => setVoted(document, args),
+    setVoted: ({ document }, args) => {
+      const account = args?.account;
+      const same = () => typeof account === "string" && accountEvidence(document) === account;
+      const result = setVoted(document, args);
+      if (!("steps" in result)) return result;
+      const id = (args.voted ? "up_" : "un_") + args.id;
+      const link = document.getElementById(id);
+      return {
+        ...result,
+        guard: (target: Element | null) => same() && !!link && target === link &&
+          link.isConnected && document.querySelectorAll('[id="' + id + '"]').length === 1 &&
+          !link.classList.contains("nosee") && (link as HTMLAnchorElement).origin === ORIGIN &&
+          (link as HTMLAnchorElement).pathname === "/vote" &&
+          new URL((link as HTMLAnchorElement).href).searchParams.get("id") === args.id &&
+          new URL((link as HTMLAnchorElement).href).searchParams.get("how") === (args.voted ? "up" : "un"),
+      };
+    },
     loadMore: () => loadMore(),
     showRest: ({ document }, args) => showRest(document, args),
     showCommentForm: ({ document }) => showCommentForm(document),
     showComment: ({ document }, args) => showComment(document, args),
     setField: ({ document }, args) => setField(document, args),
-    submit: ({ document }) => submit(document),
+    submit: ({ document }, args) => {
+      const form = document.querySelector<HTMLFormElement>("form[action='/r']");
+      if (args === undefined) return submit(document);
+      if (!form || !args?.title) throw new Error("No pending submission");
+      const matches = () => form.isConnected && document.location.origin === ORIGIN &&
+        (["title", "url", "text"] as const).every(name =>
+          (form.elements.namedItem(name) as HTMLInputElement | null)?.value === args[name]);
+      if (!matches()) throw new Error("The form changed");
+      return { ...submit(document), guard: matches };
+    },
     signOut: ({ document }) => signOut(document),
   },
 });

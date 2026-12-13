@@ -206,3 +206,7 @@ The current development source uses the shared React tap and pull bindings. Exis
 ## Bounded reads
 
 2026-12-14. Use the shared mutation scheduler for HN and search. Reconnect when the layout table changes. Only a response matching the selected query, page, product and ranking can replace the DOM fallback.
+
+## Action evidence
+
+2026-12-14. Preserve the draft when a destination cannot prove authorship. Require a matching live account and exact item before a vote. A changed arrow alone does not confirm a server write.

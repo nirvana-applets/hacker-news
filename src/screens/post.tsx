@@ -59,7 +59,7 @@ export function PostScreen() {
     setNeedsAccount(false);
     const outcome: PostOutcome = await sendPost(hacklet, data, draft);
     switch (outcome.kind) {
-      case "accepted": data.draft.clear(); setSent("accepted"); break;
+      case "accepted": if (data.draft.getSnapshot() === draft) data.draft.clear(); setSent("accepted"); break;
       case "unknown": setSent("unknown"); break;
       case "rejected":
         if (outcome.error) setRefused(outcome.error);
@@ -85,12 +85,18 @@ export function PostScreen() {
       <Notice title={sent === "accepted" ? "Submitted to Hacker News" : "Check Hacker News"} role="status">
         <p>{sent === "accepted"
           ? "New posts appear under New. Hacker News may point you to an existing discussion of the same link."
-          : "Hacker News went to another page, so the app can't tell whether the post went through. Your draft is kept."}</p>
+          : "Check Hacker News before submitting again. Your draft is kept."}</p>
         <div className="row-buttons">
           <button type="button" className="button" onClick={() => open(`${ORIGIN}/newest`)}>See New</button>
           {sent === "accepted"
             ? <button type="button" className="button secondary" onClick={reset}>Post another</button>
-            : <button type="button" className="button secondary" onClick={() => setSent(null)}>Try again</button>}
+            : <button type="button" className="button secondary" onClick={() => void run(async () => {
+              if (session) {
+                const entries = await hacklet.actions.lookup(session.name, "submit");
+                for (const entry of entries) if (entry.state === "unknown") await entry.consume();
+              }
+              setSent(null);
+            })}>I checked, edit draft</button>}
         </div>
       </Notice>
     </div>

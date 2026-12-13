@@ -2,7 +2,7 @@ import type { ContextHandle, Hacklet } from "hacklet/sdk";
 import type { FeedStore } from "hacklet/sdk/data";
 import { ORIGIN, type SubmitForm } from "../model.ts";
 import { whenScreen } from "../routes.ts";
-import { FEEDS, pageKey } from "../shared/feeds.ts";
+import { FEEDS, pageKey, type ItemValue } from "../shared/feeds.ts";
 import { CONTEXT, type AppData } from "./index.ts";
 import type { DraftValue } from "./draft.ts";
 
@@ -72,7 +72,7 @@ async function restore(page: ContextHandle, prior: string, start: number) {
       await page.back(steps);
       if (path) await page.wait({ url: { pattern: path } }, LOAD_MS).catch(() => {});
     }
-    if (page.state.url !== prior) await page.navigate(prior, { mode: "replace" });
+    // A later navigation belongs to the reader. Never replace it after waiting for Back.
   } catch (error) {
     console.warn("Hacker News: Post could not return the page it used", error);
   }
@@ -90,13 +90,15 @@ export async function sendPost(hacklet: Hacklet, data: AppData, draft: DraftValu
   const prior = page.state.url;
   const start = page.state.index;
   try {
-    return await post(page, data, draft);
+    return await post(page, data, draft, hacklet.actions);
+  } catch {
+    return { kind: "unknown" };
   } finally {
-    await restore(page, prior, start);
+    if (["/submit", "/r"].includes(pathOf(page.state.url) ?? "")) await restore(page, prior, start);
   }
 }
 
-async function post(page: ContextHandle, data: AppData, draft: DraftValue): Promise<PostOutcome> {
+async function post(page: ContextHandle, data: AppData, draft: DraftValue, dataReceipts: Hacklet["actions"]): Promise<PostOutcome> {
   try {
     const path = pathOf(page.state.url);
     if (path !== "/submit" && path !== "/r") {
@@ -113,8 +115,32 @@ async function post(page: ContextHandle, data: AppData, draft: DraftValue): Prom
     const result = await page.invoke("setField", { name, value });
     if (result.outcome !== "observed") return /no .* field/.test(result.message ?? "") ? { kind: "signed-out" } : { kind: "failed" };
   }
-  const result = await page.invoke("submit", undefined, { navigates: true, expect: SUBMITTED });
-  if (result.outcome === "observed") return { kind: "accepted" };
+  const account = data.session.getSnapshot().value;
+  if (!account) return { kind: "signed-out" };
+  const key = "submit";
+  const previous = await dataReceipts.lookup(account.name, key);
+  if (previous.some(entry => entry.state === "unknown" || entry.state === "dispatching")) return { kind: "unknown" };
+  const grant = await dataReceipts.begin(account.name, key, true);
+  const result = await page.invoke("submit", { title: draft.title.trim(), url: draft.url.trim(), text: draft.text },
+    { navigates: true, expect: SUBMITTED });
+  if (result.outcome === "observed") {
+    const destination = page.state.url;
+    const item = pathOf(destination) === "/item" ? pageKey(destination) : null;
+    const value = item ? await published(data.feed<never, ItemValue>(FEEDS.item, item), MESSAGE_WAIT_MS) : null;
+    const story = value?.head?.story;
+    if (story && story.submitter === account.name && story.title === draft.title.trim() &&
+        (story.articleUrl ?? "") === draft.url.trim() && destination === page.state.url &&
+        new URL(destination).searchParams.get("id") === story.id) {
+      const receipt = await grant.finish("confirm");
+      await receipt.consume();
+      return { kind: "accepted" };
+    }
+    await grant.finish("unknown");
+    return { kind: "unknown" };
+  }
+  const rejected = result.code === "REJECTED" || result.outcome === "failed" || result.outcome === "cancelled";
+  const receipt = await grant.finish(rejected ? "reject" : "unknown");
+  if (rejected) await receipt.consume();
   if (result.code === "REJECTED") {
     // HN's message, read before the context leaves HN's form again.
     const key = pageKey(page.state.url);
@@ -135,8 +161,8 @@ export async function signOut(hacklet: Hacklet): Promise<boolean> {
   const expect = { read: { reader: "signedOut" } };
   const attempt = async () => {
     const result = await page.invoke("signOut", undefined, { expect });
-    if (result.outcome === "observed" || result.code === "CONTEXT_REPLACED") return true;
-    if (result.outcome === "unknown") {
+    if (result.outcome === "observed") return true;
+    if (result.outcome === "unknown" || result.code === "CONTEXT_REPLACED") {
       return page.wait({ read: { reader: "signedOut" } }, SIGNED_OUT_WAIT_MS).then(() => true, () => false);
     }
     return null;

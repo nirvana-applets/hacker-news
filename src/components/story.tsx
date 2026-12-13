@@ -1,5 +1,6 @@
+import { useData } from "../ui/data";
 import { memo, type CSSProperties } from "react";
-import { useCommand, usePending, useRouter, type PendingInput } from "hacklet/sdk/react";
+import { useHacklet, useCommand, usePending, useRouter, type PendingInput } from "hacklet/sdk/react";
 import { snapshotOf, useIsSaved } from "../library";
 import { itemUrl, ORIGIN, userUrl, type CommentEntry, type Story } from "../model";
 import { useToast } from "../ui/feedback";
@@ -18,7 +19,7 @@ export function invoked<A>(input: PendingInput, command: string): A | undefined 
   return input.op === "invoke" && input.args.command === command ? input.args.args as A : undefined;
 }
 
-interface VoteArgs { id: string; voted: boolean }
+interface VoteArgs { account: string; id: string; voted: boolean }
 
 /**
  * The vote an item shows and a way to change it. A pending `setVoted` call shows its target
@@ -31,11 +32,36 @@ function useVote(id: string, voted: boolean) {
   const { show } = useToast();
   const call = [...pending].reverse().map(input => invoked<VoteArgs>(input, "setVoted")).find(args => args?.id === id);
   const shown = call ? call.voted : voted;
-  const toggle = () => {
-    void setVoted({ id, voted: !shown }).then(result => {
-      if (result.outcome === "failed") show({ text: "The vote didn't go through. Try again." });
-      else if (result.outcome === "unknown") show({ text: "Hacker News didn't confirm the vote. Check it on the page." });
-    }, () => show({ text: "The vote didn't go through. Try again." }));
+  const data = useData();
+  const hacklet = useHacklet();
+  const toggle = async () => {
+    const session = data.session.getSnapshot();
+    if (!session.value || session.status !== "ready") {
+      show({ text: "Refresh Hacker News to verify the current account." });
+      return;
+    }
+    const account = session.value.name;
+    const key = "vote:" + id;
+    const uncertain = () => show({ text: "Check your vote on Hacker News. The page has not confirmed it." });
+    try {
+      const previous = await hacklet.actions.lookup(account, key);
+      if (previous.some(entry => entry.state === "dispatching")) return uncertain();
+      const unknown = previous.filter(entry => entry.state === "unknown");
+      if (unknown.length) {
+        show({ text: "Verify the last vote on Hacker News before voting again.", action: {
+          label: "I checked", run: async () => { for (const entry of unknown) await entry.consume(); },
+        } });
+        return;
+      }
+      const grant = await hacklet.actions.begin(account, key, !shown);
+      const result = await setVoted({ account, id, voted: !shown });
+      // HN changes the arrow optimistically. Only a pre-existing value is a no-op.
+      const verdict = result.noop ? "confirm" : result.outcome === "failed" || result.outcome === "cancelled" ? "reject" : "unknown";
+      const receipt = await grant.finish(verdict);
+      if (verdict === "unknown") return uncertain();
+      if (verdict === "reject") show({ text: "Hacker News could not apply this vote." });
+      await receipt.consume();
+    } catch { uncertain(); }
   };
   return { shown, busy: call !== undefined, toggle };
 }
