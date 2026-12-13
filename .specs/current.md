@@ -220,3 +220,7 @@ If the submission form has no account name, retain the local draft without filli
 ## Submission evidence and sign-out
 
 2026-12-14. Invalidate watches and old actions on account changes. Sign out only once from a verified account. Keep the draft after redirects that could indicate an existing story. Show recovered confirmations separately.
+
+## Command admission and receipt lookup
+
+2026-12-14. Check pending submission results before navigation. Require the active account at command entry and again before each effect.

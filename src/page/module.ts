@@ -43,6 +43,11 @@ export default definePageModule({
     account: value(accountEvidence),
     signedOut: value(doc => accountEvidence(doc) === false),
   },
+  allowCommand(doc, name, args) {
+    if (!["setField", "setVoted", "submit", "signOut"].includes(name)) return true;
+    const owner = (args as { account?: unknown } | null)?.account;
+    return typeof owner === "string" && owner.length > 0 && accountEvidence(doc) === owner;
+  },
   commands: {
     setVoted: ({ document }, args) => {
       const account = args?.account;

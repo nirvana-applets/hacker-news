@@ -107,23 +107,9 @@ async function post(page: ContextHandle, data: AppData, draft: DraftValue, dataR
     const current = data.session.getSnapshot().value;
     return data.epoch.getSnapshot() === epoch && !!current && current.name === owner;
   };
-  try {
-    const path = pathOf(page.state.url);
-    if (path !== "/submit" && path !== "/r") {
-      await page.navigate(`${ORIGIN}/submit`);
-      await page.wait({ url: { pattern: "/submit" } }, LOAD_MS);
-    }
-    // Ready on HN's form, and on the sign-in page HN serves instead while signed out.
-    await page.wait({ read: { reader: "ready.submit" } }, LOAD_MS);
-    if (await page.read<boolean>({ reader: "signedOut" })) return { kind: "signed-out" };
-  } catch {
-    return { kind: "failed" };
-  }
-  if (!sameOwner()) return { kind: "unverified" };
-  const identity = await page.read<string | false | null>({ reader: "account" });
-  if (identity !== owner) return { kind: "unverified" };
   const key = "submit";
   const previous = await dataReceipts.lookup(owner, key);
+  if (!sameOwner()) return { kind: "unverified" };
   const uncertain = (receipt: { consume(): Promise<unknown> }): PostOutcome => ({
     kind: "unknown",
     acknowledge: async () => {
@@ -140,6 +126,21 @@ async function post(page: ContextHandle, data: AppData, draft: DraftValue, dataR
     },
   };
   if (unresolved) return unresolved.state === "dispatching" ? { kind: "unknown" } : uncertain(unresolved);
+  try {
+    const path = pathOf(page.state.url);
+    if (path !== "/submit" && path !== "/r") {
+      await page.navigate(`${ORIGIN}/submit`);
+      await page.wait({ url: { pattern: "/submit" } }, LOAD_MS);
+    }
+    // Ready on HN's form, and on the sign-in page HN serves instead while signed out.
+    await page.wait({ read: { reader: "ready.submit" } }, LOAD_MS);
+    if (await page.read<boolean>({ reader: "signedOut" })) return { kind: "signed-out" };
+  } catch {
+    return { kind: "failed" };
+  }
+  if (!sameOwner()) return { kind: "unverified" };
+  const identity = await page.read<string | false | null>({ reader: "account" });
+  if (identity !== owner) return { kind: "unverified" };
   for (const [name, value] of [["title", draft.title.trim()], ["url", draft.url.trim()], ["text", draft.text]] as const) {
     if (!sameOwner()) return { kind: "unverified" };
     const result = await page.invoke("setField", { name, value, account: owner });
