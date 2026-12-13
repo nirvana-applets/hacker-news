@@ -39,6 +39,7 @@ export function PostScreen() {
   const { navigate, setLeaveGuard } = useRouter();
   const open = useOpenUrl();
   const [busy, run] = useBusy();
+  const [handoff, setHandoff] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
   const [needsAccount, setNeedsAccount] = useState(false);
@@ -54,12 +55,21 @@ export function PostScreen() {
   const ready = title.trim() !== "" && title.trim().length <= TITLE_LIMIT && !urlProblem && !busy;
 
   const post = () => void run(async () => {
+    setHandoff(false);
     setProblem(null);
     setRefused(null);
     setNeedsAccount(false);
     const outcome: PostOutcome = await sendPost(hacklet, data, draft);
     switch (outcome.kind) {
-      case "accepted": if (data.draft.getSnapshot() === draft) data.draft.clear(); setSent("accepted"); break;
+      case "accepted":
+        if (data.draft.getSnapshot() === draft) data.draft.clear();
+        setSent("accepted");
+        void outcome.consume().catch(() => {});
+        break;
+      case "unverified":
+        setHandoff(true);
+        setProblem("The form doesn’t show your account. Your draft is here. Check the account and post on Hacker News.");
+        break;
       case "unknown": setSent("unknown"); break;
       case "rejected":
         if (outcome.error) setRefused(outcome.error);
@@ -93,7 +103,7 @@ export function PostScreen() {
             : <button type="button" className="button secondary" onClick={() => void run(async () => {
               if (session) {
                 const entries = await hacklet.actions.lookup(session.name, "submit");
-                for (const entry of entries) if (entry.state === "unknown") await entry.consume();
+                for (const entry of entries) if (entry.state !== "dispatching") await entry.consume();
               }
               setSent(null);
             })}>I checked, edit draft</button>}
@@ -125,6 +135,12 @@ export function PostScreen() {
         </label>
         <p className="meta">Leave the URL blank to ask a question. With a URL, the text appears as the first comment.</p>
         {problem && <InlineError>{problem}</InlineError>}
+        {handoff && <button type="button" className="button" onClick={() => void run(async () => {
+          const page = hacklet.context(CONTEXT);
+          await page.navigate(ORIGIN + "/submit");
+          await page.wait({ url: { pattern: "/submit" } }, 15000);
+          hacklet.website.show(CONTEXT);
+        })}>Open Hacker News form <WebsiteCue /></button>}
         <div className="form-actions">
           {signedOut ? <button type="button" className="button" onClick={signIn}>Sign in to post <WebsiteCue /></button>
             : <button type="submit" className="button" disabled={!ready} aria-busy={busy}>

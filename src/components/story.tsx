@@ -1,5 +1,5 @@
 import { useData } from "../ui/data";
-import { memo, type CSSProperties } from "react";
+import { memo, useRef, useState, type CSSProperties } from "react";
 import { useHacklet, useCommand, usePending, useRouter, type PendingInput } from "hacklet/sdk/react";
 import { snapshotOf, useIsSaved } from "../library";
 import { itemUrl, ORIGIN, userUrl, type CommentEntry, type Story } from "../model";
@@ -31,7 +31,9 @@ function useVote(id: string, voted: boolean) {
   const setVoted = useCommand<VoteArgs>("setVoted");
   const { show } = useToast();
   const call = [...pending].reverse().map(input => invoked<VoteArgs>(input, "setVoted")).find(args => args?.id === id);
-  const shown = call ? call.voted : voted;
+  const lock = useRef<string | null>(null);
+  const [wish, setWish] = useState<VoteArgs | null>(null);
+  const shown = wish?.id === id ? wish.voted : call ? call.voted : voted;
   const data = useData();
   const hacklet = useHacklet();
   const toggle = async () => {
@@ -41,6 +43,9 @@ function useVote(id: string, voted: boolean) {
       return;
     }
     const account = session.value.name;
+    if (lock.current === id) return;
+    lock.current = id;
+    setWish({ id, account, voted: !shown });
     const key = "vote:" + id;
     const uncertain = () => show({ text: "Check your vote on Hacker News. The page has not confirmed it." });
     try {
@@ -62,8 +67,11 @@ function useVote(id: string, voted: boolean) {
       if (verdict === "reject") show({ text: "Hacker News could not apply this vote." });
       await receipt.consume();
     } catch { uncertain(); }
+    finally {
+      if (lock.current === id) { lock.current = null; setWish(null); }
+    }
   };
-  return { shown, busy: call !== undefined, toggle };
+  return { shown, busy: wish?.id === id || call !== undefined, toggle };
 }
 
 type Vote = ReturnType<typeof useVote>;

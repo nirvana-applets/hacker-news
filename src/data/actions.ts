@@ -27,7 +27,8 @@ const pathOf = (url: string | undefined) => {
 };
 
 export type PostOutcome =
-  | { kind: "accepted" }
+  | { kind: "accepted"; consume: () => Promise<unknown> }
+  | { kind: "unverified" }
   | { kind: "unknown" }
   /** HN showed its form again, with its message when it gave one. */
   | { kind: "rejected"; error: string | null }
@@ -111,18 +112,20 @@ async function post(page: ContextHandle, data: AppData, draft: DraftValue, dataR
   } catch {
     return { kind: "failed" };
   }
-  for (const [name, value] of [["title", draft.title.trim()], ["url", draft.url.trim()], ["text", draft.text]] as const) {
-    const result = await page.invoke("setField", { name, value });
-    if (result.outcome !== "observed") return /no .* field/.test(result.message ?? "") ? { kind: "signed-out" } : { kind: "failed" };
-  }
   const account = data.session.getSnapshot().value;
   if (!account) return { kind: "signed-out" };
+  const identity = await page.read<string | false | null>({ reader: "account" });
+  if (identity !== account.name) return { kind: "unverified" };
   const key = "submit";
   const previous = await dataReceipts.lookup(account.name, key);
-  if (previous.some(entry => entry.state === "unknown" || entry.state === "dispatching")) return { kind: "unknown" };
+  if (previous.some(entry => entry.state !== "rejected")) return { kind: "unknown" };
+  for (const [name, value] of [["title", draft.title.trim()], ["url", draft.url.trim()], ["text", draft.text]] as const) {
+    const result = await page.invoke("setField", { name, value, account: account.name });
+    if (result.outcome !== "observed") return /no .* field/.test(result.message ?? "") ? { kind: "signed-out" } : { kind: "failed" };
+  }
   const grant = await dataReceipts.begin(account.name, key, true);
-  const result = await page.invoke("submit", { title: draft.title.trim(), url: draft.url.trim(), text: draft.text },
-    { navigates: true, expect: SUBMITTED });
+  const result = await page.invoke("submit", { account: account.name, title: draft.title.trim(), url: draft.url.trim(), text: draft.text },
+    { navigates: true, expect: SUBMITTED }).catch(() => ({ outcome: "unknown" as const, code: undefined }));
   if (result.outcome === "observed") {
     const destination = page.state.url;
     const item = pathOf(destination) === "/item" ? pageKey(destination) : null;
@@ -132,8 +135,7 @@ async function post(page: ContextHandle, data: AppData, draft: DraftValue, dataR
         (story.articleUrl ?? "") === draft.url.trim() && destination === page.state.url &&
         new URL(destination).searchParams.get("id") === story.id) {
       const receipt = await grant.finish("confirm");
-      await receipt.consume();
-      return { kind: "accepted" };
+      return { kind: "accepted", consume: receipt.consume };
     }
     await grant.finish("unknown");
     return { kind: "unknown" };

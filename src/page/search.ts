@@ -133,6 +133,7 @@ export function startSearch(page: PageRuntime) {
     const search = current();
     return search ? searchKey(search.query, search.type, search.sort, search.page) : null;
   };
+  const documentKey = currentKey();
   /** Responses come through the tap, so the drawn page is no longer read. */
   const stopObserving = () => {
     observer?.disconnect();
@@ -175,7 +176,11 @@ export function startSearch(page: PageRuntime) {
   /** Reads the drawn results of the search in the URL, unless a response already filled it. */
   function readDom() {
     const key = currentKey();
-    if (!key || tapped.has(key)) return;
+    if (!key || tapped.has(key) || key !== documentKey) return;
+    // A same-document transition can leave old markup in place. Only trust
+    // a fresh document for the original key, with a matching visible input.
+    const input = doc.querySelector<HTMLInputElement>(".SearchInput input, input.SearchInput, input[type=search]");
+    if (input && input.value.trim() !== current()?.query.trim()) return;
     const shows = doc.querySelector(".SearchResults article.Story, .SearchResults .NoResults");
     if (!shows) return;
     const hits = [...doc.querySelectorAll(".SearchResults article.Story")].flatMap(article => {

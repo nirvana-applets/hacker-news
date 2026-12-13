@@ -12,14 +12,8 @@ export { shownParts };
 /** The applet has one website context; every feed comes from its page. */
 export const CONTEXT = "primary";
 
-/**
- * Keyed feeds whose watches persist, so the last copy shows at once on the next start: only the
- * first page of each Home feed, plus the session. Threads, profiles and other lists reload; the
- * host bounds what persists (per applet, least recently used first, and by age).
- */
-const PERSISTED = new Set<string>([FEEDS.stories, FEEDS.comments, FEEDS.paging]);
-const PERSISTED_KEYS = new Set<string>(["/", "/news", "/newest", "/front", "/newcomments", "/ask", "/show", "/jobs"]);
-
+// Story rows include account-specific voting state. Read them again on a
+// cold start until the runtime can prove the cached account before delivery.
 /**
  * The host's watches the app holds outside the keyed stores: the session, the router's account
  * and ready watches (two while a handover runs), and one spare.
@@ -40,7 +34,7 @@ export interface AppData {
   feed<R = unknown, V = unknown>(name: string, key: string): FeedStore<R, V>;
   /** Closes the store of a keyed feed, so the next `feed` call opens a new watch: Retry for one feed. */
   reopen(name: string, key: string): void;
-  /** The account HN's top bar showed last, or false while signed out; persisted. */
+  /** The account HN's top bar showed last, or false while signed out. */
   session: FeedStore<never, SessionValue>;
   /** The Post draft, held in the applet until it is sent. */
   draft: Draft;
@@ -81,7 +75,7 @@ export function createAppData(hacklet: Hacklet): AppData {
     learning.delete(id);
     store.close();
   };
-  const session = feedStore<never, SessionValue>(context, FEEDS.session, { persist: true, scheduler });
+  const session = feedStore<never, SessionValue>(context, FEEDS.session, { scheduler });
   const draft = createDraft();
 
   // The account the data in the stores belongs to: the kept session at first, then what HN shows.
@@ -112,7 +106,7 @@ export function createAppData(hacklet: Hacklet): AppData {
       let store = open.get(id);
       if (store) open.delete(id);
       else {
-        store = feedStore<R, V>(context, name, { key, id, persist: PERSISTED.has(name) && PERSISTED_KEYS.has(key), scheduler });
+        store = feedStore<R, V>(context, name, { key, id, scheduler });
         learn(id, name, store);
       }
       open.set(id, store);

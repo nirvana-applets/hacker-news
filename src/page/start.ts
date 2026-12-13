@@ -5,13 +5,12 @@ import { publishHn } from "./hn.ts";
 import { startSearch } from "./search.ts";
 
 /**
- * The feed readers. List pages persist, so Home shows its last stories at once on the next start;
- * the others are read again from the page each time.
+ * Read fresh rows for each account, including on cold start.
  */
 export const feedReaders = {
-  [FEEDS.stories]: feed({ keyed: true, persist: true }),
-  [FEEDS.comments]: feed({ keyed: true, persist: true }),
-  [FEEDS.paging]: feed({ shape: "value", keyed: true, persist: true }),
+  [FEEDS.stories]: feed({ keyed: true }),
+  [FEEDS.comments]: feed({ keyed: true }),
+  [FEEDS.paging]: feed({ shape: "value", keyed: true }),
   [FEEDS.item]: feed({ shape: "value", keyed: true }),
   [FEEDS.thread]: feed({ keyed: true, max: THREAD_MAX }),
   [FEEDS.profile]: feed({ shape: "value", keyed: true }),
@@ -19,7 +18,7 @@ export const feedReaders = {
   [FEEDS.form]: feed({ shape: "value", keyed: true }),
   [FEEDS.hits]: feed({ keyed: true }),
   [FEEDS.results]: feed({ shape: "value", keyed: true }),
-  [FEEDS.session]: feed({ shape: "value", persist: true }),
+  [FEEDS.session]: feed({ shape: "value" }),
 };
 
 /**
