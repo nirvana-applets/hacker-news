@@ -1,3 +1,4 @@
+import { ORIGIN } from "../model.ts";
 import type { Hacklet } from "hacklet/sdk";
 import { createScheduler, feedStore, type FeedSnapshot, type FeedStore, type Store } from "hacklet/sdk/data";
 import { FEEDS, watchId, type SearchHit, type SessionValue, type Story } from "../shared/feeds.ts";
@@ -106,7 +107,11 @@ export function createAppData(hacklet: Hacklet): AppData {
     shownParts.clear();
     forgetStories();
     // Drops the copies Hacklet and the watches kept of the last account's pages, the persisted ones too.
-    context.forget({ keepInputs: true });
+    context.forget({ retireSource: true });
+    // A new document cannot keep vote arrows or late responses of the old session.
+    void context.navigate(ORIGIN + "/news", { mode: "replace" }).catch(() => {
+      // Remain unbound until the next successful navigation.
+    });
     epoch += 1;
     publishVotes(new Map());
     for (const listener of epochListeners) listener();

@@ -80,6 +80,13 @@ export default definePageModule({
       if (!matches()) throw new Error("The form changed");
       return { ...submit(document), guard: matches };
     },
-    signOut: ({ document }) => signOut(document),
+    signOut: ({ document }, args) => {
+      const result = signOut(document);
+      if (!("steps" in result) || args === undefined) return result;
+      const link = document.querySelector("a#logout");
+      return { ...result, guard: (target: Element | null) => !!link && target === link && link.isConnected &&
+        document.querySelectorAll("a#logout").length === 1 && typeof args.account === "string" &&
+        accountEvidence(document) === args.account };
+    },
   },
 });

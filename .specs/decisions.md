@@ -230,3 +230,7 @@
 ## Account changes during actions
 
 2026-12-14. Keep a separate draft per account and for guests. Preserve unassigned legacy drafts without displaying them. Keep receipts when deletion fails and acknowledge only the displayed submission. All copies of an item share one pending vote.
+
+## Submission evidence and sign-out
+
+2026-12-14. Invalidate watches and old actions on account changes. Sign out only once from a verified account. Keep the draft after redirects that could indicate an existing story. Show recovered confirmations separately.

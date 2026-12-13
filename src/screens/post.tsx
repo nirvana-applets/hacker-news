@@ -10,7 +10,7 @@ import { PageScroller, ScreenHead, useOpenUrl } from "../ui/frame";
 import { Notice, WebsiteCue } from "../ui/states";
 import { useData } from "../ui/data";
 
-type Sent = "accepted" | Extract<PostOutcome, { kind: "unknown" }> | null;
+type Sent = Extract<PostOutcome, { kind: "unknown" | "previous-confirmation" }> | null;
 
 /**
  * HN's login page for Post. It replaces the page the context showed and returns to it, so HN never
@@ -68,14 +68,7 @@ function PostForm() {
     const outcome: PostOutcome = await sendPost(hacklet, data, draft);
     if (epoch !== data.epoch.getSnapshot()) return;
     switch (outcome.kind) {
-      case "accepted":
-        if (data.draft.getSnapshot() === draft && data.draft.clear()) {
-          void outcome.consume().catch(() => {});
-        } else {
-          setProblem("Submitted. The draft could not be cleared. Check Hacker News before posting again.");
-        }
-        setSent("accepted");
-        break;
+      case "previous-confirmation": setSent(outcome); break;
       case "unverified":
         setHandoff(true);
         setProblem("The form doesn’t show your account. Your draft is here. Check the account and post on Hacker News.");
@@ -106,21 +99,19 @@ function PostForm() {
   if (sent) return <>
     {head}
     <div className="screen">
-      <Notice title={sent === "accepted" ? "Submitted to Hacker News" : "Check Hacker News"} role="status">
-        <p>{sent === "accepted"
-          ? "New posts appear under New. Hacker News may point you to an existing discussion of the same link."
+      <Notice title={sent.kind === "previous-confirmation" ? "Previous submission confirmed" : "Check Hacker News"} role="status">
+        <p>{sent.kind === "previous-confirmation"
+          ? "This receipt belongs to an earlier submission. Your current draft is unchanged."
           : "Check Hacker News before submitting again. Your draft is kept."}</p>
         {problem && <InlineError>{problem}</InlineError>}
         <div className="row-buttons">
           <button type="button" className="button" onClick={() => open(`${ORIGIN}/newest`)}>See New</button>
-          {sent === "accepted"
-            ? <button type="button" className="button secondary" onClick={reset}>Post another</button>
-            : <button type="button" className="button secondary" onClick={() => void run(async () => {
+          <button type="button" className="button secondary" onClick={() => void run(async () => {
               try {
                 await sent.acknowledge?.();
                 setSent(null);
               } catch { setProblem("Couldn’t update this submission. Check the account and try again."); }
-            })}>I checked, edit draft</button>}
+            })}>I checked, edit draft</button>
         </div>
       </Notice>
     </div>

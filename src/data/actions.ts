@@ -2,7 +2,7 @@ import type { ContextHandle, Hacklet } from "hacklet/sdk";
 import type { FeedStore } from "hacklet/sdk/data";
 import { ORIGIN, type SubmitForm } from "../model.ts";
 import { whenScreen } from "../routes.ts";
-import { FEEDS, pageKey, type ItemValue } from "../shared/feeds.ts";
+import { FEEDS, pageKey } from "../shared/feeds.ts";
 import { CONTEXT, type AppData } from "./index.ts";
 import type { DraftValue } from "./draft.ts";
 
@@ -12,8 +12,7 @@ const LOAD_MS = 15_000;
 const SIGNED_OUT_WAIT_MS = 5_000;
 
 /**
- * HN decides a submission: the new story, the list of new stories or an existing discussion of
- * the same link mean it took the post; its form again means it refused it.
+ * A destination ends the navigation wait. Only explicit site evidence can settle a submission.
  */
 const SUBMITTED = { url: [...whenScreen("item"), ...whenScreen("feed")], notUrl: whenScreen("post") };
 
@@ -27,7 +26,7 @@ const pathOf = (url: string | undefined) => {
 };
 
 export type PostOutcome =
-  | { kind: "accepted"; consume: () => Promise<unknown> }
+  | { kind: "previous-confirmation"; acknowledge: () => Promise<unknown> }
   | { kind: "unverified" }
   | { kind: "unknown"; acknowledge?: () => Promise<unknown> }
   /** HN showed its form again, with its message when it gave one. */
@@ -133,6 +132,13 @@ async function post(page: ContextHandle, data: AppData, draft: DraftValue, dataR
     },
   });
   const unresolved = previous.find(entry => entry.state !== "rejected" && entry.state !== "superseded");
+  if (unresolved?.state === "confirmed") return {
+    kind: "previous-confirmation",
+    acknowledge: async () => {
+      if (!sameOwner()) throw new Error("Account changed");
+      await unresolved.consume();
+    },
+  };
   if (unresolved) return unresolved.state === "dispatching" ? { kind: "unknown" } : uncertain(unresolved);
   for (const [name, value] of [["title", draft.title.trim()], ["url", draft.url.trim()], ["text", draft.text]] as const) {
     if (!sameOwner()) return { kind: "unverified" };
@@ -148,16 +154,8 @@ async function post(page: ContextHandle, data: AppData, draft: DraftValue, dataR
   const result = await page.invoke("submit", { account: owner, title: draft.title.trim(), url: draft.url.trim(), text: draft.text },
     { navigates: true, expect: SUBMITTED }).catch(() => ({ outcome: "unknown" as const, code: undefined }));
   if (result.outcome === "observed") {
-    const destination = page.state.url;
-    const item = pathOf(destination) === "/item" ? pageKey(destination) : null;
-    const value = item ? await published(data.feed<never, ItemValue>(FEEDS.item, item), MESSAGE_WAIT_MS) : null;
-    const story = value?.head?.story;
-    if (sameOwner() && story && story.submitter === owner && story.title === draft.title.trim() &&
-        (story.articleUrl ?? "") === draft.url.trim() && destination === page.state.url &&
-        new URL(destination).searchParams.get("id") === story.id) {
-      const receipt = await grant.finish("confirm");
-      return { kind: "accepted", consume: receipt.consume };
-    }
+    // HN also redirects duplicates to an old discussion. Matching its author,
+    // title and link proves neither creation nor the contents of this draft.
     return uncertain(await grant.finish("unknown"));
   }
   const rejected = result.code === "REJECTED" || result.outcome === "failed" || result.outcome === "cancelled";
@@ -173,31 +171,42 @@ async function post(page: ContextHandle, data: AppData, draft: DraftValue, dataR
   return { kind: "failed" };
 }
 
-/**
- * Signs out with HN's own logout link (the page module's `signOut`), from the page the context
- * shows, or from HN's front page when that page has no top bar. HN's next page showing no account
- * is the evidence.
- */
-export async function signOut(hacklet: Hacklet): Promise<boolean> {
+/** A sign-out is a single decision. Never follow a second link after dispatch. */
+export async function signOut(hacklet: Hacklet, data: AppData, owner: string): Promise<boolean> {
   const page = hacklet.context(CONTEXT);
-  const expect = { read: { reader: "signedOut" } };
-  const attempt = async () => {
-    const result = await page.invoke("signOut", undefined, { expect });
-    if (result.outcome === "observed") return true;
-    if (result.outcome === "unknown" || result.code === "CONTEXT_REPLACED") {
-      return page.wait({ read: { reader: "signedOut" } }, SIGNED_OUT_WAIT_MS).then(() => true, () => false);
-    }
-    return null;
+  const epoch = data.epoch.getSnapshot();
+  const owns = () => {
+    const session = data.session.getSnapshot();
+    return data.epoch.getSnapshot() === epoch && session.status === "ready" &&
+      !!session.value && session.value.name === owner;
   };
+  const expect = { read: { reader: "signedOut" } };
   try {
-    const first = await attempt();
-    if (first !== null) return first;
-    // No logout link here, such as on the submit form or the search site: HN's front page has one.
-    await page.navigate(`${ORIGIN}/news`);
-    await page.wait({ url: { pattern: "/news" } }, LOAD_MS);
-    await page.wait({ read: { reader: "ready.hn" } }, LOAD_MS);
-    return (await attempt()) === true;
-  } catch {
-    return false;
-  }
+    if (!owns()) return false;
+    if (await page.read({ reader: "account" }) !== owner) {
+      if (!owns()) return false;
+      await page.navigate(ORIGIN + "/news");
+      await page.wait({ read: { reader: "ready.hn" } }, LOAD_MS);
+    }
+    if (!owns() || await page.read({ reader: "account" }) !== owner) return false;
+    const previous = await hacklet.actions.lookup(owner, "signout");
+    for (const entry of previous) {
+      // The user just explicitly confirmed sign-out again. The live account
+      // above proves the same user is still signed in.
+      if (!owns() || entry.state === "dispatching") return false;
+      await entry.consume();
+    }
+    if (!owns()) return false;
+    const grant = await hacklet.actions.begin(owner, "signout", false);
+    if (!owns()) {
+      await (await grant.finish("reject")).consume();
+      return false;
+    }
+    const result = await page.invoke("signOut", { account: owner }, { expect }).catch(() => null);
+    const done = await page.wait(expect, SIGNED_OUT_WAIT_MS).then(() => true, () => false);
+    const verdict = done ? "confirm" : result?.outcome === "failed" ? "reject" : "unknown";
+    const receipt = await grant.finish(verdict);
+    if (verdict !== "unknown") await receipt.consume();
+    return done;
+  } catch { return false; }
 }
