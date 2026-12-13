@@ -29,7 +29,7 @@ const pathOf = (url: string | undefined) => {
 export type PostOutcome =
   | { kind: "accepted"; consume: () => Promise<unknown> }
   | { kind: "unverified" }
-  | { kind: "unknown" }
+  | { kind: "unknown"; acknowledge?: () => Promise<unknown> }
   /** HN showed its form again, with its message when it gave one. */
   | { kind: "rejected"; error: string | null }
   /** HN showed its sign-in form, or no submit form: it asks for the account first. */
@@ -88,18 +88,26 @@ async function restore(page: ContextHandle, prior: string, start: number) {
  */
 export async function sendPost(hacklet: Hacklet, data: AppData, draft: DraftValue): Promise<PostOutcome> {
   const page = hacklet.context(CONTEXT);
+  const owner = data.session.getSnapshot();
+  if (!owner.value) return { kind: "signed-out" };
+  if (owner.status !== "ready") return { kind: "unverified" };
+  const epoch = data.epoch.getSnapshot();
   const prior = page.state.url;
   const start = page.state.index;
   try {
-    return await post(page, data, draft, hacklet.actions);
+    return await post(page, data, draft, hacklet.actions, owner.value.name, epoch);
   } catch {
     return { kind: "unknown" };
   } finally {
-    if (["/submit", "/r"].includes(pathOf(page.state.url) ?? "")) await restore(page, prior, start);
+    if (data.epoch.getSnapshot() === epoch && ["/submit", "/r"].includes(pathOf(page.state.url) ?? "")) await restore(page, prior, start);
   }
 }
 
-async function post(page: ContextHandle, data: AppData, draft: DraftValue, dataReceipts: Hacklet["actions"]): Promise<PostOutcome> {
+async function post(page: ContextHandle, data: AppData, draft: DraftValue, dataReceipts: Hacklet["actions"], owner: string, epoch: number): Promise<PostOutcome> {
+  const sameOwner = () => {
+    const current = data.session.getSnapshot().value;
+    return data.epoch.getSnapshot() === epoch && !!current && current.name === owner;
+  };
   try {
     const path = pathOf(page.state.url);
     if (path !== "/submit" && path !== "/r") {
@@ -112,33 +120,45 @@ async function post(page: ContextHandle, data: AppData, draft: DraftValue, dataR
   } catch {
     return { kind: "failed" };
   }
-  const account = data.session.getSnapshot().value;
-  if (!account) return { kind: "signed-out" };
+  if (!sameOwner()) return { kind: "unverified" };
   const identity = await page.read<string | false | null>({ reader: "account" });
-  if (identity !== account.name) return { kind: "unverified" };
+  if (identity !== owner) return { kind: "unverified" };
   const key = "submit";
-  const previous = await dataReceipts.lookup(account.name, key);
-  if (previous.some(entry => entry.state !== "rejected")) return { kind: "unknown" };
+  const previous = await dataReceipts.lookup(owner, key);
+  const uncertain = (receipt: { consume(): Promise<unknown> }): PostOutcome => ({
+    kind: "unknown",
+    acknowledge: async () => {
+      if (!sameOwner()) throw new Error("Account changed");
+      await receipt.consume();
+    },
+  });
+  const unresolved = previous.find(entry => entry.state !== "rejected" && entry.state !== "superseded");
+  if (unresolved) return unresolved.state === "dispatching" ? { kind: "unknown" } : uncertain(unresolved);
   for (const [name, value] of [["title", draft.title.trim()], ["url", draft.url.trim()], ["text", draft.text]] as const) {
-    const result = await page.invoke("setField", { name, value, account: account.name });
+    if (!sameOwner()) return { kind: "unverified" };
+    const result = await page.invoke("setField", { name, value, account: owner });
     if (result.outcome !== "observed") return /no .* field/.test(result.message ?? "") ? { kind: "signed-out" } : { kind: "failed" };
   }
-  const grant = await dataReceipts.begin(account.name, key, true);
-  const result = await page.invoke("submit", { account: account.name, title: draft.title.trim(), url: draft.url.trim(), text: draft.text },
+  if (!sameOwner()) return { kind: "unverified" };
+  const grant = await dataReceipts.begin(owner, key, true);
+  if (!sameOwner()) {
+    await (await grant.finish("reject")).consume();
+    return { kind: "unverified" };
+  }
+  const result = await page.invoke("submit", { account: owner, title: draft.title.trim(), url: draft.url.trim(), text: draft.text },
     { navigates: true, expect: SUBMITTED }).catch(() => ({ outcome: "unknown" as const, code: undefined }));
   if (result.outcome === "observed") {
     const destination = page.state.url;
     const item = pathOf(destination) === "/item" ? pageKey(destination) : null;
     const value = item ? await published(data.feed<never, ItemValue>(FEEDS.item, item), MESSAGE_WAIT_MS) : null;
     const story = value?.head?.story;
-    if (story && story.submitter === account.name && story.title === draft.title.trim() &&
+    if (sameOwner() && story && story.submitter === owner && story.title === draft.title.trim() &&
         (story.articleUrl ?? "") === draft.url.trim() && destination === page.state.url &&
         new URL(destination).searchParams.get("id") === story.id) {
       const receipt = await grant.finish("confirm");
       return { kind: "accepted", consume: receipt.consume };
     }
-    await grant.finish("unknown");
-    return { kind: "unknown" };
+    return uncertain(await grant.finish("unknown"));
   }
   const rejected = result.code === "REJECTED" || result.outcome === "failed" || result.outcome === "cancelled";
   const receipt = await grant.finish(rejected ? "reject" : "unknown");
@@ -149,7 +169,7 @@ async function post(page: ContextHandle, data: AppData, draft: DraftValue, dataR
     const form = key ? await published(data.feed<never, SubmitForm>(FEEDS.form, key), MESSAGE_WAIT_MS) : null;
     return { kind: "rejected", error: form?.error ?? null };
   }
-  if (result.outcome === "unknown") return { kind: "unknown" };
+  if (result.outcome === "unknown") return uncertain(receipt);
   return { kind: "failed" };
 }
 

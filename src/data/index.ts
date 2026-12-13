@@ -38,6 +38,9 @@ export interface AppData {
   session: FeedStore<never, SessionValue>;
   /** The Post draft, held in the applet until it is sent. */
   draft: Draft;
+  votes: Store<ReadonlyMap<string, boolean>> & {
+    reserve(id: string, desired: boolean): (() => void) | null;
+  };
   /**
    * Bumped when HN shows another account (or none) than before: every keyed store closed, so
    * screens reading `feed` open fresh ones and never show the last account's votes or lists.
@@ -77,10 +80,17 @@ export function createAppData(hacklet: Hacklet): AppData {
   };
   const session = feedStore<never, SessionValue>(context, FEEDS.session, { scheduler });
   const draft = createDraft();
+  let wishes = new Map<string, boolean>();
+  const publishVotes = (next: Map<string, boolean>) => {
+    wishes = next;
+    scheduler.schedule();
+  };
 
   // The account the data in the stores belongs to: the kept session at first, then what HN shows.
   const nameOf = (value: SessionValue | null) => (value === null ? null : value === false ? false : value.name);
-  let account = nameOf(session.getSnapshot().value);
+  const initial = session.getSnapshot();
+  let account = initial.status === "ready" ? nameOf(initial.value) : null;
+  if (account !== null) draft.bind(account);
   let epoch = 0;
   const epochListeners = new Set<() => void>();
   const unwatchSession = session.subscribe(() => {
@@ -89,6 +99,7 @@ export function createAppData(hacklet: Hacklet): AppData {
     if (snapshot.status !== "ready" || now === null || now === account) return;
     const changed = account !== null;
     account = now;
+    draft.bind(now);
     if (!changed) return;
     for (const [id, store] of open) shut(id, store);
     open.clear();
@@ -97,6 +108,7 @@ export function createAppData(hacklet: Hacklet): AppData {
     // Drops the copies Hacklet and the watches kept of the last account's pages, the persisted ones too.
     context.forget({ keepInputs: true });
     epoch += 1;
+    publishVotes(new Map());
     for (const listener of epochListeners) listener();
   });
 
@@ -125,6 +137,21 @@ export function createAppData(hacklet: Hacklet): AppData {
     },
     session,
     draft,
+    votes: {
+      subscribe: scheduler.listen,
+      getSnapshot: () => wishes,
+      reserve(id, desired) {
+        if (wishes.has(id) || wishes.size >= 64) return null;
+        const owner = epoch;
+        publishVotes(new Map(wishes).set(id, desired));
+        return () => {
+          if (owner !== epoch) return;
+          const next = new Map(wishes);
+          next.delete(id);
+          publishVotes(next);
+        };
+      },
+    },
     afterSignIn: { screen: null, seen: false },
     epoch: {
       subscribe(listener) { epochListeners.add(listener); return () => epochListeners.delete(listener); },

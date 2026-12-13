@@ -226,3 +226,7 @@
 ## decision-0038: Action evidence
 
 2026-12-14. Preserve the draft when a destination cannot prove authorship. Require a matching live account and exact item before a vote. A changed arrow alone does not confirm a server write.
+
+## Account changes during actions
+
+2026-12-14. Keep a separate draft per account and for guests. Preserve unassigned legacy drafts without displaying them. Keep receipts when deletion fails and acknowledge only the displayed submission. All copies of an item share one pending vote.

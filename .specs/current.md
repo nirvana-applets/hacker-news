@@ -212,3 +212,7 @@ The current development source uses the shared React tap and pull bindings. Exis
 2026-12-14. Preserve the draft when a destination cannot prove authorship. Require a matching live account and exact item before a vote. A changed arrow alone does not confirm a server write.
 
 If the submission form has no account name, retain the local draft without filling the form. Offer an explicit handoff to the website. An unconfirmed vote requires verification before another attempt. Reread vote-bearing stories and the account on cold start.
+
+## Account changes during actions
+
+2026-12-14. Keep a separate draft per account and for guests. Preserve unassigned legacy drafts without displaying them. Keep receipts when deletion fails and acknowledge only the displayed submission. All copies of an item share one pending vote.
