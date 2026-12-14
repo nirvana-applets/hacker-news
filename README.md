@@ -4,9 +4,10 @@ The `hn-bookmarks` applet: a native Hacker News app with Home, Search, Post, Sav
 
 ## Build
 
-From this directory, after installing the dependencies. Until the `hacklet` package is on npm, install it from a Hacklet checkout instead of the registry: in a workspace, `node hacklet/scripts/link-framework.mjs applets/<repository>` from the workspace folder.
+Run these commands from the applet directory with Node 24.15.0.
 
 ```sh
+npm ci
 npm run check
 npm run build
 npx hacklet applet dev install . --device <serial>

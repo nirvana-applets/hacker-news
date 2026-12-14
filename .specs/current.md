@@ -6,8 +6,8 @@
 - One context, `primary` (start URL `/`). The page module is [src/page/module.ts](../src/page/module.ts) (decisions 0009, 0025 and 0027): its `start` reads each page once and publishes it as feeds ([src/page](../src/page), names in [src/shared/feeds.ts](../src/shared/feeds.ts)), and its commands act through HN's own links and forms; [src/page.ts](../src/page.ts) adds the adapter's DOM readers to it for the tests only. The data layer ([src/data](../src/data)) holds the feeds as stores, the Post draft and the write actions, with no UI framework; the React UI ([src/view/react.tsx](../src/view/react.tsx), the seam in [src/view/renderer.ts](../src/view/renderer.ts)) reads only the data layer and the router. The router uses the route table in [src/routes.ts](../src/routes.ts) and the presentation rule in [src/data/presentation.ts](../src/data/presentation.ts). Post and Me are applet screens over `primary` (decision-0024).
 - Launcher: `shell.icon` [assets/icon.png](../assets/icon.png), Y Combinator's favicon tile, full bleed (decision-0035), and an app drawer entry in the Hacklet APK (decision-0010). Each opening runs in the applet's own window with its own Recents card.
 - Screens: route screens `feed`, `results`, `item`, `user` and `info` (and `post` and `me` for HN's `/submit`, `/r` and `/news?account=1` URLs); overlay screens `search`, `post`, `saved`, `me`, `categories` and `save`. Service: `library`, used by Saved, Folders (the `categories` screen) and Save, and by Home only when it has no local copy of the saved ids; it runs on the phone as the shared `bookmarks` servelet under the namespace `hn` ([service.json](../service.json), decisions 0018 to 0022).
-- Version 0.4.0. Manifest schema 6, the `hacklet` package 0.0.1 (SDK and `hacklet applet` tools; not on npm yet, built against the local Hacklet with `link-framework.mjs`), protocol 3, adapter API 1. A bundle built before protocol 3 shows "Needs update" until it is rebuilt. Kit: `hacklet` 0.0.1, the copy in [hacklet/](../hacklet/kit.json). The [manifest](../applet.json) is the authority for origins and contexts; [src/routes.ts](../src/routes.ts) is the authority for routes. The manifest's `build` section names the UI entry ([src/main.tsx](../src/main.tsx)) and the page module ([src/page/module.ts](../src/page/module.ts)); the bundled manifest leaves it out.
-- Published release: the build and release record in `published/` are release 0.4.0, built with the earlier SDK and tools 0.4.0 (protocol 2). The source now builds with `hacklet` 0.0.1; the next release raises the version and runs `hacklet applet publish` once `hacklet` 0.0.1 is installed from npm.
+- Version 0.5.0. Manifest schema 6, protocol 3, adapter API 1 and Hacklet kit 0.0.3. The [manifest](../applet.json) is the authority for origins and contexts; [src/routes.ts](../src/routes.ts) is the authority for routes. The manifest's `build` section names the UI entry ([src/main.tsx](../src/main.tsx)) and the page module ([src/page/module.ts](../src/page/module.ts)); the bundled manifest leaves it out.
+- Release build 0.5.0 in `published/` uses the Hacklet 0.0.3 SDK and tools.
 
 ## Product scope
 
@@ -201,7 +201,7 @@ Report each step as verified, failed or blocked. Fix a failure in the applet whe
 
 ## Interaction migration, 2026-12-14
 
-The current development source uses the shared React tap and pull bindings. Existing routes and refresh callbacks remain screen-owned. Type checks, existing tests and local builds pass. Physical interaction checks remain pending. The previous release record uses protocol 3 and SDK 0.0.1.
+The current development source uses the shared React tap and pull bindings. Existing routes and refresh callbacks remain screen-owned. Type checks, existing tests and local builds pass. The release build uses protocol 3 and SDK 0.0.3. See the changelog for phone verification limits.
 
 ## Bounded reads
 
