@@ -59,6 +59,7 @@ export function createAppData(hacklet: Hacklet): AppData {
   // Stores sharing a scheduler change together, once per frame.
   const scheduler = createScheduler();
   const context = hacklet.context(CONTEXT);
+  context.restWhenIdle?.(true);
   // How many keyed stores stay open; the least recently used closes past it. Each holds one of the
   // context's watches, and Hacklet refuses a watch past `watchesMax`, silently, until the app restarts.
   // A long thread alone opens up to `THREAD_PARTS`.
@@ -123,7 +124,7 @@ export function createAppData(hacklet: Hacklet): AppData {
       let store = open.get(id);
       if (store) open.delete(id);
       else {
-        store = feedStore<R, V>(context, name, { key, id, scheduler });
+        store = feedStore<R, V>(context, name, { key, id, scheduler, windowed: name === FEEDS.comments });
         learn(id, name, store);
       }
       open.set(id, store);

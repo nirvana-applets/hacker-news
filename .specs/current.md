@@ -230,3 +230,7 @@ If the submission form has no account name, retain the local draft without filli
 Remount feedback on account changes. Bind votes, submissions and sign-out to their original receipt. An uncertain vote offers an explicit check before another attempt.
 
 The Comments feed uses a measured window for rich-text rows. Resizing the header reveals its selected chip.
+
+## Visible data and idle work
+
+Comments reads use the measured list range. The full key order keeps the scrollbar and More in place. Covered pages may rest after the interaction tail.

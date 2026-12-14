@@ -89,7 +89,7 @@ const COMMENT_LISTS = new Set(["/newcomments", "/threads"]);
 export function FeedScreen() {
   const page = usePageStatus();
   const { navigate } = useRouter();
-  // Home is the first screen: its feeds persist, so a start shows the last copy of the list at once.
+  // The list stays in memory for same-account returns.
   const key = useScreenKey("feed");
   const stories = useFeed<Story>(FEEDS.stories, key);
   const comments = useFeed<CommentEntry>(FEEDS.comments, key);
@@ -106,12 +106,12 @@ export function FeedScreen() {
   const commentRows = list && storyRows.length === 0 ? comments.items : [];
   // A single Comments page can contain dozens of long rich-text bodies.
   // Keep the header and paging button outside the measured window.
-  const byId = useMemo(() => new Map(comments.items.map(entry => [entry.id, entry])), [comments.items]);
-  const commentKeys = useMemo(() => [...byId.keys()], [byId]);
+  const byId = useMemo(() => new Map(comments.items.map((entry, i) => [comments.keys[i]!, entry])), [comments.items, comments.keys]);
+  const commentKeys = comments.window?.keys ?? comments.keys;
   const renderComment = useCallback((id: string) => {
     const entry = byId.get(id);
     return entry ? <CommentRow head entry={entry} storyId={entry.onStory?.id ?? entry.id}
-      signedIn={signedIn} onLink={open} /> : null;
+      signedIn={signedIn} onLink={open} /> : <div aria-hidden="true" style={{ height: 250 }} />;
   }, [byId, signedIn, open]);
   const { busy, failed: refreshFailed, retry } = useRefresh(page);
   const partial = list && (stories.status === "error" || comments.status === "error");
@@ -142,7 +142,7 @@ export function FeedScreen() {
         {view === "empty" && <EmptyNotice title="Nothing here yet"><p>This list is empty on Hacker News.</p></EmptyNotice>}
         {view === "content" && <div className={fadeIn ? "reveal" : undefined}>
           {storyRows.map(story => <StoryRow key={story.id} story={story} signedIn={signedIn} />)}
-          {commentRows.length > 0 && <VirtualList id={`comments:${key}`} keys={commentKeys}
+          {commentRows.length > 0 && <VirtualList id={`comments:${key}`} keys={commentKeys} onRange={comments.window?.range}
             estimateHeight={250} renderItem={renderComment} />}
           {more && <div className="more">
             <button type="button" className="button secondary" disabled={loadingMore || page.stale} aria-busy={loadingMore} onClick={next}>
