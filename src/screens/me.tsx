@@ -23,12 +23,13 @@ import { dataOf, usePageStatus, viewOf } from "../screen";
  */
 export function MeScreen() {
   const hacklet = useHacklet();
-  const session = useStore(useData().session);
+  const app = useData();
+  const session = useStore(app.session);
   const open = useOpenUrl();
   const { navigate } = useRouter();
   const { show } = useToast();
   const [leaving, runLeave] = useBusy();
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const savedCount = useSavedCount();
   const [settings] = useSettings();
@@ -41,10 +42,11 @@ export function MeScreen() {
 
   const leave = () => void runLeave(async () => {
     setFailed(false);
-    const done = await signOut(hacklet);
+    if (!data || confirming !== data.name) return;
+    const done = await signOut(hacklet, app, data.name);
     setFailed(!done);
     if (!done) return;
-    setConfirming(false);
+    setConfirming(null);
     show({ text: "Signed out of Hacker News" });
   });
   const signIn = () => navigate({ url: `${ORIGIN}/login?goto=news`, context: "primary" });
@@ -96,19 +98,19 @@ export function MeScreen() {
           {saved}
           <p className="meta note">Saved stories stay in this app and are separate from HN favorites.</p>
           {about}
-          {failed && <InlineError>Couldn't sign out. Try again.</InlineError>}
+          {failed && <InlineError>Check your account on Hacker News before trying to sign out again.</InlineError>}
           <div className="sign-out">
-            {confirming
+            {confirming === data.name
               ? <div className="confirm" role="group" aria-label="Confirm sign out">
                   <p>Sign out of Hacker News in this app?</p>
                   <div className="row-buttons">
                     <button type="button" className="button danger" disabled={leaving} aria-busy={leaving} onClick={leave}>
                       {leaving ? <><span className="spinner" aria-hidden="true" /> Signing out…</> : "Sign out"}
                     </button>
-                    <button type="button" className="button secondary" disabled={leaving} onClick={() => setConfirming(false)}>Stay signed in</button>
+                    <button type="button" className="button secondary" disabled={leaving} onClick={() => setConfirming(null)}>Stay signed in</button>
                   </div>
                 </div>
-              : <button type="button" className="button secondary" onClick={() => setConfirming(true)}>Sign out</button>}
+              : <button type="button" className="button secondary" onClick={() => setConfirming(data.name)}>Sign out</button>}
           </div>
         </div>
       </PageScroller>}

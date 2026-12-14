@@ -1,3 +1,4 @@
+import { ORIGIN } from "../model.ts";
 import type { Hacklet } from "hacklet/sdk";
 import { createScheduler, feedStore, type FeedSnapshot, type FeedStore, type Store } from "hacklet/sdk/data";
 import { FEEDS, watchId, type SearchHit, type SessionValue, type Story } from "../shared/feeds.ts";
@@ -12,14 +13,8 @@ export { shownParts };
 /** The applet has one website context; every feed comes from its page. */
 export const CONTEXT = "primary";
 
-/**
- * Keyed feeds whose watches persist, so the last copy shows at once on the next start: only the
- * first page of each Home feed, plus the session. Threads, profiles and other lists reload; the
- * host bounds what persists (per applet, least recently used first, and by age).
- */
-const PERSISTED = new Set<string>([FEEDS.stories, FEEDS.comments, FEEDS.paging]);
-const PERSISTED_KEYS = new Set<string>(["/", "/news", "/newest", "/front", "/newcomments", "/ask", "/show", "/jobs"]);
-
+// Story rows include account-specific voting state. Read them again on a
+// cold start until the runtime can prove the cached account before delivery.
 /**
  * The host's watches the app holds outside the keyed stores: the session, the router's account
  * and ready watches (two while a handover runs), and one spare.
@@ -40,10 +35,13 @@ export interface AppData {
   feed<R = unknown, V = unknown>(name: string, key: string): FeedStore<R, V>;
   /** Closes the store of a keyed feed, so the next `feed` call opens a new watch: Retry for one feed. */
   reopen(name: string, key: string): void;
-  /** The account HN's top bar showed last, or false while signed out; persisted. */
+  /** The account HN's top bar showed last, or false while signed out. */
   session: FeedStore<never, SessionValue>;
   /** The Post draft, held in the applet until it is sent. */
   draft: Draft;
+  votes: Store<ReadonlyMap<string, boolean>> & {
+    reserve(id: string, desired: boolean): (() => void) | null;
+  };
   /**
    * Bumped when HN shows another account (or none) than before: every keyed store closed, so
    * screens reading `feed` open fresh ones and never show the last account's votes or lists.
@@ -61,6 +59,7 @@ export function createAppData(hacklet: Hacklet): AppData {
   // Stores sharing a scheduler change together, once per frame.
   const scheduler = createScheduler();
   const context = hacklet.context(CONTEXT);
+  context.restWhenIdle?.(true);
   // How many keyed stores stay open; the least recently used closes past it. Each holds one of the
   // context's watches, and Hacklet refuses a watch past `watchesMax`, silently, until the app restarts.
   // A long thread alone opens up to `THREAD_PARTS`.
@@ -81,12 +80,19 @@ export function createAppData(hacklet: Hacklet): AppData {
     learning.delete(id);
     store.close();
   };
-  const session = feedStore<never, SessionValue>(context, FEEDS.session, { persist: true, scheduler });
+  const session = feedStore<never, SessionValue>(context, FEEDS.session, { scheduler });
   const draft = createDraft();
+  let wishes = new Map<string, boolean>();
+  const publishVotes = (next: Map<string, boolean>) => {
+    wishes = next;
+    scheduler.schedule();
+  };
 
   // The account the data in the stores belongs to: the kept session at first, then what HN shows.
   const nameOf = (value: SessionValue | null) => (value === null ? null : value === false ? false : value.name);
-  let account = nameOf(session.getSnapshot().value);
+  const initial = session.getSnapshot();
+  let account = initial.status === "ready" ? nameOf(initial.value) : null;
+  if (account !== null) draft.bind(account);
   let epoch = 0;
   const epochListeners = new Set<() => void>();
   const unwatchSession = session.subscribe(() => {
@@ -95,14 +101,20 @@ export function createAppData(hacklet: Hacklet): AppData {
     if (snapshot.status !== "ready" || now === null || now === account) return;
     const changed = account !== null;
     account = now;
+    draft.bind(now);
     if (!changed) return;
     for (const [id, store] of open) shut(id, store);
     open.clear();
     shownParts.clear();
     forgetStories();
     // Drops the copies Hacklet and the watches kept of the last account's pages, the persisted ones too.
-    context.forget({ keepInputs: true });
+    context.forget({ retireSource: true });
+    // A new document cannot keep vote arrows or late responses of the old session.
+    void context.navigate(ORIGIN + "/news", { mode: "replace" }).catch(() => {
+      // Remain unbound until the next successful navigation.
+    });
     epoch += 1;
+    publishVotes(new Map());
     for (const listener of epochListeners) listener();
   });
 
@@ -112,7 +124,7 @@ export function createAppData(hacklet: Hacklet): AppData {
       let store = open.get(id);
       if (store) open.delete(id);
       else {
-        store = feedStore<R, V>(context, name, { key, id, persist: PERSISTED.has(name) && PERSISTED_KEYS.has(key), scheduler });
+        store = feedStore<R, V>(context, name, { key, id, scheduler, windowed: name === FEEDS.comments });
         learn(id, name, store);
       }
       open.set(id, store);
@@ -131,6 +143,21 @@ export function createAppData(hacklet: Hacklet): AppData {
     },
     session,
     draft,
+    votes: {
+      subscribe: scheduler.listen,
+      getSnapshot: () => wishes,
+      reserve(id, desired) {
+        if (wishes.has(id) || wishes.size >= 64) return null;
+        const owner = epoch;
+        publishVotes(new Map(wishes).set(id, desired));
+        return () => {
+          if (owner !== epoch) return;
+          const next = new Map(wishes);
+          next.delete(id);
+          publishVotes(next);
+        };
+      },
+    },
     afterSignIn: { screen: null, seen: false },
     epoch: {
       subscribe(listener) { epochListeners.add(listener); return () => epochListeners.delete(listener); },

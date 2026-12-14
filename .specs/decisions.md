@@ -214,3 +214,36 @@
 - Date and origin: 2026-12-11. The developer found the ember gradient frame around every applet icon odd and asked for it to go.
 - Choice and rationale: `shell.icon` is [assets/icon.png](../assets/icon.png), 512 × 512 and opaque: Y Combinator's favicon tile filling the whole square, its own tile color (#FF6600) to the edges, the glyph at the same size relative to the tile as before. Genesis rounds and masks the icon itself, so the art carries no frame, corner or shadow of its own.
 - Evidence and supersession: [icon](../assets/icon.png). Supersedes decision-0023.
+
+## decision-0036: Shared gesture handling
+
+2026-12-14. The owner requested smoother interactions while data arrives. Use the SDK for tap identity, press feedback, cancellation and pull thresholds. Keep the screen's own refresh operation, indicator and navigation. A second finger, nested button or cancelled drag must never activate a row. Check on a physical phone before release.
+
+## decision-0037: Bounded reads
+
+2026-12-14. Use the shared mutation scheduler for HN and search. Reconnect when the layout table changes. Only a response matching the selected query, page, product and ranking can replace the DOM fallback.
+
+## decision-0038: Action evidence
+
+2026-12-14. Preserve the draft when a destination cannot prove authorship. Require a matching live account and exact item before a vote. A changed arrow alone does not confirm a server write.
+
+## Account changes during actions
+
+2026-12-14. Keep a separate draft per account and for guests. Preserve unassigned legacy drafts without displaying them. Keep receipts when deletion fails and acknowledge only the displayed submission. All copies of an item share one pending vote.
+
+## Submission evidence and sign-out
+
+2026-12-14. Invalidate watches and old actions on account changes. Sign out only once from a verified account. Keep the draft after redirects that could indicate an existing story. Show recovered confirmations separately.
+
+## Command admission and receipt lookup
+
+2026-12-14. Check pending submission results before navigation. Require the active account at command entry and again before each effect.
+
+
+## Account and delivery boundaries, 2026-12-14
+
+Use the SDK's ordered watch stream. A slow UI must not skip intermediate dependent patches. Keep account changes separate from refreshes. Only a result tied to the same operation and owner may clear a pending action. Uncertain actions require checking the site before trying again.
+
+## 2026-12-14 · Foreground work
+
+Load comment bodies around the measured viewport while keeping the ordered comment ids for Back and More.
