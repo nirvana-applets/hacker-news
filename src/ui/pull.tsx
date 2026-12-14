@@ -1,8 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject, type TouchEvent } from "react";
-import { useRouter } from "hacklet/sdk/react";
+import { useRouter, usePullGesture } from "hacklet/sdk/react";
 
 const PULL_TRIGGER = 72; // px of indicator travel that arms a refresh
-const PULL_MAX = 112;
 /** How long the indicator takes to fade and shrink away once the refresh ends. */
 const END_MS = 150;
 
@@ -50,7 +49,6 @@ export function usePullToRefresh(loading: boolean, contextId?: string): PullStat
   const pull = useRef(0);
   // The handlers read this, not `active`: the lift that starts a refresh resets the pull before the render.
   const refreshing = useRef(false);
-  const origin = useRef<number | null>(null);
   const started = useRef(false);
 
   // Before the paint, so a refresh starting as the finger lifts shows the spinner in the same frame.
@@ -83,21 +81,8 @@ export function usePullToRefresh(loading: boolean, contextId?: string): PullStat
     setActive(true);
     reload(contextId);
   };
-  const reset = () => { origin.current = null; move(0); };
-  return {
-    active, indicator,
-    handlers: {
-      onTouchStart: event => { origin.current = event.currentTarget.scrollTop <= 0 && !refreshing.current ? event.touches[0]!.clientY : null; },
-      onTouchMove: event => {
-        if (origin.current === null) return;
-        const dy = event.touches[0]!.clientY - origin.current;
-        if (dy <= 0 || event.currentTarget.scrollTop > 0) { reset(); return; }
-        move(Math.min(PULL_MAX, dy * 0.5));
-      },
-      onTouchEnd: () => { if (origin.current !== null && pull.current >= PULL_TRIGGER) run(); reset(); },
-      onTouchCancel: reset,
-    },
-  };
+  const handlers = usePullGesture(active || loading, move, run);
+  return { active, indicator, handlers };
 }
 
 /** The pull indicator, always mounted and hidden at rest, so a pull moves it without a render. */

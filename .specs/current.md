@@ -6,8 +6,8 @@
 - One context, `primary` (start URL `/`). The page module is [src/page/module.ts](../src/page/module.ts) (decisions 0009, 0025 and 0027): its `start` reads each page once and publishes it as feeds ([src/page](../src/page), names in [src/shared/feeds.ts](../src/shared/feeds.ts)), and its commands act through HN's own links and forms; [src/page.ts](../src/page.ts) adds the adapter's DOM readers to it for the tests only. The data layer ([src/data](../src/data)) holds the feeds as stores, the Post draft and the write actions, with no UI framework; the React UI ([src/view/react.tsx](../src/view/react.tsx), the seam in [src/view/renderer.ts](../src/view/renderer.ts)) reads only the data layer and the router. The router uses the route table in [src/routes.ts](../src/routes.ts) and the presentation rule in [src/data/presentation.ts](../src/data/presentation.ts). Post and Me are applet screens over `primary` (decision-0024).
 - Launcher: `shell.icon` [assets/icon.png](../assets/icon.png), Y Combinator's favicon tile, full bleed (decision-0035), and an app drawer entry in the Hacklet APK (decision-0010). Each opening runs in the applet's own window with its own Recents card.
 - Screens: route screens `feed`, `results`, `item`, `user` and `info` (and `post` and `me` for HN's `/submit`, `/r` and `/news?account=1` URLs); overlay screens `search`, `post`, `saved`, `me`, `categories` and `save`. Service: `library`, used by Saved, Folders (the `categories` screen) and Save, and by Home only when it has no local copy of the saved ids; it runs on the phone as the shared `bookmarks` servelet under the namespace `hn` ([service.json](../service.json), decisions 0018 to 0022).
-- Version 0.4.0. Manifest schema 6, the `hacklet` package 0.0.1 (SDK and `hacklet applet` tools; not on npm yet, built against the local Hacklet with `link-framework.mjs`), protocol 3, adapter API 1. A bundle built before protocol 3 shows "Needs update" until it is rebuilt. Kit: `hacklet` 0.0.1, the copy in [hacklet/](../hacklet/kit.json). The [manifest](../applet.json) is the authority for origins and contexts; [src/routes.ts](../src/routes.ts) is the authority for routes. The manifest's `build` section names the UI entry ([src/main.tsx](../src/main.tsx)) and the page module ([src/page/module.ts](../src/page/module.ts)); the bundled manifest leaves it out.
-- Published release: the build and release record in `published/` are release 0.4.0, built with the earlier SDK and tools 0.4.0 (protocol 2). The source now builds with `hacklet` 0.0.1; the next release raises the version and runs `hacklet applet publish` once `hacklet` 0.0.1 is installed from npm.
+- Version 0.5.0. Manifest schema 6, protocol 3, adapter API 1 and Hacklet kit 0.0.3. The [manifest](../applet.json) is the authority for origins and contexts; [src/routes.ts](../src/routes.ts) is the authority for routes. The manifest's `build` section names the UI entry ([src/main.tsx](../src/main.tsx)) and the page module ([src/page/module.ts](../src/page/module.ts)); the bundled manifest leaves it out.
+- Release build 0.5.0 in `published/` uses the Hacklet 0.0.3 SDK and tools.
 
 ## Product scope
 
@@ -198,3 +198,39 @@ Verify on the phone with the current Hacklet debug build (`android/gradlew -p an
 6. Regression. Home chips, a thread with Back keeping the scroll, Search with a filter, Saved with the service stopped, and the Post form's leave guard.
 
 Report each step as verified, failed or blocked. Fix a failure in the applet when the applet's code causes it; describe a platform failure with a sanitized reproduction instead of working around it in the applet.
+
+## Interaction migration, 2026-12-14
+
+The current development source uses the shared React tap and pull bindings. Existing routes and refresh callbacks remain screen-owned. Type checks, existing tests and local builds pass. The release build uses protocol 3 and SDK 0.0.3. See the changelog for phone verification limits.
+
+## Bounded reads
+
+2026-12-14. Use the shared mutation scheduler for HN and search. Reconnect when the layout table changes. Only a response matching the selected query, page, product and ranking can replace the DOM fallback.
+
+## Action evidence
+
+2026-12-14. Preserve the draft when a destination cannot prove authorship. Require a matching live account and exact item before a vote. A changed arrow alone does not confirm a server write.
+
+If the submission form has no account name, retain the local draft without filling the form. Offer an explicit handoff to the website. An unconfirmed vote requires verification before another attempt. Reread vote-bearing stories and the account on cold start.
+
+## Account changes during actions
+
+2026-12-14. Keep a separate draft per account and for guests. Preserve unassigned legacy drafts without displaying them. Keep receipts when deletion fails and acknowledge only the displayed submission. All copies of an item share one pending vote.
+
+## Submission evidence and sign-out
+
+2026-12-14. Invalidate watches and old actions on account changes. Sign out only once from a verified account. Keep the draft after redirects that could indicate an existing story. Show recovered confirmations separately.
+
+## Command admission and receipt lookup
+
+2026-12-14. Check pending submission results before navigation. Require the active account at command entry and again before each effect.
+
+## Ordered feeds and action recovery
+
+Remount feedback on account changes. Bind votes, submissions and sign-out to their original receipt. An uncertain vote offers an explicit check before another attempt.
+
+The Comments feed uses a measured window for rich-text rows. Resizing the header reveals its selected chip.
+
+## Visible data and idle work
+
+Comments reads use the measured list range. The full key order keeps the scrollbar and More in place. Covered pages may rest after the interaction tail.

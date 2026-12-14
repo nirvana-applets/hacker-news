@@ -1,5 +1,6 @@
+import { useData } from "../ui/data";
 import { memo, type CSSProperties } from "react";
-import { useCommand, usePending, useRouter, type PendingInput } from "hacklet/sdk/react";
+import { useHacklet, useCommand, useStore, useRouter, type PendingInput } from "hacklet/sdk/react";
 import { snapshotOf, useIsSaved } from "../library";
 import { itemUrl, ORIGIN, userUrl, type CommentEntry, type Story } from "../model";
 import { useToast } from "../ui/feedback";
@@ -13,31 +14,67 @@ import { Link, loginUrl, Meta, RichText } from "./ui";
 /** Whether `input` is a pending `invoke` of `command`. */
 export const invoking = (input: PendingInput, command: string) => input.op === "invoke" && input.args.command === command;
 
-/** The args of a pending `invoke` of `command`, or undefined. */
-export function invoked<A>(input: PendingInput, command: string): A | undefined {
-  return input.op === "invoke" && input.args.command === command ? input.args.args as A : undefined;
-}
+interface VoteArgs { receipt: string; account: string; id: string; voted: boolean }
 
-interface VoteArgs { id: string; voted: boolean }
-
-/**
- * The vote an item shows and a way to change it. A pending `setVoted` call shows its target
- * state at once until the page confirms it; the page module's `setVoted` clicks HN's own vote
- * link. A vote that fails, or whose result never shows, says so in a toast.
- */
+/** All visible copies of a story share one pending vote, including while the host grants it. */
 function useVote(id: string, voted: boolean) {
-  const pending = usePending();
   const setVoted = useCommand<VoteArgs>("setVoted");
   const { show } = useToast();
-  const call = [...pending].reverse().map(input => invoked<VoteArgs>(input, "setVoted")).find(args => args?.id === id);
-  const shown = call ? call.voted : voted;
-  const toggle = () => {
-    void setVoted({ id, voted: !shown }).then(result => {
-      if (result.outcome === "failed") show({ text: "The vote didn't go through. Try again." });
-      else if (result.outcome === "unknown") show({ text: "Hacker News didn't confirm the vote. Check it on the page." });
-    }, () => show({ text: "The vote didn't go through. Try again." }));
+  const data = useData();
+  const wish = useStore(data.votes).get(id);
+  const shown = wish ?? voted;
+  const hacklet = useHacklet();
+  const toggle = async () => {
+    const session = data.session.getSnapshot();
+    if (!session.value || session.status !== "ready") {
+      show({ text: "Refresh Hacker News to verify the current account." });
+      return;
+    }
+    const account = session.value.name;
+    const epoch = data.epoch.getSnapshot();
+    const owns = () => {
+      const live = data.session.getSnapshot();
+      return data.epoch.getSnapshot() === epoch && live.status === "ready" && !!live.value && live.value.name === account;
+    };
+    const release = data.votes.reserve(id, !shown);
+    if (!release) return;
+    const key = "vote:" + id;
+    const uncertain = (receipt?: { consume(): Promise<unknown> }) => owns() && show({
+      text: "Check your vote on Hacker News. The page has not confirmed it.",
+      ...(receipt ? { action: { label: "I checked", run: async () => {
+        if (owns()) await receipt.consume();
+      } } } : {}),
+    });
+    try {
+      const previous = await hacklet.actions.lookup(account, key);
+      if (!owns()) return;
+      if (previous.some(entry => entry.state === "dispatching")) return uncertain();
+      const unknown = previous.filter(entry => entry.state === "unknown");
+      if (unknown.length) {
+        show({ text: "Verify the last vote on Hacker News before voting again.", action: {
+          label: "I checked", run: async () => { for (const entry of unknown) if (owns()) await entry.consume(); },
+        } });
+        return;
+      }
+      const grant = await hacklet.actions.begin(account, key, !shown);
+      if (!owns()) {
+        await (await grant.finish("reject")).consume();
+        return;
+      }
+      const result = await setVoted({ receipt: grant.submission, account, id, voted: !shown }).catch(() => null);
+      if (!result) {
+        return uncertain(await grant.finish("unknown"));
+      }
+      // HN changes the arrow optimistically. Only a pre-existing value is a no-op.
+      const verdict = result.noop ? "confirm" : result.outcome === "failed" || result.outcome === "cancelled" ? "reject" : "unknown";
+      const receipt = await grant.finish(verdict);
+      if (verdict === "unknown") return uncertain(receipt);
+      if (verdict === "reject" && owns()) show({ text: "Hacker News could not apply this vote." });
+      await receipt.consume();
+    } catch { uncertain(); }
+    finally { release(); }
   };
-  return { shown, busy: call !== undefined, toggle };
+  return { shown, busy: wish !== undefined, toggle };
 }
 
 type Vote = ReturnType<typeof useVote>;

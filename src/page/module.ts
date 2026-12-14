@@ -4,7 +4,7 @@ import { signOut } from "../adapter/account.ts";
 import { loadMore } from "../adapter/feed.ts";
 import { infoAccount, infoReady } from "../adapter/info.ts";
 import { showComment, showCommentForm, showRest } from "../adapter/item.ts";
-import { entityPage, hnPage, loginForm, setVoted } from "../adapter/read.ts";
+import { account, entityPage, hnPage, loginForm, setVoted } from "../adapter/read.ts";
 import { searchReady } from "../adapter/search.ts";
 import { setField, submit, submitAccount, submitReady } from "../adapter/submit.ts";
 import { feedReaders, start } from "./start.ts";
@@ -20,7 +20,7 @@ export function accountEvidence(doc: Document): string | false | null {
   if (url.origin !== ORIGIN || doc.readyState === "loading") return null;
   // HN's bare login page has no top bar, so the form itself says the person is signed out.
   if (loginForm(doc)) return false;
-  if (url.pathname === "/submit" || url.pathname === "/r") return submitAccount(doc);
+  if (url.pathname === "/submit" || url.pathname === "/r") return account(doc) ?? submitAccount(doc);
   return infoAccount(doc);
 }
 
@@ -43,14 +43,55 @@ export default definePageModule({
     account: value(accountEvidence),
     signedOut: value(doc => accountEvidence(doc) === false),
   },
+  allowCommand(doc, name, args) {
+    if (!["setField", "setVoted", "submit", "signOut"].includes(name)) return true;
+    const owner = (args as { account?: unknown } | null)?.account;
+    return typeof owner === "string" && owner.length > 0 && accountEvidence(doc) === owner;
+  },
   commands: {
-    setVoted: ({ document }, args) => setVoted(document, args),
+    setVoted: ({ document }, args) => {
+      const account = args?.account;
+      const same = () => typeof account === "string" && accountEvidence(document) === account;
+      const result = setVoted(document, args);
+      if (!("steps" in result)) return result;
+      const id = (args.voted ? "up_" : "un_") + args.id;
+      const link = document.getElementById(id);
+      return {
+        ...result,
+        guard: (target: Element | null) => same() && !!link && target === link &&
+          link.isConnected && document.querySelectorAll('[id="' + id + '"]').length === 1 &&
+          !link.classList.contains("nosee") && (link as HTMLAnchorElement).origin === ORIGIN &&
+          (link as HTMLAnchorElement).pathname === "/vote" &&
+          new URL((link as HTMLAnchorElement).href).searchParams.get("id") === args.id &&
+          new URL((link as HTMLAnchorElement).href).searchParams.get("how") === (args.voted ? "up" : "un"),
+      };
+    },
     loadMore: () => loadMore(),
     showRest: ({ document }, args) => showRest(document, args),
     showCommentForm: ({ document }) => showCommentForm(document),
     showComment: ({ document }, args) => showComment(document, args),
-    setField: ({ document }, args) => setField(document, args),
-    submit: ({ document }) => submit(document),
-    signOut: ({ document }) => signOut(document),
+    setField: ({ document }, args) => {
+      const result = setField(document, args);
+      if (!("steps" in result)) return result;
+      return { ...result, guard: () => typeof args.account === "string" && accountEvidence(document) === args.account };
+    },
+    submit: ({ document }, args) => {
+      const form = document.querySelector<HTMLFormElement>("form[action='/r']");
+      if (args === undefined) return submit(document);
+      if (!form || !args?.title) throw new Error("No pending submission");
+      const matches = () => typeof args.account === "string" && accountEvidence(document) === args.account && form.isConnected && document.location.origin === ORIGIN &&
+        (["title", "url", "text"] as const).every(name =>
+          (form.elements.namedItem(name) as HTMLInputElement | null)?.value === args[name]);
+      if (!matches()) throw new Error("The form changed");
+      return { ...submit(document), guard: matches };
+    },
+    signOut: ({ document }, args) => {
+      const result = signOut(document);
+      if (!("steps" in result) || args === undefined) return result;
+      const link = document.querySelector("a#logout");
+      return { ...result, guard: (target: Element | null) => !!link && target === link && link.isConnected &&
+        document.querySelectorAll("a#logout").length === 1 && typeof args.account === "string" &&
+        accountEvidence(document) === args.account };
+    },
   },
 });
