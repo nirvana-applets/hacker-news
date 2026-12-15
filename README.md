@@ -1,6 +1,6 @@
 # Hacker News applet
 
-The `hn-bookmarks` applet: a native Hacker News app with Home, Search, Post, Saved and Me tabs, and a personal Saved library with folders and notes. The current state is in [.specs/current.md](.specs/current.md), and the history of choices is in [.specs/decisions.md](.specs/decisions.md). Follow [AGENTS.md](AGENTS.md) when changing it.
+The `hn-bookmarks` applet: a native Hacker News app with Home, Search, Saved and Me tabs, a + button for posting, and a personal Saved library with folders and notes. The current state is in [.specs/current.md](.specs/current.md), and the history of choices is in [.specs/decisions.md](.specs/decisions.md). Follow [AGENTS.md](AGENTS.md) when changing it.
 
 ## Build
 
@@ -27,4 +27,4 @@ Its data stays in Hacklet's private storage on the phone and is deleted when the
 
 ## Limits
 
-Home, Post and Me share one Hacker News session, the context `primary`, and its history; Search and Saved are app screens; Search shows results from HN's search site in Home's history. Replies, sign-in and HN pages without a screen open as the website in the same context. The service keeps one phone's data; it is not shared between devices.
+Home, Post and Me share one Hacker News session, the context `primary`, and its history; Search opens popular stories from [HN Search](https://hn.algolia.com/) in that history. Type to filter by text, choose a content type, sort by popularity or date, and narrow the period. Tap a comment count to open its discussion. Long press a story for sharing, saving and other actions. The Reader displays HN text posts. Outside links, final reply submission, sign-in and unsupported pages use the website in the same context. The service keeps one phone's data; it is not shared between devices.
