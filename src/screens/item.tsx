@@ -249,7 +249,7 @@ export function ItemScreen() {
     {data && (!signedIn || data.canComment) && <button type="button" className="icon-button" aria-label={signedIn ? "Add a comment" : "Sign in to comment"}
       onClick={() => reply(data.comment ?? undefined)}><Icon name="comment" /></button>}
     {data?.story ? <button type="button" className="icon-button discussion-menu" aria-label="Story actions" onClick={() => setMenu(true)}>•••</button>
-      : !data?.comment && <RefreshButton busy={busy} onRefresh={retry} />}
+      : <RefreshButton busy={busy} onRefresh={retry} />}
   </>} />;
 
   // "No such item" only once this page published its head and it had none.

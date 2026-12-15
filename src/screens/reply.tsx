@@ -24,6 +24,9 @@ function ReplyEditor({ params }: { params: Record<string, string> }) {
   const [text, setText] = useState(() => {
     try { return localStorage.getItem(key) ?? ""; } catch { return ""; }
   });
+  const [reviewed, setReviewed] = useState(() => {
+    try { return !!text && localStorage.getItem(key + ".reviewed") === "1"; } catch { return false; }
+  });
   const [saved, setSaved] = useState(true);
   const [problem, setProblem] = useState("");
   const [busy, run] = useBusy();
@@ -40,7 +43,9 @@ function ReplyEditor({ params }: { params: Record<string, string> }) {
 
   const update = (value: string) => {
     setText(value);
+    setReviewed(false);
     try {
+      localStorage.removeItem(key + ".reviewed");
       if (value) localStorage.setItem(key, value);
       else localStorage.removeItem(key);
       setSaved(true);
@@ -48,6 +53,7 @@ function ReplyEditor({ params }: { params: Record<string, string> }) {
   };
 
   const format = (prefix: string, suffix = "") => {
+    if (reviewed) return;
     const el = editor.current;
     if (!el) return;
     const { selectionStart: start, selectionEnd: end } = el;
@@ -80,6 +86,8 @@ function ReplyEditor({ params }: { params: Record<string, string> }) {
       if (result.outcome !== "observed" || !same()) throw new Error();
       await page.invoke("showCommentForm");
       if (!same() || itemIdOf(page.state.url) !== parent) throw new Error();
+      setReviewed(true);
+      try { localStorage.setItem(key + ".reviewed", "1"); } catch { setSaved(false); }
       viewWebsite(CONTEXT);
     } catch {
       if (live.current) setProblem("Couldn’t fill a verified reply form. Copy your draft and check the account on Hacker News.");
@@ -90,7 +98,7 @@ function ReplyEditor({ params }: { params: Record<string, string> }) {
     <header className="reply-head">
       <button type="button" onClick={() => back()}>Cancel</button>
       <h1>Reply</h1>
-      <button type="button" className="button" disabled={busy || !text.trim()} aria-busy={busy} onClick={review}>
+      <button type="button" className="button" disabled={busy || reviewed || !text.trim()} aria-busy={busy} onClick={review}>
         {busy ? "Opening…" : <>Review <WebsiteCue /></>}
       </button>
     </header>
@@ -100,7 +108,14 @@ function ReplyEditor({ params }: { params: Record<string, string> }) {
         {quote && <p>{quote}</p>}
         {title && <div>on {title}</div>}
       </section>
-      <textarea autoFocus aria-label="Reply text" placeholder="Write your reply…" value={text} disabled={busy}
+      {reviewed && <aside className="confirm">
+        <p>This draft was opened on Hacker News. Check whether it was posted before using it again.</p>
+        <div className="row-buttons">
+          <button className="button secondary" type="button" onClick={() => update("")}>Clear draft</button>
+          <button className="button secondary" type="button" onClick={() => update(text)}>Keep editing</button>
+        </div>
+      </aside>}
+      <textarea readOnly={reviewed} autoFocus aria-label="Reply text" placeholder="Write your reply…" value={text} disabled={busy}
         maxLength={10000} ref={editor} onChange={event => update(event.target.value)} />
       {problem && <InlineError>{problem}
         <button className="text-button" type="button" onClick={async () => {

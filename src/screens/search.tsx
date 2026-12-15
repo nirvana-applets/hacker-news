@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { useRouter } from "hacklet/sdk/react";
-import { SEARCH_DATES, SEARCH_TYPES, searchOf, searchUrl, type SearchHit, type SearchQuery } from "../model";
+import { createContext, useContext, useEffect, useRef, useState, type RefObject } from "react";
+import { useRouter, useScreenActive } from "hacklet/sdk/react";
+import { TOP_SEARCH, SEARCH_DATES, SEARCH_TYPES, searchOf, searchUrl, type SearchHit, type SearchQuery } from "../model";
 import { FEEDS, type SearchMeta } from "../shared/feeds";
 import { useFeed } from "../ui/data";
 import { CommentRow, StoryRow } from "../components/story";
@@ -11,6 +11,20 @@ import { Icon } from "../ui/icons";
 import { ResultsSkeleton } from "../ui/skeletons";
 import { LoadError, Notice, useSawLoading } from "../ui/states";
 import { dataOf, onScreen, useRefresh, useSignedIn, usePageStatus, useScreenKey, viewOf } from "../screen";
+
+/** Compatibility with a restored 0.5 Search overlay. */
+export function RestoreSearch() {
+  const { navigate } = useRouter();
+  const active = useScreenActive();
+  useEffect(() => {
+    if (active) navigate({ url: searchUrl(TOP_SEARCH), context: "primary" });
+  }, [active, navigate]);
+  return <ResultsSkeleton />;
+}
+
+// Only retain the last visible result page, in this account's mounted shell.
+type Preview = { query: SearchQuery; rows: readonly SearchHit[] };
+export const PreviousResults = createContext<RefObject<Preview | null>>({ current: null });
 
 /** Results from HN's search site. A story opens like a Home story; a comment opens its thread. */
 export function ResultsScreen() {
@@ -25,17 +39,27 @@ export function ResultsScreen() {
   const current = searchOf(page.url);
   const signedIn = useSignedIn(page);
   const here = onScreen(page, "results");
-  const hits = here ? results.items : [];
+  const previous = useContext(PreviousResults);
+  const active = useScreenActive();
   const { busy, failed: refreshFailed, retry } = useRefresh(page);
   // "No results" only once the results reader has read this search on a settled page.
   const view = viewOf(page, [dataOf(here, results)]);
-  const fadeIn = useSawLoading(view === "loading");
+  const prior = previous.current;
+  const updating = view === "loading" && current && prior && current.page === 0 &&
+    current.query !== prior.query.query && current.type === prior.query.type &&
+    current.sort === prior.query.sort && current.dateRange === prior.query.dateRange;
+  const hits = updating ? prior.rows : here ? results.items : [];
+  useEffect(() => {
+    if (!active || !current || view === "loading") return;
+    previous.current = view === "content" ? { query: current, rows: results.items } : null;
+  }, [active, current, previous, results.items, view]);
+  const fadeIn = useSawLoading(view === "loading" && !updating);
   const change = (patch: Partial<SearchQuery>) => current && navigate({ url: searchUrl({ ...current, ...patch, page: 0 }), mode: "replace" });
 
   return <>
     <PageScroller busy={busy} className="search-results">
       {view === "error" ? <LoadError error={page.error ?? results.error} site="Hacker News search" />
-        : view === "loading" ? <ResultsSkeleton />
+        : view === "loading" && !updating ? <ResultsSkeleton />
         : view === "empty" ? <Notice title="No results">
             <p>No matches for these filters. Try a different date or search term.</p>
             {current?.type === "story" && <div className="row-buttons">
@@ -45,11 +69,14 @@ export function ResultsScreen() {
         : <div className={fadeIn ? "reveal" : undefined}>
           {refreshFailed && <InlineError onRetry={retry}>Couldn't refresh. Showing the last results.</InlineError>}
           {total && <p className="meta total">{total}{meta?.timing && ` · ${meta.timing}`}{current && current.page > 0 ? ` · page ${current.page + 1}` : ""}</p>}
+          {updating && <p className="meta total" role="status">Updating… Showing previous results</p>}
+          <div inert={!!updating} className={updating ? "search-previous" : undefined}>
           {hits.map(found => found.kind === "story"
-            ? <StoryRow key={found.story.id} story={found.story} signedIn={signedIn} rank={false} highlight={current?.query} />
+            ? <StoryRow key={found.story.id} story={found.story} signedIn={signedIn} rank={false} highlight={updating ? prior.query.query : current?.query} />
             : <CommentRow key={found.comment.id} head entry={found.comment} storyId={found.comment.onStory?.id ?? found.comment.id}
                 signedIn={signedIn} onLink={open} />)}
-          {current && (next || current.page > 0) && <Pages current={current} meta={meta} disabled={page.stale} />}
+          </div>
+          {!updating && current && (next || current.page > 0) && <Pages current={current} meta={meta} disabled={page.stale} />}
         </div>}
     </PageScroller>
   </>;
@@ -93,7 +120,9 @@ export function SearchControls({ current }: { current: SearchQuery }) {
   const page = status(active);
   useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
-    if (!editing.current) setText(current.query);
+    // A URL trims surrounding whitespace. Never erase the separator
+    // between words just because the user paused after pressing Space.
+    if (!editing.current) setText(value => value.trim() === current.query ? value : current.query);
   }, [current.query]);
   const apply = (patch: Partial<SearchQuery>, query = text) => {
     clearTimeout(timer.current);

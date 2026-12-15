@@ -18,3 +18,4 @@
 .search-pages { display: flex; justify-content: center; margin: 16px 0; }
 .search-pages button { flex: 0 1 44px; height: 44px; border-radius: 50%; font-variant-numeric: tabular-nums; }
 .search-pages [aria-current] { background: var(--ink); color: var(--card); }
+.search-previous { opacity: .62; pointer-events: none; }

@@ -52,3 +52,13 @@ body > .nv-sheet-host:has(.story-sheet) { position: fixed; z-index: 20; }
 
 .screen.feed-screen { background: var(--card); }
 .discussion-comment header .comment-source { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 6rem; color: var(--ink-2); }
+/* Use the quiet area below metadata, without covering the domain or title. */
+.story-facts button.story-points, .story-facts .story-more, .story-facts a {
+  min-width: 44px;
+  min-height: 44px;
+  margin-block: -4px -12px;
+  padding-bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+}
+.story-facts button.story-points { padding-inline: 4px; margin-inline: -4px; }

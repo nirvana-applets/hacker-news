@@ -12,7 +12,10 @@ function linkFor(row: Element, operation: Operation, undo = false) {
     if (link.textContent?.trim().replace("-", "") !== action || link.closest(".nosee,[hidden]")) return false;
     try {
       const url = new URL(link.getAttribute("href")!, row.ownerDocument.location.href);
-      return url.origin === ORIGIN && url.pathname === "/" + action && url.searchParams.has("auth")
+      const reverse = url.searchParams.getAll("un");
+      const direction = reverse.length === 0 ? url.pathname === "/" + action
+        : undo && reverse.length === 1 && reverse[0] === "t" && url.pathname === "/" + operation;
+      return url.origin === ORIGIN && direction && !!url.searchParams.get("auth")
         && url.searchParams.getAll("id").length === 1 && url.searchParams.get("id") === row.id;
     } catch { return false; }
   });

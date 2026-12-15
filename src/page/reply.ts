@@ -13,8 +13,8 @@ export function prepareReply(doc: Document, args: unknown): CommandResult {
   const matches = () => itemIdOf(doc.location.href) === parent && account(doc) === owner &&
     editor.isConnected && editor.form === form && !editor.disabled && !editor.readOnly &&
     doc.querySelectorAll(selector).length === 1 && form.method === "post" && form.action === ORIGIN + "/comment" &&
-    form.querySelectorAll("[name=parent]").length === 1 &&
-    form.querySelector<HTMLInputElement>("input[name=parent]")?.value === parent;
+    doc.querySelectorAll("table.fatitem").length === 1 &&
+    form.closest("table.fatitem")?.querySelector("tr.athing")?.id === parent;
   if (!matches() || (editor.value && editor.value !== text)) throw new Error("Reply form changed");
   if (editor.value === text) return { satisfied: true };
   return {

@@ -13,7 +13,7 @@ import { PostScreen } from "./screens/post";
 import { SaveScreen } from "./screens/save";
 import { SavedScreen } from "./screens/saved";
 import { SettingsScreen } from "./screens/settings";
-import { ResultsScreen, SearchControls } from "./screens/search";
+import { ResultsScreen, SearchControls, RestoreSearch, PreviousResults } from "./screens/search";
 import { UserScreen } from "./screens/user";
 import { useForgetOnSignOut } from "./screen";
 import { useAppliedTheme } from "./settings";
@@ -22,7 +22,7 @@ import { ORIGIN, searchOf, searchUrl, TOP_SEARCH } from "./model";
 import { useData } from "./ui/data";
 
 const SCREENS: Record<string, ComponentType> = {
-  reader: ReaderScreen, reply: ReplyScreen, feed: FeedScreen, item: ItemScreen, user: UserScreen, info: InfoScreen, results: ResultsScreen,
+  search: RestoreSearch, reader: ReaderScreen, reply: ReplyScreen, feed: FeedScreen, item: ItemScreen, user: UserScreen, info: InfoScreen, results: ResultsScreen,
   post: PostScreen, saved: SavedScreen, categories: CategoriesScreen, save: SaveScreen, me: MeScreen, settings: SettingsScreen,
 };
 
@@ -112,10 +112,15 @@ function useKeyboardOpen(): boolean {
 }
 
 function Shell() {
-  const { screen, active, state, select, navigate, status } = useRouter();
+  const { screen, active, state, select, navigate, status, back } = useRouter();
   useForgetOnSignOut(status(active).signedIn);
   useResumeAfterSignIn();
   useAppliedTheme();
+  const searchFrom = useRef<{ index: number; url: string } | null>(null);
+  const previous = useRef<React.ContextType<typeof PreviousResults>["current"]>(null);
+  useEffect(() => {
+    if (screen?.id !== "results") previous.current = null;
+  }, [screen?.id]);
   const overlay = state.overlay;
   const depth = overlay.length;
   const root = isTabRoot(screen, state.contexts[active]?.url ?? null, depth);
@@ -141,9 +146,17 @@ function Shell() {
         document.querySelector<HTMLInputElement>(".algolia input[type=search]")?.focus();
         return;
       }
+      const source = state.contexts[active];
+      if (!last && source?.url && homeFeedOf(source.url)) searchFrom.current = { index: source.index, url: source.url };
       return navigate({ context: CONTEXT, url: searchUrl(last ?? TOP_SEARCH) });
     }
-    if (tab.context) return select(tab.id);
+    if (tab.context) {
+      if (screen?.id === "results" && searchFrom.current) {
+        if (screen.index === searchFrom.current.index + 1) return back();
+        return navigate({ url: searchFrom.current.url, mode: "replace" });
+      }
+      return select(tab.id);
+    }
     if (tab.id === current && first === tab.id && depth === 1) {
       // The front screen is the one the stack leaves interactive.
       document.querySelector(".nv-stack > .stage:not([inert]) .screen")?.scrollTo({ top: 0, behavior: "smooth" });
@@ -157,7 +170,9 @@ function Shell() {
   return <div className={`app${root ? " tab-root" : ""}${tabs ? " has-tabs" : ""}`}>
     {screen?.id === "results" && <SearchControls current={searchOf(status(active).url) ?? TOP_SEARCH} />}
     <main className="content">
-      <ScreenStack screens={SCREENS} screenClassName="stage" />
+      <PreviousResults.Provider value={previous}>
+        <ScreenStack screens={SCREENS} screenClassName="stage" />
+      </PreviousResults.Provider>
     </main>
     {tabs && <nav className={`tabs${risen.current ? "" : " rise"}`} aria-label="Sections">
       {TABS.map(tab => {

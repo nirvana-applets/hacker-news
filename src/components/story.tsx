@@ -156,8 +156,8 @@ export function StoryActions({ story, signedIn, close }: { story: Story; signedI
     </div>
     {(!signedIn || story.canVote || vote.shown) && <button type="button" disabled={vote.busy}
       onClick={choose(() => signedIn ? vote.toggle() : open(loginUrl("item?id=" + story.id)))}>
-      <Icon name="up" filled={vote.shown} />{!signedIn ? "Sign in to upvote" : vote.shown ? "Remove upvote" : "Upvote"}
-      {signedIn && <small>Swipe right</small>}
+      <Icon name="up" filled={vote.shown} />{!signedIn ? "Sign in to upvote" : vote.shown ? "Remove upvote" : "Upvote"}{!signedIn && <WebsiteCue />}
+      {signedIn && !vote.shown && <small>Swipe right</small>}
     </button>}
     <button type="button" onClick={choose(() => save(story))}><Icon name="bookmark" filled={saved} />
       {saved ? "Edit saved story" : "Save to folder…"}<small>Swipe left</small>
@@ -196,7 +196,7 @@ export const StoryRow = memo(function StoryRow({ story, signedIn, rank = true, h
   const [menu, setMenu] = useState(false);
   const label = useSavedLabel(story.id);
   const canVote = signedIn && (story.canVote || vote.shown);
-  const gestures = useStoryGestures(story.id, () => setMenu(true), canVote && !vote.busy ? vote.toggle : null, () => save(story));
+  const gestures = useStoryGestures(story.id, () => setMenu(true), canVote && !vote.shown && !vote.busy ? vote.toggle : null, () => save(story));
   const openRow = useRowOpen(discussion, () => rememberStory(story));
   const score = <><Icon name="up" filled />{points(story)}</>;
   const menuLabel = "Actions for " + story.title;
