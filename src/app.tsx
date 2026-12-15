@@ -1,3 +1,5 @@
+import { ReaderScreen } from "./screens/reader";
+import { ReplyScreen } from "./screens/reply";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { ScreenStack, useStore, useRouter, type CurrentScreen } from "hacklet/sdk/react";
 import { ToastProvider, ToastRegion } from "./ui/feedback";
@@ -11,16 +13,16 @@ import { PostScreen } from "./screens/post";
 import { SaveScreen } from "./screens/save";
 import { SavedScreen } from "./screens/saved";
 import { SettingsScreen } from "./screens/settings";
-import { ResultsScreen, SearchScreen } from "./screens/search";
+import { ResultsScreen, SearchControls } from "./screens/search";
 import { UserScreen } from "./screens/user";
 import { useForgetOnSignOut } from "./screen";
 import { useAppliedTheme } from "./settings";
 import { CONTEXT } from "./data/index";
-import { ORIGIN } from "./model";
+import { ORIGIN, searchOf, searchUrl, TOP_SEARCH } from "./model";
 import { useData } from "./ui/data";
 
 const SCREENS: Record<string, ComponentType> = {
-  feed: FeedScreen, item: ItemScreen, user: UserScreen, info: InfoScreen, search: SearchScreen, results: ResultsScreen,
+  reader: ReaderScreen, reply: ReplyScreen, feed: FeedScreen, item: ItemScreen, user: UserScreen, info: InfoScreen, results: ResultsScreen,
   post: PostScreen, saved: SavedScreen, categories: CategoriesScreen, save: SaveScreen, me: MeScreen, settings: SettingsScreen,
 };
 
@@ -48,7 +50,7 @@ export function App() {
 export function isTabRoot(screen: CurrentScreen | null, url: string | null, depth: number): boolean {
   if (!screen) return false;
   switch (screen.id) {
-    case "search": case "saved": return depth === 1;
+    case "saved": return depth === 1;
     case "me": return screen.overlay && depth === 1;
     case "results": return screen.context === "primary" && depth === 0;
     // A story's website loads in Home while the feed stays in view until the shell shows the
@@ -133,6 +135,14 @@ function Shell() {
   const choose = (tab: (typeof TABS)[number]) => {
     // Selecting the current context returns it to its start page, or scrolls to the top there
     // (the router's `select`). An overlay tab scrolls its own screen to the top.
+    if (tab.id === "search") {
+      const last = searchOf(state.contexts[active]?.url);
+      if (last && !depth) {
+        document.querySelector<HTMLInputElement>(".algolia input[type=search]")?.focus();
+        return;
+      }
+      return navigate({ context: CONTEXT, url: searchUrl(last ?? TOP_SEARCH) });
+    }
     if (tab.context) return select(tab.id);
     if (tab.id === current && first === tab.id && depth === 1) {
       // The front screen is the one the stack leaves interactive.
@@ -145,6 +155,7 @@ function Shell() {
   // The stack keeps the screens under the front one mounted and animates the real screens, so a
   // tap draws its destination at once and Back reveals the screen as it was.
   return <div className={`app${root ? " tab-root" : ""}${tabs ? " has-tabs" : ""}`}>
+    {screen?.id === "results" && <SearchControls current={searchOf(status(active).url) ?? TOP_SEARCH} />}
     <main className="content">
       <ScreenStack screens={SCREENS} screenClassName="stage" />
     </main>
