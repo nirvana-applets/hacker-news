@@ -1,3 +1,4 @@
+import { ReaderSize, ReaderTitle } from "./reader";
 import type { InfoData } from "../model";
 import { InlineError } from "../components/states";
 import { RichText } from "../components/ui";
@@ -19,12 +20,16 @@ export function InfoScreen() {
   const fadeIn = useSawLoading(!data && !failed);
 
   return <>
-    <ScreenHead title={data?.title ?? "Hacker News"} actions={<RefreshButton busy={busy} onRefresh={retry} />} />
+    <ScreenHead actions={<><ReaderSize /><RefreshButton busy={busy} onRefresh={retry} /></>}><ReaderTitle /></ScreenHead>
     {!data ? (failed ? <LoadError error={page.error ?? watch.error} site="Hacker News" /> : <InfoSkeleton />)
-      : <PageScroller busy={busy}>
+      : <PageScroller busy={busy} className="reader-page">
         <div className={fadeIn ? "reveal" : undefined}>
           {refreshFailed && <InlineError onRetry={retry}>Couldn't refresh. Showing the last copy.</InlineError>}
-          <div className="card prose"><RichText parts={data.parts} /></div>
+          <article className="reader-article">
+            <p className="reader-kicker">Hacker News</p>
+            <h2>{data.title}</h2>
+            <RichText parts={data.parts} />
+          </article>
         </div>
       </PageScroller>}
   </>;
