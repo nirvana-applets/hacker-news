@@ -1,4 +1,5 @@
-import { useRouter } from "hacklet/sdk/react";
+import { useEffect } from "react";
+import { useRouter, useScreenActive } from "hacklet/sdk/react";
 import { ORIGIN, userUrl, validUserName, type UserData } from "../model";
 import { InlineError } from "../components/states";
 import { formatCount, RichText } from "../components/ui";
@@ -53,14 +54,16 @@ function Profile({ name, profile, path }: { name: string; profile: UserData | nu
     <nav aria-label={name + " on Hacker News"}>
       {LISTS.map(([route, label]) => <button type="button" key={route}
         aria-current={route === path ? "page" : undefined}
-        onClick={() => route !== path && navigate({ url: listUrl(route, name), mode: path === "/user" ? "push" : "replace" })}>{label}</button>)}
+        onClick={() => route !== path && navigate({ url: listUrl(route, name), mode: "replace" })}>{label}</button>)}
     </nav>
   </section>;
 }
 
-/** The profile has no story list until the reader chooses one of its tabs. */
+/** Read the profile first, then show submissions in the same history slot. */
 export function UserScreen() {
   const page = usePageStatus();
+  const active = useScreenActive();
+  const { navigate, status: live } = useRouter();
   const watch = useFeed<never, UserData>(FEEDS.profile, useScreenKey("user"));
   const here = onScreen(page, "user");
   const data = here ? watch.value : null;
@@ -68,6 +71,12 @@ export function UserScreen() {
   const status = dataOf(here, watch);
   const failed = page.status === "error" || status === "failed";
   const missing = !data && !failed && page.status === "ready" && !page.stale && status === "empty";
+
+  useEffect(() => {
+    if (!active || !data || page.stale || page.status !== "ready" || watch.status !== "ready") return;
+    if (data.name !== page.params.id || live().url !== page.url) return;
+    navigate({ url: listUrl("/submitted", data.name), mode: "replace" });
+  }, [active, data, page.stale, page.status, page.url, page.params.id, watch.status, live, navigate]);
 
   return <>
     <ScreenHead title="Profile" actions={<>

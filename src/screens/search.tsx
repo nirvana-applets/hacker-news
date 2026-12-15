@@ -58,7 +58,7 @@ export function ResultsScreen() {
 function Pages({ current, meta, disabled }: { current: SearchQuery; meta: SearchMeta | null; disabled: boolean }) {
   const { navigate } = useRouter();
   const go = (page: number) => navigate({ url: searchUrl({ ...current, page }) });
-  const last = (meta?.pages ?? current.page + (meta?.more ? 2 : 1)) - 1;
+  const last = Math.max(current.page + (meta?.more ? 1 : 0), (meta?.pages ?? 0) - 1);
   const first = Math.max(0, Math.min(current.page - 2, last - 4));
   return <nav className="search-pages" aria-label="Result pages">
     <button disabled={disabled || !current.page} aria-label="Previous page" onClick={() => go(current.page - 1)}>‹</button>
@@ -81,6 +81,12 @@ export function SearchControls({ current }: { current: SearchQuery }) {
   const [custom, setCustom] = useState(false);
   const [from, setFrom] = useState(() => localDate(current.dateStart ? current.dateStart * 1000 : Date.now() - 604800000));
   const [to, setTo] = useState(() => localDate(current.dateEnd ? current.dateEnd * 1000 - 1 : Date.now()));
+  const firstDate = current.dateStart === undefined ? null : localDate(current.dateStart * 1000);
+  const lastDate = current.dateEnd === undefined ? null : localDate(current.dateEnd * 1000 - 1);
+  const editRange = () => {
+    if (firstDate && lastDate) { setFrom(firstDate); setTo(lastDate); }
+    setCustom(true);
+  };
   const timer = useRef<number | undefined>(undefined);
   const composing = useRef(false);
   const editing = useRef(false);
@@ -128,11 +134,12 @@ export function SearchControls({ current }: { current: SearchQuery }) {
       {select("Content", SEARCH_TYPES, current.type, type => apply({ type: type as SearchQuery["type"] }))}
       {select("Sort", { byPopularity: "Popularity", byDate: "Date" }, current.sort, sort => apply({ sort: sort as SearchQuery["sort"] }))}
       {select("Period", SEARCH_DATES, custom ? "custom" : current.dateRange, range => {
-        setCustom(range === "custom");
-        if (range !== "custom") apply({ dateRange: range as SearchQuery["dateRange"] });
+        if (range === "custom") return editRange();
+        setCustom(false);
+        apply({ dateRange: range as SearchQuery["dateRange"] });
       })}
     </div>
-    {!custom && current.dateRange === "custom" && <button className="edit-dates" onClick={() => setCustom(true)}>Edit dates · {from} – {to}</button>}
+    {!custom && current.dateRange === "custom" && <button className="edit-dates" onClick={editRange}>Edit dates · {firstDate} – {lastDate}</button>}
     {custom && <form className="search-dates" onSubmit={event => {
       event.preventDefault();
       const end = new Date(to + "T00:00:00");

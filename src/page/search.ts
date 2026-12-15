@@ -201,7 +201,11 @@ export function startSearch(page: PageRuntime) {
     if (!hits.length && !doc.querySelector(".SearchResults .NoResults")) return;
     const meta = doc.querySelector(".SearchFilters_meta");
     const pagination = doc.querySelector(".Pagination");
+    // The DOM exposes a moving window of page numbers, not a total.
+    const numbers = [...(pagination?.querySelectorAll("button") ?? [])]
+      .map(button => Number(button.textContent)).filter(n => Number.isSafeInteger(n) && n > 0);
     publish(page, key, hits, {
+      pages: numbers.length ? Math.max(...numbers) : undefined,
       timing: meta?.textContent?.match(/\(([\d.]+ seconds?)\)/)?.[1],
       total: meta ? total.read(meta) : null,
       more: pagination ? searchMore.read(pagination) : null,

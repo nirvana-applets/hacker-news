@@ -165,12 +165,9 @@ textarea { resize: none; overflow: hidden; }
 .sk-story { display: flex; align-items: flex-start; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .sk-rank { width: 24px; flex: none; display: flex; justify-content: flex-end; padding-top: 18px; }
 .sk-num { width: 14px; height: 10px; }
-.sk-vote { width: 40px; flex: none; display: grid; place-items: center; min-height: 48px; }
-.sk-arrow { width: 14px; height: 12px; }
 .sk-story-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; padding-top: 7px; }
 .sk-comments { flex: none; display: grid; place-items: center; width: 48px; height: 32px; margin-top: 8px; }
-.sk-comments .sk { width: 40px; height: 32px; border-radius: 999px; }
-.sk-save { width: 48px; flex: none; display: grid; place-items: center; min-height: 48px; }
+.sk-comments .sk { width: 18px; height: 24px; border-radius: 4px; }
 .sk-dot { width: 18px; height: 18px; border-radius: 50%; }
 .sk-comment { display: flex; flex-direction: column; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
 .sk-head { display: flex; flex-direction: column; gap: 9px; padding: 16px 0 12px; border-bottom: 1px solid var(--line); }

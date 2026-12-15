@@ -12,18 +12,17 @@ function Frame({ label, children, className }: { label: string; children: ReactN
 const line = (width: string, className = "sk sk-line") => <span className={className} style={{ width }} />;
 const rows = (count: number, row: (index: number) => ReactNode) => Array.from({ length: count }, (_, index) => <div key={index} aria-hidden="true" className="sk-wrap">{row(index)}</div>);
 
-/** A story row: rank, vote arrow, a title of one or two lines, the metadata line, the comments chip and the Save button. */
+/** A story row: optional rank, title, domain, metadata and the comment rail. */
 function StoryRowSkeleton({ index, rank }: { index: number; rank: boolean }) {
   return <div className="sk-story">
     {rank && <span className="sk-rank"><span className="sk sk-num" /></span>}
-    <span className="sk-vote"><span className="sk sk-arrow" /></span>
     <div className="sk-story-body">
       {line(index % 3 === 1 ? "92%" : "84%", "sk sk-title")}
       {index % 2 === 0 && line(index % 4 === 0 ? "48%" : "62%", "sk sk-title")}
-      {line(index % 3 === 2 ? "52%" : "64%")}
+      {line(index % 3 === 2 ? "52%" : "34%")}
+      {line("47%")}
     </div>
     <span className="sk-comments"><span className="sk" /></span>
-    <span className="sk-save"><span className="sk sk-dot" /></span>
   </div>;
 }
 

@@ -299,3 +299,7 @@ Load comment bodies around the measured viewport while keeping the ordered comme
 ## decision-0047 · Use the existing session for results and discussions
 
 2026-12-15, implementation review, supersedes the second context in 0046. Feed stores, guarded writes, article state and replies all belong to primary. Keep one history and replace the current results entry while typing. Mount the input above the changing entry so the keyboard stays open. Let the site load a fresh document for each settled query. For date filters and special categories rely on the original document's rendered results where response metadata cannot prove the exact filters. Hand the reviewed reply draft to HN for final submission. Preserve existing account and target checks.
+
+## decision-0048 · Open the first profile tab
+
+2026-12-15, emulator comparison with the Profile reference. HN serves the profile and submissions separately. After verifying the user and the active route, replace the profile with its submissions and retain the profile header. Changing lists replaces that same entry. Back returns to the referring page. This updates decision 0043, which left the area below the tabs empty until a tap.
