@@ -1,3 +1,4 @@
+import { moderate } from "../adapter/moderation.ts";
 import { definePageModule, value } from "hacklet/sdk/page";
 import { ORIGIN } from "../model.ts";
 import { signOut } from "../adapter/account.ts";
@@ -45,11 +46,13 @@ export default definePageModule({
     signedOut: value(doc => accountEvidence(doc) === false),
   },
   allowCommand(doc, name, args) {
-    if (!["prepareReply", "setField", "setVoted", "submit", "signOut"].includes(name)) return true;
+    if (!["setHidden", "setFlagged", "prepareReply", "setField", "setVoted", "submit", "signOut"].includes(name)) return true;
     const owner = (args as { account?: unknown } | null)?.account;
     return typeof owner === "string" && owner.length > 0 && accountEvidence(doc) === owner;
   },
   commands: {
+    setHidden: ({ document }, args) => moderate(document, args, "hide"),
+    setFlagged: ({ document }, args) => moderate(document, args, "flag"),
     prepareReply: ({ document }, args) => prepareReply(document, args),
     setVoted: ({ document }, args) => {
       const account = args?.account;

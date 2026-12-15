@@ -1,3 +1,4 @@
+import { Moderation } from "./moderation";
 import { copyLink, shortAge, StorySheet, useShareLink, useStoryGestures } from "./storyActions";
 import "./story.css";
 import { useData } from "../ui/data";
@@ -143,7 +144,7 @@ function SymbolIcon({ path }: { path: string }) {
   return <svg viewBox="0 0 24 24" aria-hidden="true" className="icon"><path d={path} /></svg>;
 }
 
-/** Never manufacture an HN action URL. Moderation stays on the item's own website page. */
+/** The same sheet opens from a feed row or the discussion overflow menu. */
 export function StoryActions({ story, signedIn, close }: { story: Story; signedIn: boolean; close(): void }) {
   const vote = useVote(story.id, story.voted);
   const saved = useIsSaved(story.id);
@@ -188,10 +189,7 @@ export function StoryActions({ story, signedIn, close }: { story: Story; signedI
     </button>}
     <button type="button" onClick={choose(website)}><Icon name="comment" />View on HN<small>{story.comments}</small></button>
     {status().routeId === "item" && <button type="button" onClick={choose(() => reload())}><Icon name="refresh" />Refresh</button>}
-    {signedIn && <>
-      <button type="button" onClick={choose(website)}><SymbolIcon path="m3 3 18 18M9 5a12 12 0 0 1 13 7l-3 4M5 6l-3 6q5 10 15 6M9 9a4 4 0 0 0 6 6" />Hide on HN <WebsiteCue /></button>
-      <button type="button" className="flag-story" onClick={choose(website)}><SymbolIcon path="M5 21V3h13l-3 5 3 5H5" />Flag on HN <WebsiteCue /></button>
-    </>}
+    {signedIn && (story.canHide || story.canFlag) && <Moderation key={story.id} story={story} close={close} />}
   </StorySheet>;
 }
 

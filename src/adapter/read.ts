@@ -1,3 +1,4 @@
+import { moderationControls } from "./moderation.ts";
 import { FEED_RECORD_BYTES_MAX, type CommandSteps } from "hacklet/sdk/page";
 import { hostOf, itemIdOf, ORIGIN, safeUrl, validItemId, type CommentEntry, type MoreLink, type Story, type TextPart } from "../model.ts";
 
@@ -158,6 +159,7 @@ export function story(row: Element): Story | null {
     comments: commentsLink ? clean(commentsLink.textContent, 40) : null,
     rank: clean(row.querySelector(".rank")?.textContent, 8).replace(/\.$/, "") || null,
     ...voteState(row.id, row, sub),
+    ...moderationControls(row),
   };
 }
 
