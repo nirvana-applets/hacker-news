@@ -158,37 +158,63 @@ export function itemIdOf(value: string): string | null {
 
 export const SEARCH_ORIGIN = "https://hn.algolia.com";
 
-export type SearchType = "story" | "comment";
+export const SEARCH_TYPES = {
+  all: "All", story: "Stories", comment: "Comments", ask_hn: "Ask HN", show_hn: "Show HN",
+  launch_hn: "Launch HN", job: "Jobs", poll: "Polls",
+};
+export const SEARCH_DATES = {
+  all: "All time", last24h: "Last 24h", pastWeek: "Past week", pastMonth: "Past month",
+  pastYear: "Past year", custom: "Custom range",
+};
+export type SearchType = keyof typeof SEARCH_TYPES;
 export type SearchSort = "byPopularity" | "byDate";
-
 export interface SearchQuery {
   query: string;
   type: SearchType;
   sort: SearchSort;
-  /** Algolia's result page, from 0. */
   page: number;
+  dateRange: keyof typeof SEARCH_DATES;
+  dateStart?: number;
+  dateEnd?: number;
+  prefix: boolean;
 }
+export const TOP_SEARCH: SearchQuery = {
+  query: "", type: "story", sort: "byPopularity", page: 0, dateRange: "all", prefix: true,
+};
 
-/** The search a results URL holds, or null when the URL is not one. */
 export function searchOf(value: string | null | undefined): SearchQuery | null {
   try {
     const url = new URL(value ?? "");
-    if (url.origin !== SEARCH_ORIGIN || !url.searchParams.has("query")) return null;
-    const page = Number(url.searchParams.get("page") ?? 0);
+    const params = url.searchParams;
+    if (url.origin !== SEARCH_ORIGIN || url.pathname !== "/" || !params.has("query")) return null;
+    const page = Number(params.get("page"));
+    const type = params.get("type") as SearchType;
+    const range = params.get("dateRange") as SearchQuery["dateRange"];
+    const start = Number(params.get("dateStart")), end = Number(params.get("dateEnd"));
+    const custom = range === "custom" && params.has("dateStart") && Number.isInteger(start) &&
+      Number.isInteger(end) && start >= 0 && end > start && end <= 253402300799;
     return {
-      query: url.searchParams.get("query") ?? "",
-      type: url.searchParams.get("type") === "comment" ? "comment" : "story",
-      sort: url.searchParams.get("sort") === "byDate" ? "byDate" : "byPopularity",
-      page: Number.isInteger(page) && page >= 0 ? page : 0,
+      query: params.get("query") ?? "",
+      type: Object.hasOwn(SEARCH_TYPES, type) ? type : "story",
+      sort: params.get("sort") === "byDate" ? "byDate" : "byPopularity",
+      page: Number.isSafeInteger(page) && page >= 0 ? page : 0,
+      prefix: params.get("prefix") !== "false",
+      dateRange: range !== "custom" && Object.hasOwn(SEARCH_DATES, range) ? range : custom ? "custom" : "all",
+      ...(custom ? { dateStart: start, dateEnd: end } : {}),
     };
   } catch {
     return null;
   }
 }
 
-/** The results URL for a search. The manifest routes it by its `query` key. */
-export function searchUrl({ query, type, sort, page }: SearchQuery): string {
-  const params = new URLSearchParams({ dateRange: "all", page: String(page), prefix: "false", query: query.trim().slice(0, 200), sort, type });
+export function searchUrl(search: SearchQuery): string {
+  const { query, type, sort, page, dateRange, dateStart, dateEnd, prefix } = search;
+  const params = new URLSearchParams({ dateRange, page: String(page), prefix: String(prefix), query: query.trim().slice(0, 200), sort, type });
+  if (dateRange === "custom" && dateStart !== undefined && dateEnd !== undefined) {
+    params.set("dateStart", String(dateStart));
+    params.set("dateEnd", String(dateEnd));
+  }
+  params.sort();
   return `${SEARCH_ORIGIN}/?${params}`;
 }
 

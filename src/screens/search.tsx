@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "hacklet/sdk/react";
-import { searchOf, searchUrl, type SearchHit, type SearchQuery } from "../model";
+import { TOP_SEARCH, searchOf, searchUrl, type SearchHit, type SearchQuery } from "../model";
 import { FEEDS, type SearchMeta } from "../shared/feeds";
 import { useFeed } from "../ui/data";
 import { CommentRow, StoryRow } from "../components/story";
@@ -25,7 +25,7 @@ function SearchForm({ current, onSearch }: {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!text.trim()) return;
-    onSearch({ query: text, type: current?.type ?? "story", sort: current?.sort ?? "byPopularity", page: 0 });
+    onSearch({ ...(current ?? TOP_SEARCH), query: text, type: current?.type ?? "story", sort: current?.sort ?? "byPopularity", page: 0 });
   };
   return <form role="search" className="search-form" onSubmit={submit}>
     <label className="search-field">
