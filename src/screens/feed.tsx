@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCommand, usePending, useRouter, VirtualList } from "hacklet/sdk/react";
 import { ORIGIN, type CommentEntry, type Story } from "../model";
+import { Icon } from "../ui/icons";
+import { StorySheet } from "../components/storyActions";
+import { isProfileFeed, ProfileBanner, ProfileShare } from "./user";
 import { FEEDS, type PagingValue } from "../shared/feeds";
 import { useFeed } from "../ui/data";
 import { CommentRow, invoking, StoryRow } from "../components/story";
@@ -14,13 +17,14 @@ import { dataOf, onScreen, useRefresh, useSignedIn, usePageStatus, useScreenKey,
 
 /** The Home feed chooser. Each choice is an HN URL, so the route table still decides the screen. */
 const HOME_FEEDS = [
-  { label: "Top", paths: ["/", "/news"] },
-  { label: "New", paths: ["/newest"] },
-  { label: "Past", paths: ["/front"] },
-  { label: "Comments", paths: ["/newcomments"] },
-  { label: "Ask", paths: ["/ask"] },
-  { label: "Show", paths: ["/show"] },
-  { label: "Jobs", paths: ["/jobs"] },
+  { label: "Top", title: "Top stories", paths: ["/", "/news"] },
+  { label: "New", title: "New stories", paths: ["/newest"] },
+  { label: "Best", title: "Best stories", paths: ["/best"] },
+  { label: "Ask", title: "Ask HN", paths: ["/ask"] },
+  { label: "Show", title: "Show HN", paths: ["/show"] },
+  { label: "Jobs", title: "Jobs", paths: ["/jobs"] },
+  { label: "Past", title: "Past stories", paths: ["/front"] },
+  { label: "Comments", title: "Comments", paths: ["/newcomments"] },
 ];
 
 type HomeFeed = typeof HOME_FEEDS[number];
@@ -102,6 +106,8 @@ export function FeedScreen() {
   const list = onScreen(page, "feed");
   const path = page.url ? new URL(page.url).pathname : "/";
   const chosen = homeFeedOf(page.url);
+  const profile = isProfileFeed(page.url);
+  const [options, setOptions] = useState(false);
   const storyRows = list ? stories.items : [];
   const commentRows = list && storyRows.length === 0 ? comments.items : [];
   // A single Comments page can contain dozens of long rich-text bodies.
@@ -127,21 +133,45 @@ export function FeedScreen() {
   }));
 
   const head = chosen
-    ? <ScreenHead actions={<RefreshButton busy={busy} onRefresh={retry} />}>
+    ? <div className="home-header">
+        <ScreenHead actions={<>
+          <button type="button" className="icon-button" aria-label="Post" onClick={() => navigate({ screen: "post" })}>
+            <Icon name="plus" />
+          </button>
+          <button type="button" className="icon-button" aria-label="Feed options" aria-haspopup="dialog" onClick={() => setOptions(true)}>
+            <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 7h9m5 0h4M3 17h4m5 0h9" /><circle cx="14.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/>
+            </svg>
+          </button>
+        </>}>
+          <h1><span className="hn-logo" aria-hidden="true">Y</span>{chosen.title}</h1>
+        </ScreenHead>
         <FeedChips chosen={chosen} choose={feed => navigate({ url: ORIGIN + feed.paths[0], mode: "replace" })} />
-      </ScreenHead>
-    : <ScreenHead title={TITLES[path] ?? "Hacker News"} actions={<RefreshButton busy={busy} onRefresh={retry} />} />;
+        {options && <StorySheet label="Feed options" close={() => setOptions(false)}>
+          <button type="button" disabled={busy} onClick={() => { setOptions(false); retry(); }}><Icon name="refresh" />Refresh</button>
+          <button type="button" onClick={() => { setOptions(false); navigate({ screen: "settings" }); }}>
+            <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19 10 4h2l7 15M6 13h10M18 5h4M20 3v4" /></svg>
+            Settings
+          </button>
+        </StorySheet>}
+      </div>
+    : <ScreenHead title={profile ? "Profile" : TITLES[path] ?? "Hacker News"} actions={<>
+        <RefreshButton busy={busy} onRefresh={retry} />
+        {profile && <ProfileShare url={page.url} />}
+      </>} />;
 
+  const skeleton = COMMENT_LISTS.has(path) ? <CommentListSkeleton /> : <StoryListSkeleton rank={chosen !== null} />;
   return <>
     {head}
     {view === "error" ? <LoadError error={page.error ?? stories.error ?? comments.error} site="Hacker News" />
-      : view === "loading" ? (COMMENT_LISTS.has(path) ? <CommentListSkeleton /> : <StoryListSkeleton rank={chosen !== null} />)
+      : view === "loading" ? (profile ? <div className="screen"><ProfileBanner url={page.url} />{skeleton}</div> : skeleton)
       : <PageScroller busy={busy}>
+        {profile && <ProfileBanner url={page.url} />}
         {refreshFailed && <InlineError onRetry={retry}>Couldn't refresh. Showing the last copy.</InlineError>}
         {partial && view === "content" && <InlineError>Some rows couldn't be read.</InlineError>}
         {view === "empty" && <EmptyNotice title="Nothing here yet"><p>This list is empty on Hacker News.</p></EmptyNotice>}
         {view === "content" && <div className={fadeIn ? "reveal" : undefined}>
-          {storyRows.map(story => <StoryRow key={story.id} story={story} signedIn={signedIn} />)}
+          {storyRows.map(story => <StoryRow key={story.id} story={story} signedIn={signedIn} rank={chosen !== null} />)}
           {commentRows.length > 0 && <VirtualList id={`comments:${key}`} keys={commentKeys} onRange={comments.window?.range}
             estimateHeight={250} renderItem={renderComment} />}
           {more && <div className="more">

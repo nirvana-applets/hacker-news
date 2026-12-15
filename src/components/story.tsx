@@ -1,7 +1,9 @@
+import { copyLink, shortAge, StorySheet, useShareLink, useStoryGestures } from "./storyActions";
+import "./story.css";
 import { useData } from "../ui/data";
-import { memo, type CSSProperties } from "react";
+import { memo, useState, type CSSProperties } from "react";
 import { useHacklet, useCommand, useStore, useRouter, type PendingInput } from "hacklet/sdk/react";
-import { snapshotOf, useIsSaved } from "../library";
+import { snapshotOf, useIsSaved, useSavedLabel } from "../library";
 import { itemUrl, ORIGIN, userUrl, type CommentEntry, type Story } from "../model";
 import { useToast } from "../ui/feedback";
 import { useOpenUrl } from "../ui/frame";
@@ -17,7 +19,7 @@ export const invoking = (input: PendingInput, command: string) => input.op === "
 interface VoteArgs { receipt: string; account: string; id: string; voted: boolean }
 
 /** All visible copies of a story share one pending vote, including while the host grants it. */
-function useVote(id: string, voted: boolean) {
+export function useVote(id: string, voted: boolean) {
   const setVoted = useCommand<VoteArgs>("setVoted");
   const { show } = useToast();
   const data = useData();
@@ -94,7 +96,7 @@ function VoteButton({ vote, canVote, title, signedIn, small = false }: {
 }
 
 /** Opens the save editor for a story read from the current page. */
-function useSaveStory() {
+export function useSaveStory() {
   const { navigate } = useRouter();
   return (story: Story) => navigate({ screen: "save", params: { snapshot: JSON.stringify(snapshotOf(story)), fresh: "1" } });
 }
@@ -134,44 +136,127 @@ export function useRowOpen(url: string | null, prepare?: () => void) {
   return url ? tap(() => open(url), prepare) : undefined;
 }
 
-/** A story in a list or at the top of its discussion. */
-export const StoryRow = memo(function StoryRow({ story, signedIn, heading = false, rank = true }: {
-  story: Story; signedIn: boolean; heading?: boolean; rank?: boolean;
+const source = (story: Story) => story.domain ?? (/^Ask HN:/i.test(story.title) ? "ask" : null);
+const points = (story: Story) => story.score?.replace(/\s+points?$/, "");
+
+function SymbolIcon({ path }: { path: string }) {
+  return <svg viewBox="0 0 24 24" aria-hidden="true" className="icon"><path d={path} /></svg>;
+}
+
+/** Never manufacture an HN action URL. Moderation stays on the item's own website page. */
+export function StoryActions({ story, signedIn, close }: { story: Story; signedIn: boolean; close(): void }) {
+  const vote = useVote(story.id, story.voted);
+  const saved = useIsSaved(story.id);
+  const save = useSaveStory();
+  const share = useShareLink();
+  const { show } = useToast();
+  const open = useOpenUrl();
+  const { status, viewWebsite, reload } = useRouter();
+  const discussion = itemUrl(story.id);
+  const link = story.articleUrl ?? discussion;
+  const choose = (run: () => unknown) => () => { close(); run(); };
+  const website = () => {
+    if (status().url !== discussion) open(discussion);
+    viewWebsite();
+  };
+  const copy = async () => show({ text: await copyLink(discussion) ? "Link copied" : "Couldn't copy the link. Try Share." });
+  return <StorySheet close={close}>
+    <div className="story-preview">
+      <strong>{story.title}</strong>
+      <div className="story-facts">
+        {source(story) && <span className="row-domain">{source(story)}</span>}
+        {story.score && <span>{points(story)} pts</span>}
+        <span>{story.submitter}</span><span>{shortAge(story.age)}</span>
+      </div>
+    </div>
+    {(!signedIn || story.canVote || vote.shown) && <button type="button" disabled={vote.busy}
+      onClick={choose(() => signedIn ? vote.toggle() : open(loginUrl("item?id=" + story.id)))}>
+      <Icon name="up" filled={vote.shown} />{!signedIn ? "Sign in to upvote" : vote.shown ? "Remove upvote" : "Upvote"}
+      {signedIn && <small>Swipe right</small>}
+    </button>}
+    <button type="button" onClick={choose(() => save(story))}><Icon name="bookmark" filled={saved} />
+      {saved ? "Edit saved story" : "Save to folder…"}<small>Swipe left</small>
+    </button>
+    <button type="button" onClick={choose(() => share(story.title, discussion))}>
+      <SymbolIcon path="M12 15V3m-5 5 5-5 5 5M4 13v7h16v-7" />Share
+    </button>
+    <button type="button" onClick={choose(copy)}>
+      <SymbolIcon path="M10 13a5 5 0 0 0 7 .1l3-3a5 5 0 1 0-7-7l-2 2M14 11a5 5 0 0 0-7-.1l-3 3a5 5 0 1 0 7 7l2-2" />Copy link
+    </button>
+    {story.articleUrl && <button type="button" onClick={choose(() => open(link))}>
+      <SymbolIcon path="M10 5H4v15h15v-6M14 3h7v7m-11 4L21 3" />Open article
+    </button>}
+    <button type="button" onClick={choose(website)}><Icon name="comment" />View on HN<small>{story.comments}</small></button>
+    {status().routeId === "item" && <button type="button" onClick={choose(() => reload())}><Icon name="refresh" />Refresh</button>}
+    {signedIn && <>
+      <button type="button" onClick={choose(website)}><SymbolIcon path="m3 3 18 18M9 5a12 12 0 0 1 13 7l-3 4M5 6l-3 6q5 10 15 6M9 9a4 4 0 0 0 6 6" />Hide on HN <WebsiteCue /></button>
+      <button type="button" className="flag-story" onClick={choose(website)}><SymbolIcon path="M5 21V3h13l-3 5 3 5H5" />Flag on HN <WebsiteCue /></button>
+    </>}
+  </StorySheet>;
+}
+
+function highlighted(title: string, query?: string) {
+  const terms = query?.trim().split(/\s+/).filter(term => term && !term.includes(":"));
+  if (!terms?.length) return title;
+  const escaped = terms.map(term => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return title.split(new RegExp("(" + escaped.join("|") + ")", "giu")).map((text, i) =>
+    i % 2 ? <mark key={i}>{text}</mark> : text);
+}
+
+/** A list row. Titles follow the submitted link and the comment rail opens the discussion. */
+export const StoryRow = memo(function StoryRow({ story, signedIn, rank = true, highlight }: {
+  story: Story; signedIn: boolean; rank?: boolean; highlight?: string;
 }) {
   const vote = useVote(story.id, story.voted);
   const save = useSaveStory();
   const saved = useIsSaved(story.id);
   const discussion = itemUrl(story.id);
-  // The press readies the story's head for the discussion's first frame (see `knownStory`).
-  const openRow = useRowOpen(heading ? null : discussion, () => rememberStory(story));
-  return <article className={`story${heading ? " heading" : " tappable"}`} {...openRow}>
-    {rank && !heading && <span className="rank" aria-hidden="true">{story.rank ?? ""}</span>}
-    <VoteButton vote={vote} canVote={story.canVote} title={story.title} signedIn={signedIn} />
-    <div className="story-body">
-      <StoryTitle heading={heading} title={story.title} articleUrl={story.articleUrl} discussionUrl={discussion} />
-      <Meta parts={[
-        story.domain,
-        story.score,
-        story.age,
-        // The thread's head links the submitter's profile; a list row keeps one target per action.
-        story.submitter && (heading ? <Link url={userUrl(story.submitter)}>{story.submitter}</Link> : story.submitter),
-      ]} />
+  const [menu, setMenu] = useState(false);
+  const label = useSavedLabel(story.id);
+  const canVote = signedIn && (story.canVote || vote.shown);
+  const gestures = useStoryGestures(story.id, () => setMenu(true), canVote && !vote.busy ? vote.toggle : null, () => save(story));
+  const openRow = useRowOpen(discussion, () => rememberStory(story));
+  const score = <><Icon name="up" filled />{points(story)}</>;
+  const menuLabel = "Actions for " + story.title;
+  return <>
+    <div className="story-swipe" {...gestures}>
+      <article className="feed-row" {...openRow}>
+        {rank && <button type="button" className="story-number" aria-label={menuLabel} aria-haspopup="dialog"
+          onClick={() => setMenu(true)}>{story.rank ?? "…"}</button>}
+        <div className="story-body">
+          <h2 className="story-title"><Link url={story.articleUrl ?? discussion}>{highlighted(story.title, highlight)}</Link></h2>
+          {story.excerpt && <p className="story-excerpt">{story.excerpt}</p>}
+          <div className="story-facts">
+            {source(story) && <span className="row-domain">{source(story)}</span>}
+            {saved && <button type="button" className="story-tag" onClick={() => save(story)}>
+              <Icon name="bookmark" filled />{label}
+            </button>}
+          </div>
+          <div className="story-facts">
+            {story.score && (canVote
+              ? <button type="button" className="story-points" disabled={vote.busy} aria-pressed={vote.shown}
+                aria-label={(vote.shown ? "Remove upvote, " : "Upvote, ") + story.score} onClick={vote.toggle}>{score}</button>
+              : <span className="story-points" aria-label={story.score}>{score}</span>)}
+            {story.submitter && <Link url={userUrl(story.submitter)}>{story.submitter}</Link>}
+            <span>{shortAge(story.age)}</span>
+            {!rank && <button type="button" className="story-more" aria-label={menuLabel} aria-haspopup="dialog"
+              onClick={() => setMenu(true)}>•••</button>}
+          </div>
+        </div>
+        {story.comments && <Link url={discussion} className="comment-rail" label={story.comments + ": " + story.title}>
+          <SymbolIcon path="M3 4h18v13H9l-6 4z" /><span>{commentCount(story.comments)}</span>
+        </Link>}
+      </article>
     </div>
-    {story.comments && !heading && <Link url={discussion} className="comments-chip" label={`${story.comments}: ${story.title}`}>
-      <Icon name="comment" /><span>{commentCount(story.comments)}</span>
-    </Link>}
-    <button type="button" className="icon-button save-button" aria-pressed={saved}
-      aria-label={saved ? `Saved, edit or remove: ${story.title}` : `Save story: ${story.title}`} onClick={() => save(story)}>
-      <Icon name="bookmark" filled={saved} />
-    </button>
-  </article>;
+    {menu && <StoryActions story={story} signedIn={signedIn} close={() => setMenu(false)} />}
+  </>;
 });
 
 /**
  * The notice under a comment the applet holds only the start of. HN's page in the context lists
  * the comment, so it scrolls there and shows the website, where the whole text is.
  */
-function TooLong({ id }: { id: string }) {
+export function TooLong({ id }: { id: string }) {
   const showComment = useCommand<{ id: string }>("showComment");
   const { viewWebsite } = useRouter();
   const { show } = useToast();
@@ -206,8 +291,17 @@ export const CommentRow = memo(function CommentRow({ entry, storyId, signedIn, c
   const open = useOpenUrl();
   const vote = useVote(entry.id, entry.voted);
   const author = entry.author ?? "unknown";
+  const { navigate } = useRouter();
+  const session = useStore(useData().session).value;
   // Signed out, HN's reply link leads to its login page, which returns to the reply form.
   const reply = signedIn ? replyUrl(entry.id, storyId) : loginUrl(replyUrl(entry.id, storyId).slice(ORIGIN.length + 1));
+  const compose = () => {
+    if (!signedIn || !session) return open(reply);
+    navigate({ screen: "reply", params: {
+      parent: entry.id, owner: session.name, author: entry.author ?? "", age: entry.age ?? "",
+      quote: entry.parts.map(part => part.text).join("").slice(0, 500), title: entry.onStory?.title ?? "",
+    } });
+  };
   return <article className={`comment${entry.depth === 0 ? " top" : ""}${collapsed ? " collapsed" : ""}`} id={`comment-${entry.id}`}
     style={{ "--depth": Math.min(entry.depth, 8) } as CSSProperties}>
     <header className="comment-head">
@@ -232,9 +326,8 @@ export const CommentRow = memo(function CommentRow({ entry, storyId, signedIn, c
         {entry.links.map(link => <button type="button" key={link.label + link.url} className="text-button quiet" onClick={() => onLink(link.url)}>
           {link.label.charAt(0).toUpperCase() + link.label.slice(1)}
         </button>)}
-        {/* HN's reply form is the website, so Reply keeps the website cue. */}
-        {entry.canReply && <button type="button" className="text-button" aria-label={`Reply to ${author} on the website`} onClick={() => open(reply)}>
-          Reply <WebsiteCue />
+        {entry.canReply && <button type="button" className="text-button" aria-label={`Reply to ${author}`} onClick={compose}>
+          Reply {!signedIn && <WebsiteCue />}
         </button>}
       </nav>}
     </>}
