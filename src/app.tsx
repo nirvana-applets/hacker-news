@@ -25,13 +25,12 @@ const SCREENS: Record<string, ComponentType> = {
 };
 
 /**
- * The tabs. Home is the website context; Search, Post, Saved and Me are applet screens opened as
+ * The tabs. Home is the website context; Search, Saved and Me are applet screens opened as
  * the root of the overlay. A tab's id is its context or screen.
  */
 const TABS: { id: string; label: string; icon: IconName; context: boolean }[] = [
   { id: "primary", label: "Home", icon: "home", context: true },
   { id: "search", label: "Search", icon: "search", context: false },
-  { id: "post", label: "Post", icon: "post", context: false },
   { id: "saved", label: "Saved", icon: "bookmark", context: false },
   { id: "me", label: "Me", icon: "person", context: false },
 ];
@@ -43,14 +42,14 @@ export function App() {
 
 /**
  * The tab roots, where the tab bar shows: Home's feeds (Top, New, Past, Comments, Ask, Show,
- * Jobs), search and its results, the Post form, Saved and Me. Pushed screens (a discussion, a
+ * Jobs), search and its results, Saved and Me. Pushed screens (a discussion, a
  * profile, a list opened from a profile, Categories, Save, Settings) show no tab bar; Back returns.
  */
 export function isTabRoot(screen: CurrentScreen | null, url: string | null, depth: number): boolean {
   if (!screen) return false;
   switch (screen.id) {
     case "search": case "saved": return depth === 1;
-    case "post": case "me": return screen.overlay && depth === 1;
+    case "me": return screen.overlay && depth === 1;
     case "results": return screen.context === "primary" && depth === 0;
     // A story's website loads in Home while the feed stays in view until the shell shows the
     // site, so the bar stays with the feed instead of dropping a second before the site appears.
@@ -145,7 +144,7 @@ function Shell() {
 
   // The stack keeps the screens under the front one mounted and animates the real screens, so a
   // tap draws its destination at once and Back reveals the screen as it was.
-  return <div className={`app${tabs ? " has-tabs" : ""}`}>
+  return <div className={`app${root ? " tab-root" : ""}${tabs ? " has-tabs" : ""}`}>
     <main className="content">
       <ScreenStack screens={SCREENS} screenClassName="stage" />
     </main>
@@ -153,7 +152,7 @@ function Shell() {
       {TABS.map(tab => {
         const here = tab.id === current;
         return <button type="button" key={tab.id} className="tab" aria-current={here ? "page" : undefined} onClick={() => choose(tab)}>
-          <span className="tab-icon"><Icon name={tab.icon} filled={here} /></span>
+          <span className="tab-icon"><Icon name={tab.icon} /></span>
           <span className="tab-label">{tab.label}</span>
         </button>;
       })}

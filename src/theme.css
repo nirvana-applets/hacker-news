@@ -1,10 +1,7 @@
-/* Hacker News for Hacklet: three themes (Solarized, the default, which follows the phone's light
-   and dark mode or keeps one variant; White; Black), HN orange in each, Verdana text, made native
-   with the kit's motion and states. `src/ui/themes.ts` puts one block's id on <html>; the blocks
-   are written as [data-theme=…] so a Settings swatch can carry one too. */
+/* Paper is the default. Explicit choices from earlier installs keep their palette. */
 :root {
   /* Type */
-  --font: Verdana, Geneva, "DejaVu Sans", sans-serif;
+  --font: system-ui, Roboto, sans-serif;
   /* Layout */
   --edge: 16px;             /* screen side padding */
   --radius: 12px;
@@ -129,7 +126,7 @@ a, button { overflow-wrap: anywhere; }
 .website-cue { width: 13px; height: 13px; flex: none; vertical-align: -1px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
 
 /* Controls. Pressed states answer every tap at once. */
-.button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 20px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 700; transition: transform var(--dur-short) var(--ease-out), background-color var(--dur-short); }
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 20px; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font-weight: 700; transition: transform var(--dur-short) var(--ease-out), background-color var(--dur-short); }
 .button.secondary { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
 .button.danger { background: var(--danger); color: var(--canvas); }
 .button:active:not(:disabled) { transform: scale(.97); }
@@ -152,10 +149,8 @@ textarea { resize: none; overflow: hidden; }
 .tabs.rise { animation: rise var(--dur-medium) var(--ease-out); }
 .tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; color: var(--ink-2); font-size: .7rem; }
 .tab[aria-current="page"] { color: var(--accent); font-weight: 700; }
-.tab-icon { position: relative; display: grid; place-items: center; width: 56px; height: 30px; border-radius: 15px; transition: transform var(--dur-short) var(--ease-out); }
-.tab-icon::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--surface); transform: scaleX(.3); opacity: 0; transition: transform var(--dur-medium) var(--ease-out), opacity var(--dur-medium); }
-.tab[aria-current="page"] .tab-icon::before { transform: none; opacity: 1; }
-.tab .icon { position: relative; width: 24px; height: 24px; }
+.tab-icon { position: relative; display: grid; place-items: center; width: 44px; height: 23px; border-radius: 15px; transition: transform var(--dur-short) var(--ease-out); }
+.tab .icon { position: relative; width: 22px; height: 22px; }
 .tab:active .tab-icon { transform: scale(.92); }
 
 /* Skeletons fade in after a moment, so fast loads never flash, then breathe: one opacity animation
@@ -249,9 +244,9 @@ textarea { resize: none; overflow: hidden; }
 /* Chips: HN's feed and filter choices. */
 .chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 calc(-1 * var(--edge)); padding: 10px var(--edge) 8px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
-.chip { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 999px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); font-size: .85rem; transition: background-color var(--dur-short), color var(--dur-short), transform var(--dur-short) var(--ease-out); }
+.chip { flex: none; display: inline-flex; align-items: center; min-height: 36px; padding: 0 15px; border-radius: 999px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); font-size: .85rem; transition: background-color var(--dur-short), color var(--dur-short), transform var(--dur-short) var(--ease-out); }
 .chip:active { transform: scale(.96); }
-.chip[aria-pressed="true"] { background: var(--surface); color: var(--accent); font-weight: 700; box-shadow: inset 0 0 0 1px var(--accent); }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--card); font-weight: 700; box-shadow: none; }
 .chip-gap { flex: none; width: 1px; margin: 6px 4px; background: var(--line); }
 
 /* Stories: HN's compact rows. The row opens its discussion; the title opens the article; vote,
@@ -402,7 +397,7 @@ textarea[aria-invalid="true"] { border-color: var(--danger); }
 
 /* Settings: one swatch card per theme, each face drawn in its own theme's tokens (the face carries
    data-theme), and the Solarized mode as a segmented control. */
-.theme-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 12px 0 0; }
+.theme-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 8px; margin: 12px 0 0; }
 .theme-card { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-height: 48px; padding: 4px; border-radius: 16px; transition: transform var(--dur-short) var(--ease-out); }
 .theme-card:active { transform: scale(.97); }
 .theme-swatch { position: relative; display: block; aspect-ratio: 3 / 4; border-radius: var(--radius); transition: box-shadow var(--dur-short) var(--ease-out); }
@@ -423,3 +418,30 @@ textarea[aria-invalid="true"] { border-color: var(--danger); }
 .segment[aria-checked="true"] { background: var(--card); color: var(--ink); font-weight: 700; box-shadow: inset 0 0 0 1px var(--line), 0 1px 3px color-mix(in srgb, var(--ink) 14%, transparent); }
 
 .pressed { background-color: var(--press); transition: none; }
+
+[data-theme="paper-light"] {
+  color-scheme: light;
+  --canvas: #f8f6f2; --card: #fff; --surface: #efece6;
+  --ink: #1c1b18; --ink-2: #656159; --ink-3: #827c70;
+  --line: #e8e2d7; --accent: #c53f05; --on-accent: #fff; --danger: #b32b09;
+  --press: rgb(28 27 24 / 7%); --skeleton: #eae6dd;
+  --toast: #1c1b18; --on-toast: white; --toast-action: #ffad79;
+  --shadow: 0 6px 22px rgb(28 27 24 / 18%);
+}
+[data-theme="paper-dark"] {
+  color-scheme: dark;
+  --canvas: #181714; --card: #211f1c; --surface: #322f29;
+  --ink: #faf8f3; --ink-2: #c2bdb2; --ink-3: #aaa496;
+  --line: #403b34; --accent: #ff8955; --on-accent: #1c1b18; --danger: #ff9782;
+  --press: rgb(255 250 240 / 10%); --skeleton: #39352f;
+  --toast: #faf8f3; --on-toast: #181714; --toast-action: #b53600;
+  --shadow: 0 6px 22px rgb(0 0 0 / 30%);
+}
+.tab-root .head-back { display: none; }
+.screen-head .head-back { margin-left: -12px; color: var(--ink); }
+.head-back svg { transform: rotate(180deg); }
+.screen-head h1 { font-size: 18px; letter-spacing: -.25px; }
+.tab-root .screen-head h1 { font-size: 22px; letter-spacing: -.6px; }
+@media (prefers-contrast: more) {
+  [data-theme] { --line: var(--ink-2); }
+}

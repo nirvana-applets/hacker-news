@@ -29,8 +29,8 @@ export function SettingsScreen() {
         })}
       </div>
       <p className="meta theme-note">{chosen.note}</p>
-      {settings.theme === "solarized" && <>
-        <div className="segmented" role="radiogroup" aria-label="Solarized">
+      {(settings.theme === "solarized" || settings.theme === "paper") && <>
+        <div className="segmented" role="radiogroup" aria-label="Appearance">
           {SOLARIZED_MODES.map(mode => {
             const checked = mode.id === settings.solarized;
             return <button type="button" key={mode.id} className="segment" role="radio" aria-checked={checked}
@@ -39,6 +39,12 @@ export function SettingsScreen() {
         </div>
         <p className="meta theme-note">Auto follows your phone's light and dark mode.</p>
       </>}
+      <p className="eyebrow">Reading size</p>
+      <div className="segmented" role="radiogroup" aria-label="Reading size">
+        {(["small", "default", "large"] as const).map(size =>
+          <button type="button" className="segment" key={size} role="radio" aria-checked={settings.textSize === size}
+            onClick={() => void save({ ...settings, textSize: size })}>{size[0].toUpperCase() + size.slice(1)}</button>)}
+      </div>
     </PageScroller>
   </>;
 }

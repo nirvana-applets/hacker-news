@@ -12,6 +12,9 @@ export interface TextPart {
 }
 
 export interface Story {
+  canHide?: boolean;
+  canFlag?: boolean;
+  excerpt?: string;
   id: string;
   title: string;
   /** The linked article, or null for Ask HN and other text posts. */
