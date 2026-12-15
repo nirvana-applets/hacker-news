@@ -49,3 +49,6 @@ body > .nv-sheet-host:has(.story-sheet) { position: fixed; z-index: 20; }
 .story-sheet-body > button small { margin-left: auto; color: var(--ink-3); font-size: .8rem; }
 .story-sheet-body > button .icon { width: 21px; height: 21px; }
 .story-sheet-body > button.flag-story { color: var(--danger); }
+
+.screen.feed-screen { background: var(--card); }
+.discussion-comment header .comment-source { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 6rem; color: var(--ink-2); }

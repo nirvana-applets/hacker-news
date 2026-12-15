@@ -12,7 +12,7 @@ import { Icon } from "../ui/icons";
 import { tap } from "../ui/press";
 import { rememberStory } from "../data/known.ts";
 import { WebsiteCue } from "../ui/states";
-import { Link, loginUrl, Meta, RichText } from "./ui";
+import { Link, loginUrl, RichText } from "./ui";
 
 /** Whether `input` is a pending `invoke` of `command`. */
 export const invoking = (input: PendingInput, command: string) => input.op === "invoke" && input.args.command === command;
@@ -78,22 +78,6 @@ export function useVote(id: string, voted: boolean) {
     finally { release(); }
   };
   return { shown, busy: wish !== undefined, toggle };
-}
-
-type Vote = ReturnType<typeof useVote>;
-
-/** The upvote arrow. Signed out, HN shows no arrows, and neither does the app. */
-function VoteButton({ vote, canVote, title, signedIn, small = false }: {
-  vote: Vote; canVote: boolean; title: string; signedIn: boolean; small?: boolean;
-}) {
-  const className = `vote${small ? " small" : ""}${vote.shown ? " voted" : ""}`;
-  // Signed out no row has an arrow, so none keeps the arrow's space either.
-  if (!signedIn) return null;
-  if (!canVote && !vote.shown) return <span className={className} aria-hidden="true" />;
-  return <button type="button" className={className} aria-pressed={vote.shown} disabled={vote.busy}
-    aria-label={vote.shown ? `Upvoted, remove upvote: ${title}` : `Upvote: ${title}`} onClick={vote.toggle}>
-    <Icon name="up" filled={vote.shown} className={vote.busy && vote.shown ? "pop" : undefined} />
-  </button>;
 }
 
 /** Opens the save editor for a story read from the current page. */
@@ -272,19 +256,14 @@ export function TooLong({ id }: { id: string }) {
 const replyUrl = (id: string, storyId: string) =>
   `${ORIGIN}/reply?id=${id}&goto=${encodeURIComponent(`item?id=${storyId}#${id}`)}`;
 
-/**
- * A comment in a thread or at the top of its own page.
- * `onLink` handles links in the text, so links to comments on the same page can reveal them.
- */
-export const CommentRow = memo(function CommentRow({ entry, storyId, signedIn, collapsed, hidden, onToggle, onLink, head = false }: {
+/** A comment feed or search hit keeps links to both the exact comment and its story. */
+export const CommentRow = memo(function CommentRow({ entry, storyId, signedIn, onLink, head, direct }: {
   entry: CommentEntry;
   storyId: string;
   signedIn: boolean;
-  collapsed?: boolean;
-  hidden?: number;
-  onToggle?: (id: string) => void;
   onLink: (url: string) => void;
   head?: boolean;
+  direct?: boolean;
 }) {
   const open = useOpenUrl();
   const vote = useVote(entry.id, entry.voted);
@@ -300,34 +279,30 @@ export const CommentRow = memo(function CommentRow({ entry, storyId, signedIn, c
       quote: entry.parts.map(part => part.text).join("").slice(0, 500), title: entry.onStory?.title ?? "",
     } });
   };
-  return <article className={`comment${entry.depth === 0 ? " top" : ""}${collapsed ? " collapsed" : ""}`} id={`comment-${entry.id}`}
-    style={{ "--depth": Math.min(entry.depth, 8) } as CSSProperties}>
-    <header className="comment-head">
-      {/* In a list the story's title follows on the same line, cut with an ellipsis. */}
-      <Meta className={head && entry.onStory ? "one-line" : undefined} parts={[
-        entry.author && <Link url={userUrl(entry.author)} className="author">{entry.author}</Link>,
-        entry.age,
-        head && entry.onStory && <Link url={itemUrl(entry.onStory.id)}>on: {entry.onStory.title}</Link>,
-        collapsed && hidden ? `${hidden} more` : null,
-      ]} />
-      <VoteButton small vote={vote} canVote={entry.canVote} title={`comment by ${author}`} signedIn={signedIn} />
-      {onToggle && <button type="button" className={`icon-button toggle${collapsed ? " closed" : ""}`} aria-expanded={!collapsed}
-        aria-label={collapsed ? `Show comment by ${author}${hidden ? ` and ${hidden} more` : ""}` : `Hide comment by ${author}`}
-        onClick={() => onToggle(entry.id)}>
-        <Icon name="chevron" />
-      </button>}
+  const depth = Math.min(entry.depth, 8);
+  const rail = depth ? ["var(--accent)", "#194dff", "#087e76", "#99670d"][(depth - 1) % 4] : "transparent";
+  return <article className={direct ? "discussion-comment direct-reply" : "discussion-comment"}
+    style={{ "--depth": depth, "--rail": rail } as CSSProperties}>
+    <header>
+      {entry.author ? <Link url={userUrl(entry.author)} className="discussion-author">{entry.author}</Link> : <b>unknown</b>}
+      {session && entry.author === session.name && <span className="reply-tag">YOU</span>}
+      {direct && <strong>Reply to you</strong>}
+      <span>{shortAge(entry.age)}</span>
+      {head && entry.onStory && <Link className="comment-source" url={itemUrl(entry.onStory.id)}>on: {entry.onStory.title}</Link>}
     </header>
-    {!collapsed && <>
-      <RichText parts={entry.parts} onLink={onLink} />
-      {entry.tooLong && <TooLong id={entry.id} />}
-      {(entry.links.length > 0 || entry.canReply) && <nav className="comment-actions" aria-label="Comment actions">
-        {entry.links.map(link => <button type="button" key={link.label + link.url} className="text-button quiet" onClick={() => onLink(link.url)}>
-          {link.label.charAt(0).toUpperCase() + link.label.slice(1)}
-        </button>)}
-        {entry.canReply && <button type="button" className="text-button" aria-label={`Reply to ${author}`} onClick={compose}>
-          Reply {!signedIn && <WebsiteCue />}
-        </button>}
-      </nav>}
-    </>}
+    <RichText parts={entry.parts} onLink={onLink} />
+    {entry.tooLong && <TooLong id={entry.id} />}
+    <nav aria-label="Comment actions">
+      {entry.canReply && <button type="button" aria-label={`Reply to ${author}`} onClick={compose}>
+        Reply {!signedIn && <WebsiteCue />}
+      </button>}
+      <button type="button" onClick={() => onLink(itemUrl(entry.id))}>Thread</button>
+      {signedIn && (entry.canVote || vote.shown) && <button type="button" disabled={vote.busy} aria-pressed={vote.shown} onClick={vote.toggle}>
+        {vote.shown ? "Voted" : "Upvote"}
+      </button>}
+      {entry.links.map(link => <button type="button" key={link.label + link.url} onClick={() => onLink(link.url)}>
+        {link.label.charAt(0).toUpperCase() + link.label.slice(1)}
+      </button>)}
+    </nav>
   </article>;
 });

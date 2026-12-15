@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useCommand, usePending, useRouter, VirtualList } from "hacklet/sdk/react";
+import { useCommand, usePending, useRouter, useStore, VirtualList } from "hacklet/sdk/react";
 import { ORIGIN, type CommentEntry, type Story } from "../model";
 import { Icon } from "../ui/icons";
 import { StorySheet } from "../components/storyActions";
 import { isProfileFeed, ProfileBanner, ProfileShare } from "./user";
 import { FEEDS, type PagingValue } from "../shared/feeds";
-import { useFeed } from "../ui/data";
+import { useData, useFeed } from "../ui/data";
 import { CommentRow, invoking, StoryRow } from "../components/story";
 import { EmptyNotice, InlineError } from "../components/states";
 import { useBusy } from "../ui/feedback";
@@ -107,6 +107,8 @@ export function FeedScreen() {
   const path = page.url ? new URL(page.url).pathname : "/";
   const chosen = homeFeedOf(page.url);
   const profile = isProfileFeed(page.url);
+  const session = useStore(useData().session).value;
+  const ownThreads = path === "/threads" && session && new URL(page.url).searchParams.get("id") === session.name ? session.name : null;
   const [options, setOptions] = useState(false);
   const storyRows = list ? stories.items : [];
   const commentRows = list && storyRows.length === 0 ? comments.items : [];
@@ -117,8 +119,9 @@ export function FeedScreen() {
   const renderComment = useCallback((id: string) => {
     const entry = byId.get(id);
     return entry ? <CommentRow head entry={entry} storyId={entry.onStory?.id ?? entry.id}
+      direct={!!ownThreads && entry.author !== ownThreads && !!entry.parent && byId.get(entry.parent)?.author === ownThreads}
       signedIn={signedIn} onLink={open} /> : <div aria-hidden="true" style={{ height: 250 }} />;
-  }, [byId, signedIn, open]);
+  }, [byId, signedIn, open, ownThreads]);
   const { busy, failed: refreshFailed, retry } = useRefresh(page);
   const partial = list && (stories.status === "error" || comments.status === "error");
   // Empty only once both lists have read this page: a comments page has no stories, and its
@@ -165,8 +168,9 @@ export function FeedScreen() {
     {head}
     {view === "error" ? <LoadError error={page.error ?? stories.error ?? comments.error} site="Hacker News" />
       : view === "loading" ? (profile ? <div className="screen"><ProfileBanner url={page.url} />{skeleton}</div> : skeleton)
-      : <PageScroller busy={busy}>
+      : <PageScroller busy={busy} className="feed-screen">
         {profile && <ProfileBanner url={page.url} />}
+        {ownThreads && <h2 className="discussion-label">From your replies</h2>}
         {refreshFailed && <InlineError onRetry={retry}>Couldn't refresh. Showing the last copy.</InlineError>}
         {partial && view === "content" && <InlineError>Some rows couldn't be read.</InlineError>}
         {view === "empty" && <EmptyNotice title="Nothing here yet"><p>This list is empty on Hacker News.</p></EmptyNotice>}
