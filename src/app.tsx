@@ -1,3 +1,5 @@
+import { ReaderScreen } from "./screens/reader";
+import { ReplyScreen } from "./screens/reply";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { ScreenStack, useStore, useRouter, type CurrentScreen } from "hacklet/sdk/react";
 import { ToastProvider, ToastRegion } from "./ui/feedback";
@@ -11,27 +13,26 @@ import { PostScreen } from "./screens/post";
 import { SaveScreen } from "./screens/save";
 import { SavedScreen } from "./screens/saved";
 import { SettingsScreen } from "./screens/settings";
-import { ResultsScreen, SearchScreen } from "./screens/search";
+import { ResultsScreen, SearchControls, RestoreSearch, PreviousResults } from "./screens/search";
 import { UserScreen } from "./screens/user";
 import { useForgetOnSignOut } from "./screen";
 import { useAppliedTheme } from "./settings";
 import { CONTEXT } from "./data/index";
-import { ORIGIN } from "./model";
+import { ORIGIN, searchOf, searchUrl, TOP_SEARCH } from "./model";
 import { useData } from "./ui/data";
 
 const SCREENS: Record<string, ComponentType> = {
-  feed: FeedScreen, item: ItemScreen, user: UserScreen, info: InfoScreen, search: SearchScreen, results: ResultsScreen,
+  search: RestoreSearch, reader: ReaderScreen, reply: ReplyScreen, feed: FeedScreen, item: ItemScreen, user: UserScreen, info: InfoScreen, results: ResultsScreen,
   post: PostScreen, saved: SavedScreen, categories: CategoriesScreen, save: SaveScreen, me: MeScreen, settings: SettingsScreen,
 };
 
 /**
- * The tabs. Home is the website context; Search, Post, Saved and Me are applet screens opened as
+ * The tabs. Home is the website context; Search, Saved and Me are applet screens opened as
  * the root of the overlay. A tab's id is its context or screen.
  */
 const TABS: { id: string; label: string; icon: IconName; context: boolean }[] = [
   { id: "primary", label: "Home", icon: "home", context: true },
   { id: "search", label: "Search", icon: "search", context: false },
-  { id: "post", label: "Post", icon: "post", context: false },
   { id: "saved", label: "Saved", icon: "bookmark", context: false },
   { id: "me", label: "Me", icon: "person", context: false },
 ];
@@ -43,14 +44,14 @@ export function App() {
 
 /**
  * The tab roots, where the tab bar shows: Home's feeds (Top, New, Past, Comments, Ask, Show,
- * Jobs), search and its results, the Post form, Saved and Me. Pushed screens (a discussion, a
+ * Jobs), search and its results, Saved and Me. Pushed screens (a discussion, a
  * profile, a list opened from a profile, Categories, Save, Settings) show no tab bar; Back returns.
  */
 export function isTabRoot(screen: CurrentScreen | null, url: string | null, depth: number): boolean {
   if (!screen) return false;
   switch (screen.id) {
-    case "search": case "saved": return depth === 1;
-    case "post": case "me": return screen.overlay && depth === 1;
+    case "saved": return depth === 1;
+    case "me": return screen.overlay && depth === 1;
     case "results": return screen.context === "primary" && depth === 0;
     // A story's website loads in Home while the feed stays in view until the shell shows the
     // site, so the bar stays with the feed instead of dropping a second before the site appears.
@@ -111,10 +112,15 @@ function useKeyboardOpen(): boolean {
 }
 
 function Shell() {
-  const { screen, active, state, select, navigate, status } = useRouter();
+  const { screen, active, state, select, navigate, status, back } = useRouter();
   useForgetOnSignOut(status(active).signedIn);
   useResumeAfterSignIn();
   useAppliedTheme();
+  const searchFrom = useRef<{ index: number; url: string } | null>(null);
+  const previous = useRef<React.ContextType<typeof PreviousResults>["current"]>(null);
+  useEffect(() => {
+    if (screen?.id !== "results") previous.current = null;
+  }, [screen?.id]);
   const overlay = state.overlay;
   const depth = overlay.length;
   const root = isTabRoot(screen, state.contexts[active]?.url ?? null, depth);
@@ -134,7 +140,23 @@ function Shell() {
   const choose = (tab: (typeof TABS)[number]) => {
     // Selecting the current context returns it to its start page, or scrolls to the top there
     // (the router's `select`). An overlay tab scrolls its own screen to the top.
-    if (tab.context) return select(tab.id);
+    if (tab.id === "search") {
+      const last = searchOf(state.contexts[active]?.url);
+      if (last && !depth) {
+        document.querySelector<HTMLInputElement>(".algolia input[type=search]")?.focus();
+        return;
+      }
+      const source = state.contexts[active];
+      if (!last && source?.url && homeFeedOf(source.url)) searchFrom.current = { index: source.index, url: source.url };
+      return navigate({ context: CONTEXT, url: searchUrl(last ?? TOP_SEARCH) });
+    }
+    if (tab.context) {
+      if (screen?.id === "results" && searchFrom.current) {
+        if (screen.index === searchFrom.current.index + 1) return back();
+        return navigate({ url: searchFrom.current.url, mode: "replace" });
+      }
+      return select(tab.id);
+    }
     if (tab.id === current && first === tab.id && depth === 1) {
       // The front screen is the one the stack leaves interactive.
       document.querySelector(".nv-stack > .stage:not([inert]) .screen")?.scrollTo({ top: 0, behavior: "smooth" });
@@ -145,15 +167,18 @@ function Shell() {
 
   // The stack keeps the screens under the front one mounted and animates the real screens, so a
   // tap draws its destination at once and Back reveals the screen as it was.
-  return <div className={`app${tabs ? " has-tabs" : ""}`}>
+  return <div className={`app${root ? " tab-root" : ""}${tabs ? " has-tabs" : ""}`}>
+    {screen?.id === "results" && <SearchControls current={searchOf(status(active).url) ?? TOP_SEARCH} />}
     <main className="content">
-      <ScreenStack screens={SCREENS} screenClassName="stage" />
+      <PreviousResults.Provider value={previous}>
+        <ScreenStack screens={SCREENS} screenClassName="stage" />
+      </PreviousResults.Provider>
     </main>
     {tabs && <nav className={`tabs${risen.current ? "" : " rise"}`} aria-label="Sections">
       {TABS.map(tab => {
         const here = tab.id === current;
         return <button type="button" key={tab.id} className="tab" aria-current={here ? "page" : undefined} onClick={() => choose(tab)}>
-          <span className="tab-icon"><Icon name={tab.icon} filled={here} /></span>
+          <span className="tab-icon"><Icon name={tab.icon} /></span>
           <span className="tab-label">{tab.label}</span>
         </button>;
       })}

@@ -1,0 +1,79 @@
+.home-header { flex: none; background: var(--canvas); border-bottom: 1px solid var(--line); }
+.home-header .screen-head { min-height: 56px; padding-block: 4px; border-bottom: 0; }
+.home-header .screen-head h1 { display: flex; flex: 1; align-items: center; gap: 10px; font-size: 1.4rem; font-weight: 750; letter-spacing: -.025em; white-space: normal; }
+.home-header .screen-head .icon-button { color: var(--ink); }
+.home-header .icon { width: 20px; height: 20px; }
+.hn-logo { display: grid; place-items: center; flex: none; width: 30px; height: 30px; color: #fff; background: #c2410c; border-radius: 8px; font-size: 18px; font-weight: 700; }
+.home-header .chips.head-chips { margin: 0; padding: 0 var(--edge) 3px; mask-image: none; }
+.home-header .head-chips .chip { min-height: 44px; padding: 0 15px; font-size: .9rem; font-weight: 500; border-block: 4px solid var(--canvas); }
+.home-header .head-chips .chip[aria-pressed=true] { color: var(--card); background: var(--ink); box-shadow: none; font-weight: 700; }
+
+.story-swipe { position: relative; margin-inline: calc(-1 * var(--edge)); overflow: hidden; touch-action: pan-y pinch-zoom; user-select: none; }
+.story-swipe[data-swipe] { background: var(--accent); }
+.story-swipe[data-swipe]::before { position: absolute; inset-block: 0; width: 76px; display: grid; place-items: center; font-size: .8125rem; font-weight: 700; color: var(--on-accent); }
+.story-swipe[data-swipe=vote]::before { content: "Vote"; left: 0; }
+.story-swipe[data-swipe=save]::before { content: "Save"; right: 0; }
+.feed-row { position: relative; display: flex; align-items: stretch; background: var(--card); border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); transform: translateX(var(--offset, 0)); cursor: pointer; }
+.feed-row.pressed { background: var(--surface); }
+.feed-row .story-number { flex: 0 0 44px; padding: 10px 10px 0 2px; display: flex; justify-content: flex-end; color: var(--ink-3); font-size: .78rem; line-height: 1.25rem; font-variant-numeric: tabular-nums; }
+.feed-row .story-body { flex: 1; min-width: 0; padding: 10px 10px 0 var(--edge); }
+.feed-row .story-number + .story-body { padding-left: 0; }
+.feed-row .story-title, .story.saved .story-title, .story-preview strong { margin: 0; font-family: "HN Medium", Roboto, system-ui, sans-serif; font-size: .9375rem; font-weight: 500; line-height: 1.28; letter-spacing: -.005em; overflow-wrap: anywhere; }
+.story-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; font-size: .8rem; color: var(--ink-2); line-height: 1rem; overflow-wrap: anywhere; }
+.story-facts:not(:empty) { margin-top: 4px; }
+.story-facts a { text-decoration: none; }
+.story-facts :is(button,a):active, .feed-row .story-number:active { color: var(--accent); }
+.story-facts .row-domain { font: .7375rem/1rem ui-monospace, monospace; }
+.story-facts .story-points, .story-facts .story-tag { display: inline-flex; align-items: center; gap: 4px; }
+.story-facts .story-points { font-weight: 700; font-variant-numeric: tabular-nums; }
+.story-facts .story-points[aria-pressed=true], .story-facts .story-tag { color: var(--accent); font-weight: 600; }
+.story-facts .icon { width: 14px; height: 14px; margin-left: -2px; }
+.story-facts .story-tag .icon { width: 11px; }
+.story-facts .story-more { min-width: 40px; letter-spacing: 1px; }
+.feed-row .comment-rail { position: relative; flex: none; display: flex; flex-direction: column; justify-content: center; align-items: center; width: 54px; gap: 3px; padding-right: 4px; color: var(--ink-2); font: 600 .74rem/1.2 ui-monospace, monospace; text-decoration: none; }
+.feed-row .comment-rail::before { content: ""; position: absolute; left: 0; inset-block: 9px; width: 1px; background: color-mix(in srgb, var(--line) 70%, transparent); }
+.feed-row .comment-rail .icon { width: 18px; height: 18px; }
+.feed-row .comment-rail:active { background: var(--press); }
+.feed-row mark { background: color-mix(in srgb, var(--accent) 16%, transparent); color: inherit; }
+.feed-row .story-excerpt { margin: 4px 0 0; color: var(--ink-2); font-size: .9rem; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+
+body > .nv-sheet-host:has(.story-sheet) { position: fixed; z-index: 20; }
+.nv-sheet.story-sheet { background: var(--card); border-radius: 20px 20px 0 0; }
+.story-sheet .nv-sheet-grip { height: 24px; }
+.story-sheet .nv-sheet-grip span { width: 36px; height: 4px; }
+.story-sheet-body { overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--edge) 24px; }
+.story-preview { padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--canvas); margin-bottom: 8px; }
+.story-preview strong { display: block; }
+.story-sheet-body > button { display: flex; width: 100%; align-items: center; min-height: 48px; padding: 5px 4px; gap: 14px; text-align: left; font-size: 1rem; font-weight: 500; }
+.story-sheet-body > button:active { background: var(--press); }
+.story-sheet-body > button small { margin-left: auto; color: var(--ink-3); font-size: .8rem; }
+.story-sheet-body > button .icon { width: 21px; height: 21px; }
+.story-sheet-body > button.flag-story { color: var(--danger); }
+
+.screen.feed-screen { background: var(--card); }
+.discussion-comment header .comment-source { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 6rem; color: var(--ink-2); }
+@font-face {
+  font-family: "HN Medium";
+  src: local("Roboto Medium"), local("Roboto-Medium");
+  font-weight: 500;
+  font-display: swap;
+}
+.feed-row .story-facts {
+  gap: 0 8px;
+  min-height: 38px;
+  margin-top: 0;
+  padding-bottom: 5px;
+  font-size: .78rem;
+  line-height: 1.2;
+}
+.feed-row .row-domain { font: inherit; max-width: 100%; }
+.feed-row .story-facts :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  min-width: 40px;
+  min-height: 40px;
+  margin-bottom: -5px;
+  padding-bottom: 5px;
+}
+.feed-row .story-facts button.story-points { min-width: 44px; min-height: 44px; }
+.feed-row .story-facts:empty { min-height: 12px; }

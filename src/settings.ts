@@ -1,22 +1,25 @@
 /**
- * The applet's settings, one document `app` in the `settings` collection of applet storage: today
- * the theme alone. Applet storage is the record; the browser copy in `ui/themes` only serves the
+ * The applet's settings, one document `app` in the `settings` collection of applet storage: the theme and reading size. Applet storage is the record; the browser copy in `ui/themes` only serves the
  * first paint, and the stored document wins when the two disagree.
  */
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { useHacklet, useRecords } from "hacklet/sdk/react";
 import { useToast } from "./ui/feedback";
 import {
-  appliedChoice, applyTheme, DEFAULT_CHOICE, mergeChoice, sameChoice, watchSystemScheme, type ThemeChoice,
+  appliedChoice, applyTheme, LIGHT, mergeChoice, sameChoice, watchSystemScheme, type ThemeChoice,
 } from "./ui/themes";
 
-export type Settings = ThemeChoice;
-export const DEFAULT_SETTINGS: Settings = DEFAULT_CHOICE;
+export type Settings = ThemeChoice & { textSize: "small" | "default" | "large" };
+export const DEFAULT_SETTINGS: Settings = { ...LIGHT, textSize: "default" };
 const COLLECTION = "settings";
 const KEY = "app";
 
 /** The stored values over the defaults, field by field, so an older or damaged document never breaks a screen. */
-export const merge = (stored: unknown): Settings => mergeChoice(stored);
+export const merge = (stored: unknown): Settings => {
+  const size = (stored as Partial<Settings> | null)?.textSize;
+  return { ...(stored == null ? LIGHT : mergeChoice(stored)), textSize: size === "small" || size === "large" ? size : "default" };
+};
+const matches = (a: Settings, b: Settings) => sameChoice(a, b) && a.textSize === b.textSize;
 
 /** The stored document, once read; null until then, or while storage cannot be read. */
 let stored: Settings | null = null;
@@ -27,7 +30,7 @@ const listeners = new Set<() => void>();
 const notify = () => { version++; for (const listener of [...listeners]) listener(); };
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 /** What shows: a choice being saved, else the stored one, else what the browser copy put on the document. */
-const current = (): Settings => pending ?? stored ?? appliedChoice();
+const current = (): Settings => pending ?? stored ?? merge(appliedChoice());
 
 /**
  * Reads the stored settings and keeps the document in their theme: applied once the document has
@@ -42,18 +45,19 @@ export function useAppliedTheme() {
     if (!readable) return;
     stored = merge(record?.value);
     // A saved choice settles once the reread shows it.
-    if (pending && sameChoice(pending, stored)) pending = null;
+    if (pending && matches(pending, stored)) pending = null;
     notify();
   }, [readable, record]);
   useSyncExternalStore(subscribe, () => version);
   const choice = current();
-  const { theme, solarized } = choice;
+  const { theme, solarized, textSize } = choice;
   useEffect(() => {
     const shown = { theme, solarized };
     // Storage wins over the browser copy, which `applyTheme` rewrites.
     applyTheme(shown);
+    document.documentElement.dataset.textSize = textSize;
     return theme === "solarized" && solarized === "auto" ? watchSystemScheme(() => applyTheme(shown)) : undefined;
-  }, [theme, solarized]);
+  }, [theme, solarized, textSize]);
 }
 
 /** The settings writes in flight, one after another. */
@@ -68,7 +72,7 @@ export function useSettings(): [Settings, (next: Settings) => Promise<void>] {
   const { storage } = useHacklet();
   const { show } = useToast();
   const save = useCallback((next: Settings) => {
-    const choice = { theme: next.theme, solarized: next.solarized };
+    const choice = merge(next);
     pending = choice;
     notify();
     const run = writing.then(async () => {
@@ -79,8 +83,8 @@ export function useSettings(): [Settings, (next: Settings) => Promise<void>] {
       });
     }).catch(error => {
       // A later choice still being saved stays; only this one is taken back.
-      if (pending && sameChoice(pending, choice)) { pending = null; notify(); }
-      show({ text: "Couldn't save the theme" });
+      if (pending && matches(pending, choice)) { pending = null; notify(); }
+      show({ text: "Couldn't save settings" });
       throw error;
     });
     writing = run.catch(() => undefined);

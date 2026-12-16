@@ -247,3 +247,63 @@ Use the SDK's ordered watch stream. A slow UI must not skip intermediate depende
 ## 2026-12-14 · Foreground work
 
 Load comment bodies around the measured viewport while keeping the ordered comment ids for Back and More.
+
+## decision-0039: Paper, a warm neutral theme, is the default
+
+- Date and origin: 2026-12-15; the user's screenshots for the redesign. Token values chosen by the agent from them.
+- Choice and rationale: a `paper` theme (Auto, Light, Dark) with an off-white page, white cards, hairline rules and an orange-red accent, system sans text and monospace meta, is the default for anyone without a stored choice. Solarized, White and Black stay in Settings and a stored choice is kept, because decision-0034 was an explicit user request. Row, chip, card and badge shapes are shared by all themes. A Text size choice joins Settings.
+- Evidence and supersession: the eight screenshots. Supersedes the default of decision-0034 and the Verdana type of decision-0002; the three themes of 0034 stand.
+
+## decision-0040: Four tabs; Post opens from Home's header
+
+- Date and origin: 2026-12-15; the user's Home screenshot.
+- Choice and rationale: the tab bar is Home, Search, Saved, Me. Post is a pushed screen opened by + in Home's header, with its draft, leave guard and sign-in return unchanged. The sliders button opens an options sheet (Refresh, Settings, Text size). Headers of pushed screens show a Back control as drawn; Android Back is unchanged.
+- Evidence and supersession: screenshot of Home. Supersedes the five tabs and "no Back arrow" of decisions 0001 and 0012; the rest of both stands.
+
+## decision-0041: A screen shows only what its page serves
+
+- Date and origin: 2026-12-15; agent choice under the rule that the applet sends no request of its own, and the brief to use real available data.
+- Choice and rationale: parts of the screenshots with no source on the page in view are left out, not invented or fetched: text excerpts on HN's Ask list, Submissions and Comments counts on a profile, the comment sort, the unread badge on Me, an article's byline and read time. Search rows do show an excerpt, since Algolia's response carries the text.
+- Evidence and supersession: [model](../src/model.ts) `Story`, `UserData`; HN's `/ask` and `/user` pages. Supersedes none.
+
+## decision-0042: Row actions by long press and swipe
+
+- Date and origin: 2026-12-15; the user's action sheet screenshot. Mapping of unavailable items by the agent.
+- Choice and rationale: a long press on a story row opens a sheet screen with Upvote or Unvote, Save to folder, Share, Copy link, Open article, View on HN, Hide and Flag; swipe right votes and swipe left opens Save. "Open in browser" is Open article in the same context, because `links.openExternal` does not open browsers. Hide and Flag are new commands that click HN's own links under the `setVoted` guard, shown only where HN's row offers them; Hide offers Undo where HN shows `un-hide`, and Flag asks first. Votes keep decision-0038.
+- Evidence and supersession: [interactions](../hacklet/factory/applets/guides/interactions.md) Share and Open in another app; [module](../src/page/module.ts) `setVoted`. Supersedes none.
+
+## decision-0043: Profile tabs are the routed lists
+
+- Date and origin: 2026-12-15; the user's Profile screenshot; agent choice of mechanism.
+- Choice and rationale: the context shows one page, and `/user` carries no list. The strip's tabs open `/submitted`, `/threads` and `/favorites`; those screens draw the profile head from the kept `user.profile` value and switch with a replace. On `/user` no tab is selected and About fills the body. No hidden second page is loaded to fill a default tab.
+- Evidence and supersession: [routes](../src/routes.ts). Supersedes none.
+
+## decision-0044: No article reader; the Reader look is for HN's own text
+
+- Date and origin: 2026-12-15; the brief's instruction not to add article origins. Needs the user's confirmation, since the Reader screenshot shows an outside article.
+- Choice and rationale: article links keep opening the website in the same context. The Reader typography, kicker and Text size apply to a story's own text and to HN's information pages. Reading articles would need each article's origin in the manifest or a fetching service, which is outside this task.
+- Evidence and supersession: [manifest](../applet.json) origins. Supersedes none.
+
+## decision-0045: Replies are written in the applet
+
+- Date and origin: 2026-12-15; the user's Reply screenshot.
+- Choice and rationale: a `reply` screen over HN's `/reply?id=` page, and over an item page's own comment form for a story, with the draft kept per parent in local storage. `sendReply` fills HN's text area and submits HN's form, under the rules of `sendPost` and decisions 0037 and 0038: live account, exact parent, no replay, draft kept on an unknown outcome. HN's page stays one tap away as the fallback. The toolbar offers italic, code and link, which is all HN formats.
+- Evidence and supersession: [actions](../src/data/actions.ts) `sendPost`. Supersedes Reply and Add a comment showing the website by default (decision-0013 cue stays on the fallback).
+
+## decision-0046: Search matches the search site, in its own lazy context
+
+- Date and origin: 2026-12-15; the user's request for parity with mobile `hn.algolia.com`, and the live site as explored: top stories on an empty query, search as you type, types All, Stories, Comments, Ask HN, Show HN, Launch HN, Jobs and Polls, Popularity or Date, All time, Last 24h, Past week, Past month, Past year or a custom range, numbered pages and the Algolia attribution.
+- Choice and rationale: all of it, read from the site's own Algolia responses as today (decision-0007), with attribution of each response extended to type, sort and range. Search moves to a lazy `search` context so that opening the tab shows top stories without taking Home off its feed, and so typing can drive the site's own router with same-document navigation. It is the applet's second context and the only extra one; hits open inside it. The site's settings page (hits per page, default filters) is not copied.
+- Evidence and supersession: [page search](../src/page/search.ts); [navigation](../hacklet/factory/applets/guides/navigation.md#lazy-contexts). Supersedes the single context of decision-0024 for search only, and the two types and two sorts of decision-0007.
+
+## decision-0047 · Use the existing session for results and discussions
+
+2026-12-15, implementation review, supersedes the second context in 0046. Feed stores, guarded writes, article state and replies all belong to primary. Keep one history and replace the current results entry while typing. Mount the input above the changing entry so the keyboard stays open. Let the site load a fresh document for each settled query. For date filters and special categories rely on the original document's rendered results where response metadata cannot prove the exact filters. Hand the reviewed reply draft to HN for final submission. Preserve existing account and target checks.
+
+## decision-0048 · Open the first profile tab
+
+2026-12-15, emulator comparison with the Profile reference. HN serves the profile and submissions separately. After verifying the user and the active route, replace the profile with its submissions and retain the profile header. Changing lists replaces that same entry. Back returns to the referring page. This updates decision 0043, which left the area below the tabs empty until a tap.
+
+## decision-0049 · Compact rows and four palettes
+
+2026-12-16, user request and Samsung SM-M307F inspection. Revision 29 showed six complete stories. Use the phone's Roboto Medium for story titles, reduce the title size and combine metadata where it fits. Keep the larger reading scale separate. Replace Paper and White with Light and Dimmed, keep Solarized's modes and make Lights out backgrounds black. Preserve existing white, black and solarized storage keys. Map an earlier Paper choice to Light or Dimmed according to its resolved appearance. Supersedes the palette and story type in 0039.

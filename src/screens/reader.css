@@ -1,0 +1,45 @@
+.reader-title { flex: 1; min-width: 0; text-align: center; }
+.reader-title:has(+ .icon-button:last-child) { margin-inline-start: clamp(0px, 100vw - 310px, calc(var(--menu-corner) - 4px)); }
+.reader-title span { display: block; white-space: nowrap; font: 500 .7rem/1.25 ui-monospace, monospace; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; }
+.screen-head .reader-title h1 { font-size: 1rem; }
+.screen.reader-page { background: var(--card); padding-inline: 22px; }
+.reader-article { padding-top: 24px; max-width: 42rem; margin: 0 auto; overflow-wrap: anywhere; }
+.reader-kicker { margin: 0; font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .055em; color: var(--accent); }
+.reader-article h2 { margin: 6px 0 12px; font-size: 1.6875rem; letter-spacing: -.03em; line-height: 1.19; font-weight: 750; }
+.reader-byline { display: flex; align-items: center; gap: 10px; font-size: .875rem; line-height: 1.25; }
+.reader-byline > span { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; font-weight: 700; color: #1d4ed8; background: #dbeafe; }
+.reader-byline a { font-weight: 650; text-decoration: none; }
+.reader-byline p { margin: 0; color: var(--ink-2); font-size: .8rem; }
+.reader-article .rich { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 1.125rem; line-height: 1.55; }
+[data-text-size="small"] .reader-article .rich { font-size: 1rem; }
+[data-text-size="large"] .reader-article .rich { font-size: 1.375rem; }
+.reader-actions {
+  display: flex;
+  flex: none;
+  background: var(--card);
+  border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.reader-actions > button, .reader-size {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 60px;
+  padding: 6px 2px;
+  font-size: .72rem;
+  line-height: 1.2;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.reader-actions > button[aria-pressed="true"] { color: var(--accent); }
+.reader-actions > button:active, .reader-size:active { background: var(--press); }
+.reader-actions .icon, .reader-actions .website-cue { margin: 0; width: 22px; height: 22px; }
+.reader-size { cursor: pointer; position: relative; }
+.reader-size strong { font-size: 1rem; line-height: 22px; }
+.reader-size select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.reader-size:focus-within { outline: 2px solid var(--accent); outline-offset: -3px; }
+.screen-head .reader-size { flex: 0 0 48px; min-height: 48px; gap: 0; }

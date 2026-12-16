@@ -1,10 +1,7 @@
-/* Hacker News for Hacklet: three themes (Solarized, the default, which follows the phone's light
-   and dark mode or keeps one variant; White; Black), HN orange in each, Verdana text, made native
-   with the kit's motion and states. `src/ui/themes.ts` puts one block's id on <html>; the blocks
-   are written as [data-theme=…] so a Settings swatch can carry one too. */
+/* Light is the default. Explicit choices from earlier installs keep their palette. */
 :root {
   /* Type */
-  --font: Verdana, Geneva, "DejaVu Sans", sans-serif;
+  --font: Roboto, "Helvetica Neue", Arial, sans-serif;
   /* Layout */
   --edge: 16px;             /* screen side padding */
   --radius: 12px;
@@ -17,8 +14,8 @@
   --dur-medium: .25s;
   --dur-long: .35s;
 }
-/* Color. Solarized Light, the default: base3 paper, base02 ink, Solarized orange darkened for text. */
-:root, [data-theme="solarized-light"] {
+/* Solarized Light: base3 paper, base02 ink, Solarized orange darkened for text. */
+[data-theme="solarized-light"] {
   color-scheme: light;
   --canvas: #fdf6e3;        /* behind every screen */
   --card: #fffbf0;          /* cards, lists, inputs, the tab bar */
@@ -37,16 +34,6 @@
   --toast-action: #f08a5a;
   --shadow: 0 6px 24px rgba(0, 43, 54, .16);
 }
-/* Without the script's attribute, Solarized still follows the phone. */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
-    color-scheme: dark;
-    --canvas: #002b36; --card: #073642; --surface: #0b3d4a; --ink: #eee8d5; --ink-2: #9fadad; --ink-3: #839496;
-    --line: #164855; --accent: #f08a55; --on-accent: #002b36; --danger: #f58a86;
-    --press: rgba(238, 232, 213, .10); --skeleton: #164855;
-    --toast: #eee8d5; --on-toast: #002b36; --toast-action: #a83c0e; --shadow: 0 6px 24px rgba(0, 0, 0, .45);
-  }
-}
 /* Solarized Dark: base03 ground, base02 cards, base2 ink. */
 [data-theme="solarized-dark"] {
   color-scheme: dark;
@@ -55,18 +42,10 @@
   --press: rgba(238, 232, 213, .10); --skeleton: #164855;
   --toast: #eee8d5; --on-toast: #002b36; --toast-action: #a83c0e; --shadow: 0 6px 24px rgba(0, 0, 0, .45);
 }
-/* White: pure white ground and cards that read through hairlines, near-black ink, burnt orange. */
-[data-theme="white"] {
-  color-scheme: light;
-  --canvas: #ffffff; --card: #ffffff; --surface: #f2f3f5; --ink: #111318; --ink-2: #5a606b; --ink-3: #80868f;
-  --line: #e4e6ea; --accent: #c13f00; --on-accent: #ffffff; --danger: #c5221f;
-  --press: rgba(17, 19, 24, .06); --skeleton: #eceef1;
-  --toast: #16181d; --on-toast: #ffffff; --toast-action: #ff8a4c; --shadow: 0 6px 24px rgba(17, 19, 24, .12);
-}
 /* Black: true black for OLED, graphite surfaces, HN's own orange. */
 [data-theme="black"] {
   color-scheme: dark;
-  --canvas: #000000; --card: #0f1012; --surface: #1c1d21; --ink: #f3f4f6; --ink-2: #a3a7b0; --ink-3: #7d828c;
+  --canvas: #000000; --card: #000000; --surface: #1c1d21; --ink: #f3f4f6; --ink-2: #a3a7b0; --ink-3: #7d828c;
   --line: #2a2c31; --accent: #ff6600; --on-accent: #000000; --danger: #ff7b72;
   --press: rgba(243, 244, 246, .12); --skeleton: #2a2c31;
   --toast: #f3f4f6; --on-toast: #0b0c0e; --toast-action: #c13f00; --shadow: 0 6px 24px rgba(0, 0, 0, .7);
@@ -129,7 +108,7 @@ a, button { overflow-wrap: anywhere; }
 .website-cue { width: 13px; height: 13px; flex: none; vertical-align: -1px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
 
 /* Controls. Pressed states answer every tap at once. */
-.button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 20px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 700; transition: transform var(--dur-short) var(--ease-out), background-color var(--dur-short); }
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 20px; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font-weight: 700; transition: transform var(--dur-short) var(--ease-out), background-color var(--dur-short); }
 .button.secondary { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
 .button.danger { background: var(--danger); color: var(--canvas); }
 .button:active:not(:disabled) { transform: scale(.97); }
@@ -152,10 +131,8 @@ textarea { resize: none; overflow: hidden; }
 .tabs.rise { animation: rise var(--dur-medium) var(--ease-out); }
 .tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; color: var(--ink-2); font-size: .7rem; }
 .tab[aria-current="page"] { color: var(--accent); font-weight: 700; }
-.tab-icon { position: relative; display: grid; place-items: center; width: 56px; height: 30px; border-radius: 15px; transition: transform var(--dur-short) var(--ease-out); }
-.tab-icon::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--surface); transform: scaleX(.3); opacity: 0; transition: transform var(--dur-medium) var(--ease-out), opacity var(--dur-medium); }
-.tab[aria-current="page"] .tab-icon::before { transform: none; opacity: 1; }
-.tab .icon { position: relative; width: 24px; height: 24px; }
+.tab-icon { position: relative; display: grid; place-items: center; width: 44px; height: 23px; border-radius: 15px; transition: transform var(--dur-short) var(--ease-out); }
+.tab .icon { position: relative; width: 22px; height: 22px; }
 .tab:active .tab-icon { transform: scale(.92); }
 
 /* Skeletons fade in after a moment, so fast loads never flash, then breathe: one opacity animation
@@ -170,12 +147,9 @@ textarea { resize: none; overflow: hidden; }
 .sk-story { display: flex; align-items: flex-start; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .sk-rank { width: 24px; flex: none; display: flex; justify-content: flex-end; padding-top: 18px; }
 .sk-num { width: 14px; height: 10px; }
-.sk-vote { width: 40px; flex: none; display: grid; place-items: center; min-height: 48px; }
-.sk-arrow { width: 14px; height: 12px; }
 .sk-story-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; padding-top: 7px; }
 .sk-comments { flex: none; display: grid; place-items: center; width: 48px; height: 32px; margin-top: 8px; }
-.sk-comments .sk { width: 40px; height: 32px; border-radius: 999px; }
-.sk-save { width: 48px; flex: none; display: grid; place-items: center; min-height: 48px; }
+.sk-comments .sk { width: 18px; height: 24px; border-radius: 4px; }
 .sk-dot { width: 18px; height: 18px; border-radius: 50%; }
 .sk-comment { display: flex; flex-direction: column; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }
 .sk-head { display: flex; flex-direction: column; gap: 9px; padding: 16px 0 12px; border-bottom: 1px solid var(--line); }
@@ -249,9 +223,9 @@ textarea { resize: none; overflow: hidden; }
 /* Chips: HN's feed and filter choices. */
 .chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 calc(-1 * var(--edge)); padding: 10px var(--edge) 8px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
-.chip { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 999px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); font-size: .85rem; transition: background-color var(--dur-short), color var(--dur-short), transform var(--dur-short) var(--ease-out); }
+.chip { flex: none; display: inline-flex; align-items: center; min-height: 36px; padding: 0 15px; border-radius: 999px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); font-size: .85rem; transition: background-color var(--dur-short), color var(--dur-short), transform var(--dur-short) var(--ease-out); }
 .chip:active { transform: scale(.96); }
-.chip[aria-pressed="true"] { background: var(--surface); color: var(--accent); font-weight: 700; box-shadow: inset 0 0 0 1px var(--accent); }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--card); font-weight: 700; box-shadow: none; }
 .chip-gap { flex: none; width: 1px; margin: 6px 4px; background: var(--line); }
 
 /* Stories: HN's compact rows. The row opens its discussion; the title opens the article; vote,
@@ -402,10 +376,10 @@ textarea[aria-invalid="true"] { border-color: var(--danger); }
 
 /* Settings: one swatch card per theme, each face drawn in its own theme's tokens (the face carries
    data-theme), and the Solarized mode as a segmented control. */
-.theme-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 12px 0 0; }
+.theme-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0 0; }
 .theme-card { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-height: 48px; padding: 4px; border-radius: 16px; transition: transform var(--dur-short) var(--ease-out); }
 .theme-card:active { transform: scale(.97); }
-.theme-swatch { position: relative; display: block; aspect-ratio: 3 / 4; border-radius: var(--radius); transition: box-shadow var(--dur-short) var(--ease-out); }
+.theme-swatch { position: relative; display: block; aspect-ratio: 2 / 1; border-radius: var(--radius); transition: box-shadow var(--dur-short) var(--ease-out); }
 .theme-card[aria-checked="true"] .theme-swatch { box-shadow: 0 0 0 2px var(--canvas), 0 0 0 4px var(--accent); }
 .theme-face { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 10px 8px 8px; border-radius: inherit; background: var(--canvas); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
 .theme-face.upper { clip-path: polygon(0 0, 100% 0, 0 100%); }
@@ -423,3 +397,30 @@ textarea[aria-invalid="true"] { border-color: var(--danger); }
 .segment[aria-checked="true"] { background: var(--card); color: var(--ink); font-weight: 700; box-shadow: inset 0 0 0 1px var(--line), 0 1px 3px color-mix(in srgb, var(--ink) 14%, transparent); }
 
 .pressed { background-color: var(--press); transition: none; }
+
+:root:not([data-theme]), [data-theme="white"] {
+  color-scheme: light;
+  --canvas: #f8f6f2; --card: #fff; --surface: #efece6;
+  --ink: #1c1b18; --ink-2: #656159; --ink-3: #827c70;
+  --line: #e8e2d7; --accent: #c53f05; --on-accent: #fff; --danger: #b32b09;
+  --press: rgb(28 27 24 / 7%); --skeleton: #eae6dd;
+  --toast: #1c1b18; --on-toast: white; --toast-action: #ffad79;
+  --shadow: 0 6px 22px rgb(28 27 24 / 18%);
+}
+[data-theme="dimmed"] {
+  color-scheme: dark;
+  --canvas: #18212b; --card: #1d2935; --surface: #304052;
+  --ink: #eff3f7; --ink-2: #b6c3d0; --ink-3: #a2b2c3;
+  --line: #394b5b; --accent: #ff8955; --on-accent: #1c1b18; --danger: #ff9782;
+  --press: rgb(255 250 240 / 10%); --skeleton: #354656;
+  --toast: #eff3f7; --on-toast: #18212b; --toast-action: #b53600;
+  --shadow: 0 6px 22px rgb(0 0 0 / 30%);
+}
+.tab-root .head-back { display: none; }
+.screen-head .head-back { margin-left: -12px; color: var(--ink); }
+.head-back svg { transform: rotate(180deg); }
+.screen-head h1 { font-size: 18px; letter-spacing: -.25px; }
+.tab-root .screen-head h1 { font-size: 22px; letter-spacing: -.6px; }
+@media (prefers-contrast: more) {
+  [data-theme] { --line: var(--ink-2); }
+}

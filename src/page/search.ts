@@ -10,11 +10,12 @@ import { FEEDS, searchKey, type SearchMeta } from "../shared/feeds.ts";
  * the engine cannot tap, it reads the drawn results instead with the adapter's `hit`.
  */
 export const TAP_PATTERNS = ["/1/indexes/"];
-const TAP_WAIT_MS = 3_000;
+const TAP_WAIT_MS = 450;
 
 interface AlgoliaHit {
   objectID?: unknown;
   title?: unknown;
+  story_text?: unknown;
   url?: unknown;
   author?: unknown;
   points?: unknown;
@@ -27,7 +28,7 @@ interface AlgoliaHit {
   _highlightResult?: { comment_text?: { value?: unknown } };
 }
 
-interface AlgoliaResult { index?: unknown; params?: unknown; hits?: unknown; nbHits?: unknown; page?: unknown; nbPages?: unknown; query?: unknown }
+interface AlgoliaResult { processingTimeMS?: unknown; index?: unknown; params?: unknown; hits?: unknown; nbHits?: unknown; page?: unknown; nbPages?: unknown; query?: unknown }
 
 const text = (value: unknown, limit: number) => (typeof value === "string" ? clean(value, limit) : "");
 const count = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : null);
@@ -79,11 +80,13 @@ export function hitOf(raw: AlgoliaHit, doc: Document, now = Date.now()): SearchH
   const title = text(raw.title, 400);
   if (!title) return null;
   const articleUrl = typeof raw.url === "string" && raw.url ? safeUrl(raw.url) : null;
-    const points = count(raw.points);
+  const points = count(raw.points);
   const comments = count(raw.num_comments);
   return {
     kind: "story",
     story: {
+      excerpt: typeof raw.story_text === "string"
+        ? clean(partsOf(raw.story_text, doc).map(part => part.text).join(" "), 220) : undefined,
       id, title, articleUrl, domain: hostOf(articleUrl), submitter: author,
       score: points === null ? null : plural(points, "point"), age,
       comments: comments === null ? null : plural(comments, "comment"),
@@ -131,7 +134,7 @@ export function startSearch(page: PageRuntime) {
   const current = () => searchOf(page.location.href);
   const currentKey = () => {
     const search = current();
-    return search ? searchKey(search.query, search.type, search.sort, search.page) : null;
+    return search ? searchKey(search) : null;
   };
   const documentKey = currentKey();
   /** Responses come through the tap, so the drawn page is no longer read. */
@@ -145,18 +148,22 @@ export function startSearch(page: PageRuntime) {
     if (response.status !== 200) return;
     const result = resultOf(response.body);
     const search = current();
-    if (!result || !search) return;
+    if (!result || !search || searchKey(search) !== documentKey) return;
+    // These filters require the website's rendered answer. Relative dates
+    // cannot be attributed by the response's absolute timestamp alone.
+    if (search.dateRange !== "all" || !["story", "comment"].includes(search.type)) return;
     // Never infer a late reply's filters from the current route. If Algolia
     // omits attribution, leave the DOM reader in charge.
     const query = result.query;
     const pageNumber = count(result.page);
     if (query !== search.query || pageNumber !== search.page || typeof result.params !== "string") return;
     const params = new URLSearchParams(result.params);
+    if (params.has("numericFilters")) return;
     const tags = (params.get("tags") ?? params.get("tagFilters") ?? "").split(/[^a-z]+/);
     if (!tags.includes(search.type) || tags.includes(search.type === "story" ? "comment" : "story")) return;
     const index = result.index ?? response.url.match(/\/indexes\/([^/]+)\/query(?:\?|$)/)?.[1];
     if (index !== (search.sort === "byDate" ? "Item_production_sort_by_date" : "Item_production")) return;
-    const key = searchKey(search.query, search.type, search.sort, pageNumber);
+    const key = searchKey(search);
     const now = Date.now();
     const hits = (result.hits as AlgoliaHit[]).flatMap(raw => {
       const found = raw && typeof raw === "object" ? hitOf(raw, doc, now) : null;
@@ -165,9 +172,13 @@ export function startSearch(page: PageRuntime) {
     const n = count(result.nbHits);
     const pages = count(result.nbPages);
     const next = pages !== null && pageNumber + 1 < pages ? searchUrl({ ...search, page: pageNumber + 1 }) : null;
+    if (!hits.length && n !== 0) return;
+    const ms = count(result.processingTimeMS);
     tapped.add(key);
     stopObserving();
     publish(page, key, hits, {
+      pages: pages ?? undefined,
+      timing: ms === null ? undefined : `${ms / 1000} seconds`,
       total: n === null ? null : `${n.toLocaleString("en-US")} result${n === 1 ? "" : "s"}`,
       more: next ? { url: next } : null,
     });
@@ -187,9 +198,15 @@ export function startSearch(page: PageRuntime) {
       const found = hit(article);
       return found ? [found] : [];
     });
+    if (!hits.length && !doc.querySelector(".SearchResults .NoResults")) return;
     const meta = doc.querySelector(".SearchFilters_meta");
     const pagination = doc.querySelector(".Pagination");
+    // The DOM exposes a moving window of page numbers, not a total.
+    const numbers = [...(pagination?.querySelectorAll("button") ?? [])]
+      .map(button => Number(button.textContent)).filter(n => Number.isSafeInteger(n) && n > 0);
     publish(page, key, hits, {
+      pages: numbers.length ? Math.max(...numbers) : undefined,
+      timing: meta?.textContent?.match(/\(([\d.]+ seconds?)\)/)?.[1],
       total: meta ? total.read(meta) : null,
       more: pagination ? searchMore.read(pagination) : null,
     });
