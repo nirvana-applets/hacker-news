@@ -5,17 +5,17 @@
   "version": "0.6.0",
   "bundle": {
     "file": "applet-hn-bookmarks.bundle.json",
-    "sha256": "4989da668dc44bedc5ac7300b2d6538affe873084df2ee784b4de646021bccc1",
-    "size": 10376762
+    "sha256": "49dd6c47234cc3d207d9ab4a9e6358ce39a10a3dc8bff7a974150a88f18e6a28",
+    "size": 10378372
   },
   "compat": {
     "manifestSchema": 6,
     "bundleFormat": 3,
     "protocol": 3,
     "adapterApi": 1,
-    "sdk": "0.0.3",
-    "tools": "0.0.3",
-    "builtAt": "2026-12-16T02:08:36Z"
+    "sdk": "0.0.4",
+    "tools": "0.0.4",
+    "builtAt": "2026-12-16T03:10:38Z"
   },
   "origins": [
     "https://news.ycombinator.com",
@@ -29,12 +29,12 @@
   },
   "toolchain": {
     "node": "24.15.0",
-    "tools": "0.0.3",
-    "sdk": "0.0.3"
+    "tools": "0.0.4",
+    "sdk": "0.0.4"
   },
   "home": {
     "fullName": "nirvana-applets/hacker-news",
     "path": "."
   },
-  "builtAt": "2026-12-16T02:08:36Z"
+  "builtAt": "2026-12-16T03:10:38Z"
 }
