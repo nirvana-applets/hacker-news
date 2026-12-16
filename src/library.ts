@@ -336,7 +336,7 @@ export function useSavedCount(): number {
 /** A sentence for a library failure. */
 export function libraryMessage(error: unknown): string {
   if ((error as { code?: string } | null)?.code === "CONFIGURATION_REQUIRED") {
-    return "Saved stories need the bookmark store. Reinstall the applet, or connect it under Service connections in the Hacklet menu.";
+    return "Saved stories need the bookmark store. Reinstall the applet, or connect it under Service connections in the Moksha menu.";
   }
   return serviceMessage(error);
 }

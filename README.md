@@ -23,7 +23,7 @@ Saved stories live in the `library` service: the shared `bookmarks` servelet fro
 - The build compiles it to WebAssembly and needs Go 1.24 or later on PATH.
 - CI checks out the servelet repository at the commit pinned in the workflows. It is private today, so CI needs it made public or a token with read access.
 
-Its data stays in Hacklet's private storage on the phone and is deleted when the applet is removed or its data is cleared. There is no port, token or tunnel. The earlier Node backend is under [legacy/](legacy/README.md), kept for history only.
+Its data stays in Moksha's private storage on the phone and is deleted when the applet is removed or its data is cleared. There is no port, token or tunnel. The earlier Node backend is under [legacy/](legacy/README.md), kept for history only.
 
 ## Limits
 
