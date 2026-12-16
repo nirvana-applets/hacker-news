@@ -29,7 +29,7 @@ export function SettingsScreen() {
         })}
       </div>
       <p className="meta theme-note">{chosen.note}</p>
-      {(settings.theme === "solarized" || settings.theme === "paper") && <>
+      {settings.theme === "solarized" && <>
         <div className="segmented" role="radiogroup" aria-label="Appearance">
           {SOLARIZED_MODES.map(mode => {
             const checked = mode.id === settings.solarized;

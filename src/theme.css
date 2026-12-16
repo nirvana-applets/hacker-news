@@ -1,7 +1,7 @@
-/* Paper is the default. Explicit choices from earlier installs keep their palette. */
+/* Light is the default. Explicit choices from earlier installs keep their palette. */
 :root {
   /* Type */
-  --font: system-ui, Roboto, sans-serif;
+  --font: Roboto, "Helvetica Neue", Arial, sans-serif;
   /* Layout */
   --edge: 16px;             /* screen side padding */
   --radius: 12px;
@@ -14,8 +14,8 @@
   --dur-medium: .25s;
   --dur-long: .35s;
 }
-/* Color. Solarized Light, the default: base3 paper, base02 ink, Solarized orange darkened for text. */
-:root, [data-theme="solarized-light"] {
+/* Solarized Light: base3 paper, base02 ink, Solarized orange darkened for text. */
+[data-theme="solarized-light"] {
   color-scheme: light;
   --canvas: #fdf6e3;        /* behind every screen */
   --card: #fffbf0;          /* cards, lists, inputs, the tab bar */
@@ -34,16 +34,6 @@
   --toast-action: #f08a5a;
   --shadow: 0 6px 24px rgba(0, 43, 54, .16);
 }
-/* Without the script's attribute, Solarized still follows the phone. */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
-    color-scheme: dark;
-    --canvas: #002b36; --card: #073642; --surface: #0b3d4a; --ink: #eee8d5; --ink-2: #9fadad; --ink-3: #839496;
-    --line: #164855; --accent: #f08a55; --on-accent: #002b36; --danger: #f58a86;
-    --press: rgba(238, 232, 213, .10); --skeleton: #164855;
-    --toast: #eee8d5; --on-toast: #002b36; --toast-action: #a83c0e; --shadow: 0 6px 24px rgba(0, 0, 0, .45);
-  }
-}
 /* Solarized Dark: base03 ground, base02 cards, base2 ink. */
 [data-theme="solarized-dark"] {
   color-scheme: dark;
@@ -52,18 +42,10 @@
   --press: rgba(238, 232, 213, .10); --skeleton: #164855;
   --toast: #eee8d5; --on-toast: #002b36; --toast-action: #a83c0e; --shadow: 0 6px 24px rgba(0, 0, 0, .45);
 }
-/* White: pure white ground and cards that read through hairlines, near-black ink, burnt orange. */
-[data-theme="white"] {
-  color-scheme: light;
-  --canvas: #ffffff; --card: #ffffff; --surface: #f2f3f5; --ink: #111318; --ink-2: #5a606b; --ink-3: #80868f;
-  --line: #e4e6ea; --accent: #c13f00; --on-accent: #ffffff; --danger: #c5221f;
-  --press: rgba(17, 19, 24, .06); --skeleton: #eceef1;
-  --toast: #16181d; --on-toast: #ffffff; --toast-action: #ff8a4c; --shadow: 0 6px 24px rgba(17, 19, 24, .12);
-}
 /* Black: true black for OLED, graphite surfaces, HN's own orange. */
 [data-theme="black"] {
   color-scheme: dark;
-  --canvas: #000000; --card: #0f1012; --surface: #1c1d21; --ink: #f3f4f6; --ink-2: #a3a7b0; --ink-3: #7d828c;
+  --canvas: #000000; --card: #000000; --surface: #1c1d21; --ink: #f3f4f6; --ink-2: #a3a7b0; --ink-3: #7d828c;
   --line: #2a2c31; --accent: #ff6600; --on-accent: #000000; --danger: #ff7b72;
   --press: rgba(243, 244, 246, .12); --skeleton: #2a2c31;
   --toast: #f3f4f6; --on-toast: #0b0c0e; --toast-action: #c13f00; --shadow: 0 6px 24px rgba(0, 0, 0, .7);
@@ -394,10 +376,10 @@ textarea[aria-invalid="true"] { border-color: var(--danger); }
 
 /* Settings: one swatch card per theme, each face drawn in its own theme's tokens (the face carries
    data-theme), and the Solarized mode as a segmented control. */
-.theme-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 8px; margin: 12px 0 0; }
+.theme-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0 0; }
 .theme-card { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-height: 48px; padding: 4px; border-radius: 16px; transition: transform var(--dur-short) var(--ease-out); }
 .theme-card:active { transform: scale(.97); }
-.theme-swatch { position: relative; display: block; aspect-ratio: 3 / 4; border-radius: var(--radius); transition: box-shadow var(--dur-short) var(--ease-out); }
+.theme-swatch { position: relative; display: block; aspect-ratio: 2 / 1; border-radius: var(--radius); transition: box-shadow var(--dur-short) var(--ease-out); }
 .theme-card[aria-checked="true"] .theme-swatch { box-shadow: 0 0 0 2px var(--canvas), 0 0 0 4px var(--accent); }
 .theme-face { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 10px 8px 8px; border-radius: inherit; background: var(--canvas); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
 .theme-face.upper { clip-path: polygon(0 0, 100% 0, 0 100%); }
@@ -416,7 +398,7 @@ textarea[aria-invalid="true"] { border-color: var(--danger); }
 
 .pressed { background-color: var(--press); transition: none; }
 
-[data-theme="paper-light"] {
+:root:not([data-theme]), [data-theme="white"] {
   color-scheme: light;
   --canvas: #f8f6f2; --card: #fff; --surface: #efece6;
   --ink: #1c1b18; --ink-2: #656159; --ink-3: #827c70;
@@ -425,13 +407,13 @@ textarea[aria-invalid="true"] { border-color: var(--danger); }
   --toast: #1c1b18; --on-toast: white; --toast-action: #ffad79;
   --shadow: 0 6px 22px rgb(28 27 24 / 18%);
 }
-[data-theme="paper-dark"] {
+[data-theme="dimmed"] {
   color-scheme: dark;
-  --canvas: #181714; --card: #211f1c; --surface: #322f29;
-  --ink: #faf8f3; --ink-2: #c2bdb2; --ink-3: #aaa496;
-  --line: #403b34; --accent: #ff8955; --on-accent: #1c1b18; --danger: #ff9782;
-  --press: rgb(255 250 240 / 10%); --skeleton: #39352f;
-  --toast: #faf8f3; --on-toast: #181714; --toast-action: #b53600;
+  --canvas: #18212b; --card: #1d2935; --surface: #304052;
+  --ink: #eff3f7; --ink-2: #b6c3d0; --ink-3: #a2b2c3;
+  --line: #394b5b; --accent: #ff8955; --on-accent: #1c1b18; --danger: #ff9782;
+  --press: rgb(255 250 240 / 10%); --skeleton: #354656;
+  --toast: #eff3f7; --on-toast: #18212b; --toast-action: #b53600;
   --shadow: 0 6px 22px rgb(0 0 0 / 30%);
 }
 .tab-root .head-back { display: none; }

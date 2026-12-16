@@ -213,8 +213,6 @@ export const StoryRow = memo(function StoryRow({ story, signedIn, rank = true, h
             {saved && <button type="button" className="story-tag" onClick={() => save(story)}>
               <Icon name="bookmark" filled />{label}
             </button>}
-          </div>
-          <div className="story-facts">
             {story.score && (canVote
               ? <button type="button" className="story-points" disabled={vote.busy} aria-pressed={vote.shown}
                 aria-label={(vote.shown ? "Remove upvote, " : "Upvote, ") + story.score} onClick={vote.toggle}>{score}</button>

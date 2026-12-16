@@ -303,3 +303,7 @@ Load comment bodies around the measured viewport while keeping the ordered comme
 ## decision-0048 · Open the first profile tab
 
 2026-12-15, emulator comparison with the Profile reference. HN serves the profile and submissions separately. After verifying the user and the active route, replace the profile with its submissions and retain the profile header. Changing lists replaces that same entry. Back returns to the referring page. This updates decision 0043, which left the area below the tabs empty until a tap.
+
+## decision-0049 · Compact rows and four palettes
+
+2026-12-16, user request and Samsung SM-M307F inspection. Revision 29 showed six complete stories. Use the phone's Roboto Medium for story titles, reduce the title size and combine metadata where it fits. Keep the larger reading scale separate. Replace Paper and White with Light and Dimmed, keep Solarized's modes and make Lights out backgrounds black. Preserve existing white, black and solarized storage keys. Map an earlier Paper choice to Light or Dimmed according to its resolved appearance. Supersedes the palette and story type in 0039.

@@ -6,18 +6,18 @@ import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { useHacklet, useRecords } from "hacklet/sdk/react";
 import { useToast } from "./ui/feedback";
 import {
-  appliedChoice, applyTheme, PAPER, mergeChoice, sameChoice, watchSystemScheme, type ThemeChoice,
+  appliedChoice, applyTheme, LIGHT, mergeChoice, sameChoice, watchSystemScheme, type ThemeChoice,
 } from "./ui/themes";
 
 export type Settings = ThemeChoice & { textSize: "small" | "default" | "large" };
-export const DEFAULT_SETTINGS: Settings = { ...PAPER, textSize: "default" };
+export const DEFAULT_SETTINGS: Settings = { ...LIGHT, textSize: "default" };
 const COLLECTION = "settings";
 const KEY = "app";
 
 /** The stored values over the defaults, field by field, so an older or damaged document never breaks a screen. */
 export const merge = (stored: unknown): Settings => {
   const size = (stored as Partial<Settings> | null)?.textSize;
-  return { ...(stored == null ? PAPER : mergeChoice(stored)), textSize: size === "small" || size === "large" ? size : "default" };
+  return { ...(stored == null ? LIGHT : mergeChoice(stored)), textSize: size === "small" || size === "large" ? size : "default" };
 };
 const matches = (a: Settings, b: Settings) => sameChoice(a, b) && a.textSize === b.textSize;
 
@@ -56,7 +56,7 @@ export function useAppliedTheme() {
     // Storage wins over the browser copy, which `applyTheme` rewrites.
     applyTheme(shown);
     document.documentElement.dataset.textSize = textSize;
-    return (theme === "paper" || theme === "solarized") && solarized === "auto" ? watchSystemScheme(() => applyTheme(shown)) : undefined;
+    return theme === "solarized" && solarized === "auto" ? watchSystemScheme(() => applyTheme(shown)) : undefined;
   }, [theme, solarized, textSize]);
 }
 
