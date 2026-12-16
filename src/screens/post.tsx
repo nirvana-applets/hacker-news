@@ -14,7 +14,7 @@ type Sent = Extract<PostOutcome, { kind: "unknown" | "previous-confirmation" }> 
 
 /**
  * HN's login page for Post. It replaces the page the context showed and returns to it, so HN never
- * lands on its submit form as a routed page; the shell then opens the Post tab again.
+ * lands on its submit form as a routed page; the shell then opens the Post screen again.
  */
 function signInFrom(url: string | undefined) {
   let path = "news";
@@ -27,7 +27,7 @@ function signInFrom(url: string | undefined) {
 }
 
 /**
- * The Post tab, an applet screen. The draft lives in the applet (`data.draft`), so typing never
+ * The Post screen, an applet screen. The draft lives in the applet (`data.draft`), so typing never
  * waits for HN's page. Sending opens HN's submit form in the context, fills HN's own fields and
  * posts HN's own form (`sendPost`), so HN decides the outcome and its tokens stay in the page.
  */

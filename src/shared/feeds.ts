@@ -2,7 +2,7 @@
  * The page feeds: what the page module publishes from `start` and the data layer watches. Shared
  * by both sides, so it imports no renderer and no page code.
  */
-import { ORIGIN, SEARCH_ORIGIN, searchOf, type AccountData, type CommentEntry, type InfoData, type ItemHead, type MoreLink, type RestOfThread, type SearchHit, type Story, type SubmitForm, type UserData } from "../model.ts";
+import { ORIGIN, SEARCH_ORIGIN, searchOf, type AccountData, type CommentEntry, type InfoData, type ItemHead, type MoreLink, type RestOfThread, type SearchQuery, type SearchHit, type Story, type SubmitForm, type UserData } from "../model.ts";
 
 /** Feed names. They differ from the DOM readers the adapter tests still read. */
 export const FEEDS = {
@@ -47,7 +47,7 @@ export interface PagingValue { more: MoreLink | null }
  * they hold, the comments past the last part that stay on HN's page, and HN's "More" link.
  */
 export interface ItemValue { head: ItemHead | null; parts: number; total: number; rest: RestOfThread | null; more: MoreLink | null }
-export interface SearchMeta { total: string | null; more: MoreLink | null }
+export interface SearchMeta { pages?: number; timing?: string; total: string | null; more: MoreLink | null }
 export type SessionValue = AccountData | false;
 export type { CommentEntry, InfoData, SearchHit, Story, SubmitForm, UserData };
 
@@ -61,12 +61,14 @@ export function pageKey(value: string | null | undefined): string | null {
   if (url.origin === ORIGIN) return (url.pathname + url.search).slice(0, 512);
   if (url.origin !== SEARCH_ORIGIN) return null;
   const search = searchOf(url.href);
-  return search ? searchKey(search.query, search.type, search.sort, search.page) : null;
+  return search ? searchKey(search) : null;
 }
 
 /** The key of one result page on the search site. */
-export const searchKey = (query: string, type: string, sort: string, page: number) =>
-  `search:${type}:${sort}:${page}:${query.trim().slice(0, 200)}`;
+export function searchKey(s: SearchQuery) {
+  const range = s.dateRange === "custom" ? `${s.dateStart}-${s.dateEnd}` : s.dateRange;
+  return `search:${s.type}:${s.sort}:${range}:${Number(s.prefix)}:${s.page}:${s.query.trim().slice(0, 200)}`;
+}
 
 /** A watch id for a keyed feed: watch ids allow few characters, so the key is hashed (FNV-1a). */
 export function watchId(name: string, key: string): string {

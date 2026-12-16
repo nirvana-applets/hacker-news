@@ -10,7 +10,7 @@ const PATHS = {
   chevron: "M9 6l6 6-6 6",
   plus: "M12 5v14M5 12h14",
   check: "M5 12.5 10 17.5 19 7",
-  comment: "M4 11.5a7.2 7.2 0 0 1 7.2-7.2h1.6a7.2 7.2 0 0 1 0 14.4H11l-4.8 3v-3.6A7.2 7.2 0 0 1 4 11.5z",
+  comment: "M3.5 4.5h17v12H9l-5.5 4z",
   folder: "M3.5 6.5a1.5 1.5 0 0 1 1.5-1.5h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5v9.8A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5z",
 };
 export type IconName = keyof typeof PATHS;

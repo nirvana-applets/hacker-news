@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useCommand, useRouter, VirtualList } from "hacklet/sdk/react";
-import type { CommentEntry } from "../model";
+import { useCommand, useRouter, useStore, VirtualList } from "hacklet/sdk/react";
+import { itemUrl, type CommentEntry } from "../model";
 import { FEEDS, THREAD_PARTS, threadPartKey, type ItemValue } from "../shared/feeds";
 import { useData, useFeed } from "../ui/data";
 import { shownParts, type FeedSnapshot } from "../data/index.ts";
-import { CommentRow, StoryRow } from "../components/story";
+import { StoryActions } from "../components/story";
+import { DiscussionComment, DiscussionStory } from "./discussion";
+import { Icon } from "../ui/icons";
+import "./discussion.css";
 import { InlineError } from "../components/states";
 import { loginUrl, RichText } from "../components/ui";
 import { MIN_BUSY_MS, useBusy, useToast } from "../ui/feedback";
@@ -132,22 +135,33 @@ export function ItemScreen() {
   const more = story.value?.more ?? null;
   const rest = story.value?.rest ?? null;
   const showRest = useCommand("showRest");
-  const showCommentForm = useCommand("showCommentForm");
-  const { viewWebsite } = useRouter();
+  const { viewWebsite, navigate } = useRouter();
+  const session = useStore(useData().session).value;
+  const [menu, setMenu] = useState(false);
   const { show } = useToast();
   const open = useOpenUrl();
-  const [commenting, runComment] = useBusy();
   const [reading, runRest] = useBusy();
   const [holding, setHolding] = useState(false);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
-  const [target, setTarget] = useState<string | null>(null);
+  const [target, setTarget] = useState<{ id: string } | null>(null);
   const container = useRef<HTMLDivElement>(null);
   const { ancestors, replies } = useMemo(() => threadOf(thread.items), [thread.items]);
   const signedIn = useSignedIn(page);
   const here = onScreen(page, "item");
   const data = here ? head : null;
   const id = data?.story?.id ?? data?.comment?.id ?? page.params.id ?? "";
-  const storyId = data?.comment?.onStory?.id ?? id;
+  const owner = signedIn && session ? session.name : null;
+  const storyTitle = data?.story?.title ?? data?.comment?.onStory?.title ?? "";
+  const submitter = data?.story?.submitter ?? null;
+  const reply = useCallback((entry?: CommentEntry) => {
+    const parent = entry?.id ?? id;
+    if (!owner) return open(loginUrl(entry ? "reply?id=" + parent + "&goto=" + encodeURIComponent("item?id=" + id) : "item?id=" + parent));
+    navigate({ screen: "reply", params: {
+      parent, owner, title: storyTitle, author: entry?.author ?? submitter ?? "",
+      quote: entry?.parts.map(part => part.text).join("").slice(0, 500) ?? "",
+      age: entry?.age ?? "", op: entry?.author && entry.author === submitter ? "yes" : "",
+    } });
+  }, [owner, open, navigate, storyTitle, submitter, id]);
 
   // Callbacks read the latest thread through a ref so memo rows keep the same props.
   const latest = useRef({ ancestors, url: page.url });
@@ -157,9 +171,7 @@ export function ItemScreen() {
   const order = useRef<readonly string[]>([]);
   useEffect(() => {
     if (!target || !container.current) return;
-    const stop = jumpTo(container.current, order.current, target);
-    setTarget(null);
-    return stop;
+    return jumpTo(container.current, order.current, target.id);
   }, [target]);
 
   /** A link to a comment on this page reveals it; anything else goes through the manifest. */
@@ -172,7 +184,7 @@ export function ItemScreen() {
     if (here) here.hash = "";
     if (comment && here && link.href === here.href && ancestors.has(comment)) {
       setCollapsed(current => new Set([...current].filter(entry => entry !== comment && !ancestors.get(comment)!.includes(entry))));
-      setTarget(comment);
+      setTarget({ id: comment });
     } else open(url);
   }, [open]);
 
@@ -191,9 +203,37 @@ export function ItemScreen() {
   const byId = useMemo(() => new Map(entries.map(entry => [entry.id, entry])), [entries]);
   const renderComment = useCallback((key: string) => {
     const entry = byId.get(key);
-    return entry ? <CommentRow entry={entry} storyId={storyId} signedIn={signedIn}
-      collapsed={collapsed.has(key)} hidden={replies.get(key) ?? 0} onToggle={toggle} onLink={follow} /> : null;
-  }, [byId, storyId, signedIn, collapsed, replies, toggle, follow]);
+    if (!entry) return null;
+    const parent = ancestors.get(key)?.at(-1);
+    const parentAuthor = parent ? byId.get(parent)?.author : data?.comment?.author;
+    return <DiscussionComment entry={entry} submitter={submitter} owner={owner} onReply={reply} stale={page.stale}
+      direct={!!owner && parentAuthor === owner && entry.author !== owner}
+      collapsed={collapsed.has(key)} hidden={replies.get(key) ?? 0} onToggle={toggle} onLink={follow} />;
+  }, [byId, owner, submitter, collapsed, replies, toggle, follow, reply, ancestors, data?.comment, page.stale]);
+  const roots = useMemo(() => entries.filter(entry => !ancestors.get(entry.id)?.length), [entries, ancestors]);
+  // Leave the story unobstructed until the reader scrolls into the discussion.
+  const [readingThread, setReadingThread] = useState(false);
+  useEffect(() => {
+    const header = container.current?.querySelector(".discussion-story");
+    const root = container.current?.closest(".screen");
+    if (!header || !root || roots.length < 2) return;
+    const observer = new IntersectionObserver(([entry]) => setReadingThread(!entry.isIntersecting), { root });
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, [data?.story?.id, roots.length]);
+  const nextRoot = () => {
+    const root = container.current;
+    const scroller = root?.closest(".screen");
+    if (!root || !scroller) return;
+    const top = scroller.getBoundingClientRect().top;
+    const current = [...root.querySelectorAll<HTMLElement>("[data-key]")].find(row => row.getBoundingClientRect().bottom > top);
+    const first = current?.dataset.key;
+    const active = current && current.getBoundingClientRect().top <= top + 2 && first && (ancestors.get(first)?.[0] ?? first);
+    const index = roots.findIndex(row => row.id === active);
+    const atEnd = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
+    const next = atEnd ? roots[0] : roots[index + 1] ?? roots[0];
+    if (next) setTarget({ id: next.id });
+  };
 
   const { busy, failed: refreshFailed, retry } = useRefresh(page);
   const failed = page.status === "error" || (here && story.status === "error");
@@ -202,8 +242,15 @@ export function ItemScreen() {
   const fadeIn = useSawLoading(!data && !failed && !seed);
   // "123 comments" rather than "discuss": the thread will open under a Comments heading.
   const seedHasComments = /^\d/.test((data?.story ?? seed)?.comments ?? "");
-  const title = data?.comment && !data.story ? "Comment" : "Discussion";
-  const headRow = <ScreenHead title={title} actions={<RefreshButton busy={busy} onRefresh={retry} />} />;
+  const onStory = data?.comment?.onStory;
+  const headRow = <ScreenHead title={data?.comment ? <>Thread
+    {onStory && <button type="button" className="thread-context" onClick={() => open(itemUrl(onStory.id))}>{storyTitle}</button>}
+  </> : "Comments"} actions={<>
+    {data && (!signedIn || data.canComment) && <button type="button" className="icon-button" aria-label={signedIn ? "Add a comment" : "Sign in to comment"}
+      onClick={() => reply(data.comment ?? undefined)}><Icon name="comment" /></button>}
+    {data?.story ? <button type="button" className="icon-button discussion-menu" aria-label="Story actions" onClick={() => setMenu(true)}>•••</button>
+      : <RefreshButton busy={busy} onRefresh={retry} />}
+  </>} />;
 
   // "No such item" only once this page published its head and it had none.
   const missing = here && !failed && delivered(story) && !page.stale && page.status === "ready";
@@ -211,21 +258,9 @@ export function ItemScreen() {
     {headRow}
     {failed ? <LoadError error={page.error ?? story.error} site="Hacker News" />
       : missing ? <div className="screen"><Notice title="No such item"><p>Hacker News has no story or comment with this id.</p></Notice></div>
-      : seed ? <PageScroller busy={busy}><div ref={container}>
-        {/* The same children in the same places as the discussion below, so its nodes stay when the
-            discussion lands: no remount, and the actions and heading do not move. */}
-        {null}
-        <StoryRow heading story={seed} signedIn={signedIn} />
-        {null}
-        {null}
-        <div className="item-actions">
-          {signedIn && <button type="button" className="button secondary" disabled><>Add a comment <WebsiteCue /></></button>}
-          {!signedIn && <button type="button" className="button secondary" onClick={() => open(loginUrl(`item?id=${page.params.id}`))}>
-            Sign in to comment <WebsiteCue />
-          </button>}
-        </div>
-        {seedHasComments && <h2 className="section-title">Comments</h2>}
-        {null}
+      : seed ? <PageScroller busy={busy} className="discussion"><div ref={container}>
+        <DiscussionStory story={seed} signedIn={signedIn} stale hasText={false} />
+        {seedHasComments && <h2 className="discussion-label">{seed.comments} · Top</h2>}
         <ThreadSkeleton heading={!seedHasComments} />
       </div></PageScroller>
       : <ItemSkeleton />}
@@ -240,19 +275,10 @@ export function ItemScreen() {
     window.setTimeout(() => setHolding(false), MIN_BUSY_MS);
     thread.more();
   };
-  const goto = `item?id=${id}`;
-  // "No comments yet" only once this page's comments have been read; until then the heading waits.
-  // Until the first part arrives the thread keeps the skeleton (and the heading a count promises),
-  // as the seeded screen drew it, instead of a blank that the comments then push into.
   const threadWaiting = here && entries.length === 0 && !delivered(comments) && comments.status !== "error";
-  const heading = entries.length > 0 ? "Comments" : here && delivered(comments) ? "No comments yet"
-    : threadWaiting && seedHasComments ? "Comments" : null;
-
-  // Both actions open HN's own form or thread in this context, so they carry the website cue.
-  const comment = () => void runComment(() => showCommentForm().then(result => {
-    if (result.outcome === "failed") show({ text: "Couldn't open the comment form. Try again." });
-    else viewWebsite();
-  }, () => show({ text: "Couldn't open the comment form. Try again." })));
+  const heading = entries.length || (threadWaiting && seedHasComments)
+    ? data.comment ? "Replies" : (data.story?.comments ?? "Comments") + " · Top"
+    : here && delivered(comments) ? "No comments yet" : null;
   const readRest = () => void runRest(() => showRest({ after: rest?.after ?? null }).then(result => {
     if (result.outcome === "failed") show({ text: "Couldn't open the rest of the thread. Try again." });
     else viewWebsite();
@@ -260,21 +286,13 @@ export function ItemScreen() {
 
   return <>
     {headRow}
-    <PageScroller busy={busy}>
+    <PageScroller busy={busy} className="discussion">
       <div ref={container} className={fadeIn ? "reveal" : undefined}>
         {refreshFailed && <InlineError onRetry={retry}>Couldn't refresh. Showing the last copy.</InlineError>}
-        {data.story && <StoryRow heading story={data.story} signedIn={signedIn} />}
-        {data.comment && <CommentRow head entry={data.comment} storyId={storyId} signedIn={signedIn} onLink={follow} />}
+        {data.story && <DiscussionStory story={data.story} signedIn={signedIn} stale={page.stale} hasText={data.text.length > 0} />}
+        {data.comment && <DiscussionComment entry={data.comment} owner={owner} stale={page.stale} submitter={submitter} onLink={follow} onReply={reply} />}
         {data.text.length > 0 && <div className="toptext"><RichText parts={data.text} onLink={follow} /></div>}
-        <div className="item-actions">
-          {signedIn && data.canComment && <button type="button" className="button secondary" disabled={commenting} aria-busy={commenting} onClick={comment}>
-            {commenting ? <><span className="spinner" aria-hidden="true" /> Opening…</> : <>Add a comment <WebsiteCue /></>}
-          </button>}
-          {!signedIn && <button type="button" className="button secondary" onClick={() => open(loginUrl(goto))}>
-            Sign in to comment <WebsiteCue />
-          </button>}
-        </div>
-        {heading && <h2 className="section-title">{heading}</h2>}
+        {heading && <h2 className="discussion-label">{heading}</h2>}
         {here && comments.status === "error" && <InlineError>Some comments couldn't be read.</InlineError>}
         {threadWaiting ? <ThreadSkeleton heading={!seedHasComments} />
           : <VirtualList id={`thread:${key}`} keys={keys} estimateHeight={COMMENT_HEIGHT} renderItem={renderComment} />}
@@ -298,5 +316,9 @@ export function ItemScreen() {
         </button></div>}
       </div>
     </PageScroller>
+    {roots.length > 1 && (data.comment || readingThread) && <button type="button" className="discussion-next" onClick={nextRoot}>
+      <Icon name="chevron" /> Next top-level comment
+    </button>}
+    {menu && data.story && <StoryActions story={data.story} signedIn={signedIn} close={() => setMenu(false)} />}
   </>;
 }

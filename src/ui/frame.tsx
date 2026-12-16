@@ -19,13 +19,15 @@ export function useOpenUrl() {
 
 /**
  * A screen's header row: the title (or other content such as the feed chips) and its actions.
- * There is no Back arrow and no app name (Android Back and the shell cover those), and the right
+ * The tab roots hide the Back control. The right
  * side stays clear for the shell's menu button (`--menu-corner`).
  */
 export function ScreenHead({ title, eyebrow, actions, children }: {
   title?: ReactNode; eyebrow?: ReactNode; actions?: ReactNode; children?: ReactNode;
 }) {
+  const { back } = useRouter();
   return <header className="screen-head">
+    <button type="button" className="icon-button head-back" aria-label="Back" onClick={() => back()}><Icon name="chevron" /></button>
     {children ?? <div className="screen-head-title">
       {eyebrow && <p className="eyebrow">{eyebrow}</p>}
       <h1>{title}</h1>

@@ -5,27 +5,27 @@
 - Name Hacker News, applet id `hn-bookmarks`, origins `https://news.ycombinator.com` and HN's search site `https://hn.algolia.com`.
 - One context, `primary` (start URL `/`). The page module is [src/page/module.ts](../src/page/module.ts) (decisions 0009, 0025 and 0027): its `start` reads each page once and publishes it as feeds ([src/page](../src/page), names in [src/shared/feeds.ts](../src/shared/feeds.ts)), and its commands act through HN's own links and forms; [src/page.ts](../src/page.ts) adds the adapter's DOM readers to it for the tests only. The data layer ([src/data](../src/data)) holds the feeds as stores, the Post draft and the write actions, with no UI framework; the React UI ([src/view/react.tsx](../src/view/react.tsx), the seam in [src/view/renderer.ts](../src/view/renderer.ts)) reads only the data layer and the router. The router uses the route table in [src/routes.ts](../src/routes.ts) and the presentation rule in [src/data/presentation.ts](../src/data/presentation.ts). Post and Me are applet screens over `primary` (decision-0024).
 - Launcher: `shell.icon` [assets/icon.png](../assets/icon.png), Y Combinator's favicon tile, full bleed (decision-0035), and an app drawer entry in the Hacklet APK (decision-0010). Each opening runs in the applet's own window with its own Recents card.
-- Screens: route screens `feed`, `results`, `item`, `user` and `info` (and `post` and `me` for HN's `/submit`, `/r` and `/news?account=1` URLs); overlay screens `search`, `post`, `saved`, `me`, `categories` and `save`. Service: `library`, used by Saved, Folders (the `categories` screen) and Save, and by Home only when it has no local copy of the saved ids; it runs on the phone as the shared `bookmarks` servelet under the namespace `hn` ([service.json](../service.json), decisions 0018 to 0022).
-- Version 0.5.0. Manifest schema 6, protocol 3, adapter API 1 and Hacklet kit 0.0.3. The [manifest](../applet.json) is the authority for origins and contexts; [src/routes.ts](../src/routes.ts) is the authority for routes. The manifest's `build` section names the UI entry ([src/main.tsx](../src/main.tsx)) and the page module ([src/page/module.ts](../src/page/module.ts)); the bundled manifest leaves it out.
-- Release build 0.5.0 in `published/` uses the Hacklet 0.0.3 SDK and tools.
+- Screens: route screens `feed`, `results`, `item`, `user` and `info` (and `post` and `me` for HN's `/submit`, `/r` and `/news?account=1` URLs); overlay screens `post`, `saved`, `me`, `settings`, `reader`, `reply`, `categories` and `save`. Old `search` overlays redirect to results. Service: `library`, used by Saved, Folders (the `categories` screen) and Save, and by Home only when it has no local copy of the saved ids; it runs on the phone as the shared `bookmarks` servelet under the namespace `hn` ([service.json](../service.json), decisions 0018 to 0022).
+- Version 0.6.0. Manifest schema 6, protocol 3, adapter API 1 and Hacklet kit 0.0.4. The [manifest](../applet.json) is the authority for origins and contexts; [src/routes.ts](../src/routes.ts) is the authority for routes. The manifest's `build` section names the UI entry ([src/main.tsx](../src/main.tsx)) and the page module ([src/page/module.ts](../src/page/module.ts)); the bundled manifest leaves it out.
+- Release build 0.6.0 in `published/` uses the Hacklet 0.0.4 SDK and tools.
 
 ## Product scope
 
-One Hacker News app with five tabs: Home, Search, Post, Saved and Me. Preserve the feeds, discussions with collapsible comment branches, profiles, HN's information pages, search of stories and comments, upvoting, posting through HN's submit form, and the Saved library with folders and notes.
+One Hacker News app with four tabs, Home, Search, Saved and Me. The Home + opens Post. Preserve the feeds, discussions with collapsible comment branches, profiles, HN's information pages, search of stories and comments, upvoting, posting through HN's submit form, and the Saved library with folders and notes.
 
 Data authority: HN owns accounts, stories, comments, votes and submissions. The `library` service owns saved stories, folders and notes; it is the shared `bookmarks` servelet running locally, whose SQLite database lives in Hacklet's private storage on the phone and is deleted with the applet or Clear data (decisions 0015, 0018). The applet's local storage holds a copy of the saved item ids for Home's icons (decision-0022). Website cookies never authenticate the service.
 
-Open work: none recorded. Search reads HN's search site (decision-0007).
+Search reads the live Algolia site. See the implementation and limits below and decisions 0039–0048.
 
 ## Defaults and overrides
 
 | Rule id | Current choice | Origin and reason | Decision |
 | --- | --- | --- | --- |
-| default-platform-menu | Shell menu button, accent `#cb4b16` (Solarized orange, decision-0034), icon: Y Combinator's favicon tile, full bleed (decision-0035); every screen header pads its right side by `--menu-corner` (60px) so the button's corner stays clear | Factory default; layout by the agent | decision-0003, decision-0012, decision-0034 |
-| default-primary-navigation | One bottom tab bar, shown on tab roots only (Home's feeds, Search and its results, Post, Saved, Me); pushed screens have no tab bar and no Back arrow, Android Back returns; reselecting the active tab returns it to its start or scrolls to the top | Factory default and design guide | decision-0001, decision-0012 |
+| default-platform-menu | Shell menu button, accent `#c53f05` (Light), icon: Y Combinator's favicon tile, full bleed (decision-0035); every screen header pads its right side by `--menu-corner` (60px) so the button's corner stays clear | Factory default; layout by the agent | decision-0003, decision-0012, decision-0034 |
+| default-primary-navigation | One bottom tab bar, shown on tab roots only (Home feeds, Search results, Saved, Me). Pushed screens have a Back control and Android Back returns; reselecting the active tab returns it to its start or scrolls to the top | Factory default and design guide | decision-0001, decision-0012 |
 | default-pending-skeletons | Neutral, content-shaped skeletons, one per destination, that fade in after 120 ms and breathe with one opacity animation (still under reduced motion) | Factory default; kit motion by the agent | decision-0011 |
 | default-compact-website-cue | External-link icon on every control that opens the website: story titles (after the title), reply, Add a comment, Open the other N comments on the website, Sign in to comment, View website | Factory default | decision-0013 |
-| default-theme-and-layout | Three themes chosen in Me › Settings: Solarized (default; Auto follows the phone, or Light or Dark), White and Black, each with HN orange; Verdana, 48px controls, compact 15px story titles | User request for the themes; type and density inherited | decision-0002, decision-0034 |
+| default-theme-and-layout | Light by default, Solarized with Auto, Light and Dark modes, Lights out with black backgrounds, and Dimmed with slate surfaces. Roboto Medium story titles at 0.9375rem, wrapping metadata, separate comment rail | User references | decision-0049 |
 | Saved editor | A `save` screen in the stack instead of a sheet, so Android Back closes it; Remove is immediate with Undo | Agent choice for SDK 0.0; removal by the agent | decision-0004, decision-0014 |
 
 ## Routes
@@ -53,14 +53,14 @@ Routes match in the order of [src/routes.ts](../src/routes.ts); the first match 
 | Screen and control | Result | Action, route or website | Pending and failure | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
 | Home tab | Select the context; reselecting returns it to its start page | `select("primary")` | | implemented | device |
-| Search, Post, Saved, Me tabs | Open the screen as the overlay root | `navigate({ screen, mode: "root" })` | | implemented | device (Search, Saved); static (Post, Me) |
+| Saved and Me tabs | Open the screen as the overlay root | `navigate({ screen, mode: "root" })` | | implemented | device (Search, Saved); static (Post, Me) |
 | Search field (Search tab or results) | Show results in Home's context | `navigate({ url, context: "primary" })` from the tab; `mode: "replace"` from results | Skeleton while searching | implemented | device |
-| Results: Stories, Comments, Popular, Newest chips | Replace the search | `navigate({ url, mode: "replace" })` | | implemented | device |
-| Results: Next page | The next page of results | `navigate({ url })` | Disabled while pending | implemented | device |
+| Results: eight types, Popularity or Date and six periods including custom dates | Replace the search | `navigate({ url, mode: "replace" })` | | implemented | device |
+| Results: numbered pages and arrows | The next page of results | `navigate({ url })` | Disabled while pending | implemented | device |
 | Results: story or comment links | Open the discussion, article, profile or parent | `navigate({ url })` | | implemented | device (discussion, Back keeps scroll) |
-| Feed chips (Top, New, Past, Comments, Ask, Show, Jobs) | Replace the Home page with that list | `navigate({ url, mode: "replace" })` | | implemented | device |
+| Feed chips (Top, New, Best, Ask, Show, Jobs, Past, Comments) | Replace the Home page with that list | `navigate({ url, mode: "replace" })` | | implemented | device |
 | Story title, comments, user | Open article, discussion or profile | `navigate({ url })` | | implemented | device |
-| Save (bookmark on a story row; filled when saved) | Open the Save editor with a snapshot of the story; for a saved story, with its folders, note and Remove | `navigate({ screen: "save" })` | | implemented | device (running service) |
+| Save (swipe left, long press, or tap the saved label) | Open the Save editor with a snapshot of the story; for a saved story, with its folders, note and Remove | `navigate({ screen: "save" })` | | implemented | device (running service) |
 | Upvote and unvote (stories and comments, signed in only) | Vote on HN | `setVoted` command with `{ id, voted }`; clicks HN's own `#up_<id>` or `#un_<id>`, or answers at once when HN already shows the wanted state | Shown voted while pending, the arrow pops; a toast on `failed` and on `unknown` (decision-0013) | implemented | device before the open SDK (vote and unvote, checked in HN's page); not repeated after it; toasts not checked on a device |
 | More (feed) | Next page | `loadMore` command (click `a.morelink`), expecting a feed URL; falls back to `navigate({ url })` on failure; the next page is its own list (decision-0026) | Spinner and "Loading more" for at least 800 ms; disabled while pending | implemented | device (2026-11-12, page 2), adapter tests |
 | Load more comments | The next part of the thread, appended below in the same screen | Opens the watch of the next `item.thread` key (`threadPartKey`); nothing navigates | Spinner and "Loading comments…" for at least 800 ms; "Couldn't load more comments" with Retry on a failed watch or after 10 s | implemented | adapter tests |
@@ -68,14 +68,14 @@ Routes match in the order of [src/routes.ts](../src/routes.ts); the first match 
 | Open the other N comments on the website | HN's page scrolled to the first comment past the last part | `showRest` command with the last comment read, scrolling to the one after it, then `viewWebsite()` | Spinner and "Opening…"; a toast on `failed` (the website is not shown then) | implemented | device before the open SDK |
 | Comment `[–]` and `[+n]` toggle | Collapse a branch | Local state | | implemented | static |
 | Same-page comment link | Reveal target and ancestors, then scroll | Local state | | implemented | static |
-| Reply, Sign in to comment | HN's reply or login page in the same context | `navigate({ url })` | | implemented | static |
-| Add a comment (signed in, when HN offers a comment box) | HN's item page scrolled to its comment box | `showCommentForm` command, then `viewWebsite()`; HN's `/reply` page answers comments only | Spinner and "Opening…"; a toast on `failed` (the website is not shown then) | implemented | device (box shown; no comment submitted) |
-| Profile Submissions, Comments, Favorites | The routed lists | `navigate({ url })` | | implemented | static |
+| Reply or add a comment | Draft against the selected account and parent, review on HN, submit there | `prepareReply` verifies the visible item, URL, editor and owner before filling. Signed out opens login | Errors preserve the draft. A reviewed copy requires an explicit choice before reuse | implemented | synthetic guards |
+| Long press, swipe | Share, copy, view, save or vote. Hide and Flag require signed HN controls and confirmation | `setHidden`, `setFlagged`, vote and library actions | Uncertain results require checking HN | implemented | sheet on emulator, simulated guards |
+| Profile Submissions, Comments, Favorites | Load Submissions with the profile, replace the list on tab changes | HN public lists | Retain the profile header | implemented | emulator for Submissions |
 | Post | The draft (kept in local storage until sent or discarded) goes into HN's form, and HN's form posts it | `sendPost`: the `primary` context opens `/submit` unless it shows HN's form, waits for `ready.submit`, stops as signed out on HN's login form, runs `setField` per field, then `submit` (expects an item or feed URL, not the post URL), and finally returns the context to the page it showed (decision-0024) | Spinner and "Posting…" for at least 800 ms; HN's message from the `submit.form` feed on `REJECTED`; "Check Hacker News" with Try again, keeping the draft, on `unknown`; Post another only after HN accepted; Sign in when HN asks for the account, whatever the kept session says; a leave guard only while sending | implemented | device before the open SDK (one post, then the New list); applet draft not yet on a device; adapter tests |
 | Me: Profile, lists, Guidelines, FAQ | The routed pages | `navigate({ url })` | | implemented | device (Upvoted, Guidelines) |
-| Me: Settings (signed in or out) | The Settings screen: three theme cards and, for Solarized, Auto, Light and Dark; a tap applies the theme at once | `navigate({ screen: "settings", mode: "push" })`; the choice is written to `settings`/`app` (decision-0034) | No loading state; a failed write restores the previous theme with "Couldn't save the theme" | implemented | static; theme tests |
+| Me: Settings (signed in or out) | The Settings screen: four theme cards, appearance modes for Solarized, and reading size; a tap applies the theme at once | `navigate({ screen: "settings", mode: "push" })`; the choice is written to `settings`/`app` (decision-0034) | No loading state; a failed write restores the previous theme with "Couldn't save the theme" | implemented | static; theme tests |
 | Me: Sign in (signed out) | HN's login page in the `primary` context, returning to the front page | `navigate({ url: "/login?goto=news" })` | Me shows the standard error with Retry when HN's page fails before the account shows | implemented | static |
-| Post: Sign in | HN's login page replacing the context's page, returning to it; the Post tab opens again once HN shows the account | `navigate({ url, mode: "replace" })`, then `navigate({ screen: "post", mode: "root" })` (decision-0024) | A failed or abandoned sign-in drops the return | implemented | static |
+| Post: Sign in | HN's login page replacing the context's page, returning to it; the Post screen opens again once HN shows the account | `navigate({ url, mode: "replace" })`, then `navigate({ screen: "post", mode: "root" })` (decision-0024) | A failed or abandoned sign-in drops the return | implemented | static |
 | Me: Sign out | Confirm, then follow HN's logout link | `signOut` action: the `signOut` command, expecting the `signedOut` reader, from the page `primary` shows, or from `/news` when that page has no logout link; signed out when observed, on `CONTEXT_REPLACED`, or on an unknown outcome once the page shows no account (up to 5 seconds) | Spinner and "Signing out…"; a "Signed out of Hacker News" toast; inline error otherwise | implemented | device before the open SDK (the Me tab returns to its login page); not repeated after it; adapter tests |
 | Saved: folder chips with counts (All, Unfiled, each folder), search in the store, the filled bookmark (Edit) | Filter the library; open the Save editor | Local state; `navigate({ screen: "saved", mode: "replace" })` keeps the filter in the screen | Error notice with Try again when the service is unreachable; "Show all" when a filter matches nothing | implemented | device (running and unreachable service) |
 | Saved: Manage folders (folder button in the header) | Open the Folders screen | `navigate({ screen: "categories" })` | Toasts for create, rename and delete; delete keeps its confirm step; inline error and reread after a failure | implemented | emulator 2026-12-03 (create, rename, delete with toasts) |
@@ -91,7 +91,7 @@ Checked against the factory's native-feel guidance on 2026-11-15 (revamp, decisi
 | Theme tokens per theme (`solarized-light`, `solarized-dark`, `white`, `black`), applied before the first paint; HN's density and orange kept (decisions 0002, 0034) | implemented; not yet checked on a phone | [theme](../src/theme.css) `[data-theme]` blocks; [themes](../src/ui/themes.ts) `applyStoredTheme` |
 | Screen motion through the SDK `ScreenStack` (decision-0033): screens under the front one stay mounted, so Back shows them at their scroll position; each screen reads its own route and status | implemented; not yet checked on a phone | [app](../src/app.tsx) `ScreenStack`; [screen helpers](../src/screen.ts) `usePageStatus` |
 | Instant taps: rows and links open on the finger's lift; a discussion opened from a list draws the story at once, with the comment skeleton under it (decision-0033) | implemented; not yet checked on a phone | [press](../src/ui/press.ts) `tap`; [known stories](../src/data/known.ts); [item](../src/screens/item.tsx) |
-| Tab bar on tab roots only; no Back arrow; reselect returns to start or scrolls to top | implemented | [app](../src/app.tsx) `isTabRoot`, `choose` |
+| Tab bar on tab roots only; Back on details; reselect returns to start or scrolls to top | implemented | [app](../src/app.tsx) `isTabRoot`, `choose` |
 | Menu corner clear on every screen | implemented | `.screen-head` right padding `--menu-corner` in [theme](../src/theme.css); [frame](../src/ui/frame.tsx) `ScreenHead` |
 | One skeleton per destination, delayed fade, then one opacity breath | implemented; discussion seen on a phone | [skeletons](../src/ui/skeletons.tsx): story list, comment list, discussion, profile, info, results, post form, account, Saved, folders, choices |
 | Content wins over loading; a failed refresh keeps content with "Couldn't refresh" | implemented | [screen helpers](../src/screen.ts) `viewOf` over each feed's data state (`dataOf`, from the feed store's status), `refreshing`; each routed screen |
@@ -105,7 +105,7 @@ Checked against the factory's native-feel guidance on 2026-11-15 (revamp, decisi
 | Website cue on every control that shows the website | implemented | `WebsiteCue` in [story](../src/components/story.tsx) and [item](../src/screens/item.tsx) |
 | Toast region raised above the tab bar | implemented | `.app.has-tabs .toast-region` in [theme](../src/theme.css) |
 | Reduced motion covers `*`, `*::before` and `*::after` | implemented | the `prefers-reduced-motion` block in [theme](../src/theme.css) |
-| Pressed states, 48px targets, no tap flash or text selection on controls | implemented | `.button`, `.icon-button`, `.vote`, `.chip`, `.list button`, `.tab` in [theme](../src/theme.css); the vote arrows keep their drawn size and reach 48×48 through a transparent `::after` |
+| Pressed states, compact metadata targets, no tap flash or text selection on controls | implemented | `.button`, `.icon-button`, `.vote`, `.chip`, `.list button`, `.tab` in [theme](../src/theme.css); the vote arrows keep their drawn size and reach 48×48 through a transparent `::after` |
 
 ## Data
 
@@ -114,12 +114,37 @@ Checked against the factory's native-feel guidance on 2026-11-15 (revamp, decisi
 | `library` service, `/v1/namespaces/hn/bookmarks/{itemId}` | Shared `bookmarks` servelet, local | HN item id as a decimal string | Snapshot `v: 1`, `kind: "hn.story"` | `url` (the discussion), snapshot, `searchText` (title, submitter, host), note (280 characters), folder ids, `savedAtMs`, revision |
 | `library` service, `/v1/namespaces/hn/folders/{id}` | Shared `bookmarks` servelet, local | Random UUID | Store's | Name unique in the namespace, color, count; at most 200; deleting keeps the stories |
 | Local storage `hn:saved-ids:v1` | Applet | Fixed key | 1 | Every saved item id, for Home's Save icons; rewritten on each change |
-| Applet storage `settings`, key `app` | Applet | Fixed key | none | `{ theme: "solarized" \| "white" \| "black", solarized: "auto" \| "light" \| "dark" }`; read field by field over the defaults (decision-0034) |
+| Applet storage `settings`, key `app` | Applet | Fixed key | none | Theme, light/dark/auto preference and reading size. Older records keep their palette and use default size |
+| Local storage `hn.reply.*` | Applet | Owner and parent | none | Draft text and handoff marker |
+| Local storage `hn:saved-labels:v1` | Applet | Story id | 1 | Folder labels learned from the library |
 | Local storage `hn.theme.1` | Applet | Fixed key | 1 | A copy of the theme choice for the first paint; the stored document wins |
 
 The namespace is created with `PUT /v1/namespaces/hn` once per run. Saved, Folders and Save read the folders, counts and every saved id when they first open, again on resume, and after a write. Saved lists pages of 30 from the store; after a change or a return to the app it reads as many rows as it showed again, in pages of up to 100, and a reload that finds nothing changed leaves the list alone. A reload never undoes a save or removal made while it ran. A record whose snapshot the applet cannot read stays in the list as "Saved story in an unsupported format" with Remove, so the rows match the counts. Nothing from the earlier `bookmarks` service is imported (decision-0018). The store's routes and limits are in the servelet repository's `bookmarks/README.md`.
 
 ## Current work and verification
+
+### Compact feed and four themes, 2026-12-16
+
+The Samsung SM-M307F on Android 11 showed six complete stories at revision 29 and eight at revision 30 on the same Top feed. Verified all four palettes through Me → Settings, switched back to Light and opened a discussion from the comment rail. Reading size stays independent. The host owns the system bars and menu. Signed-in row controls and large system type were not tested on this phone.
+
+### Hacker News redesign and Algolia search, 2026-12-15
+
+Problem ID: hn-redesign-search · Spirit animal: 🦊 Fox
+
+The [implementation plan at c58c8cc](https://github.com/nirvana-applets/hacker-news/blob/c58c8cc/.specs/current.md#current-work-and-verification) records the original steps. Decisions 0047 and 0048 supersede the proposed second context and manual first profile tab. The [review](review-hn-redesign-search.md) covers the first implementation. The branch is `feat/hn-redesign-search` from `ac1e024`. Version 0.6.0 is prepared for review only. No release or tag was created.
+
+- Home uses ranked rows and a separate comments column. The + opens the existing Post form. The sliders menu offers refresh and settings. Hold a row to open actions. Swipe left to save or right to upvote an eligible unvoted story.
+- The discussion provides collapse, author and OP labels, focused replies and a next-root control. Reader handles HN text posts and information pages. External articles open under the host website bar. Reply drafts go to HN for final review and submission. A handed-off draft can be cleared or edited after checking HN.
+- Search starts with popular stories. It replaces the results URL after 320 ms of inactivity. Enter completes the query. Prior results stay inert during text changes. The URL carries the query, prefix, type, sorting, period and page. The website supplies counts, elapsed time and pagination. Back follows history. Home returns to the source feed where possible.
+- The applet does not invent Ask excerpts, unread badges or profile counts absent from HN. The native host menu occupies the right corner. A saved label can read Saved until its folder name is known.
+
+#### Verification
+
+Android 17 emulator, developer build 0.6.0, SDK 0.0.3, real websites, signed out. Revision 3 covered Home, Ask, the action sheet, discussion, focused thread, Reader and Back, top search results, live SQLite queries, Comments and Last 24h. Revision 4 covered automatic profile submissions, a pause between words, updating results, numbered page 2, return to Home, custom dates, an empty search, Saved and signed-out Me. Typecheck, 27 existing tests, applet check, build and reproducible bundle verification passed. In-memory checks covered 192 search combinations, inverse controls and reply target guards. The final reply guard checks the visible row rather than a hidden field.
+
+Signed-in votes, moderation, posting, reply submission, all palette and device combinations, and full navigation, scrolling, delivery and idle budgets remain unverified. Each settled search loads the website, which can take several seconds. A missing moderation row requires a manual check. Returning from a reply handoff can land on the parent comment.
+
+### Earlier verification
 
 Themes, 2026-12-10 (decision-0034): implemented, not yet checked on a phone. Solarized (Auto, Light, Dark), White and Black replace the warm-paper sets; Me › Settings chooses one with live swatch cards, the choice is kept in applet storage with a browser copy for the first paint, and the shell accent is `#cb4b16`. The pull indicator's disc has a hairline so it shows on Black. `typecheck`, `check` (no warnings), `build` and 27 tests pass. To check on a phone: a fresh start in Solarized Light and Dark with the phone's mode, live switching, each theme on Top, a discussion, Search, Me, Settings, a toast and a skeleton, cards distinguishable on White and Black, and the choice surviving a force-stop with no flash of Solarized.
 
@@ -201,7 +226,7 @@ Report each step as verified, failed or blocked. Fix a failure in the applet whe
 
 ## Interaction migration, 2026-12-14
 
-The current development source uses the shared React tap and pull bindings. Existing routes and refresh callbacks remain screen-owned. Type checks, existing tests and local builds pass. The release build uses protocol 3 and SDK 0.0.3. See the changelog for phone verification limits.
+The current development source uses the shared React tap and pull bindings. Existing routes and refresh callbacks remain screen-owned. Type checks, existing tests and local builds pass. The release build uses protocol 3 and SDK 0.0.4. See the changelog for phone verification limits.
 
 ## Bounded reads
 

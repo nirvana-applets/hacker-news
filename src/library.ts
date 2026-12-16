@@ -148,12 +148,61 @@ function writeSavedIds(ids: ReadonlySet<string>) {
   try { localStorage.setItem(SAVED_IDS_KEY, JSON.stringify([...ids])); } catch { /* storage unavailable: Home reads the store */ }
 }
 
+// The id index deliberately carries no folder metadata. Learn a story's first folder from
+// bookmark pages and confirmed edits, without starting the servelet for every Home row.
+const LABEL_KEY = "hn:saved-labels:v1";
+type Label = { folderId: string; name: string };
+const labels = new Map<string, Label>();
 const cachedIds = readSavedIds();
+try {
+  const entries = JSON.parse(localStorage.getItem(LABEL_KEY) ?? "[]");
+  if (Array.isArray(entries)) for (const [id, label] of entries) {
+    if (cachedIds?.has(id) && typeof label?.folderId === "string" && typeof label.name === "string") labels.set(id, label);
+  }
+} catch { /* an absent or damaged cache falls back to Saved */ }
+
+function persistLabels() {
+  try { localStorage.setItem(LABEL_KEY, JSON.stringify([...labels])); } catch { /* optional cache */ }
+}
+
+function learnLabels(bookmarks: RawBookmark[]) {
+  let changed = false;
+  for (const { itemId, folderIds } of bookmarks) {
+    const first = state.folders.find(folder => folder.id === folderIds?.[0]);
+    if (first && labels.get(itemId)?.folderId !== first.id) {
+      labels.set(itemId, { folderId: first.id, name: first.name });
+      changed = true;
+    } else if (!first && labels.delete(itemId)) changed = true;
+  }
+  if (changed) {
+    persistLabels();
+    for (const listener of listeners) listener();
+  }
+}
+
+export function useSavedLabel(id: string) {
+  return useSyncExternalStore(subscribe, () => labels.get(id)?.name ?? "Saved");
+}
+
 let state: LibraryState = { status: "idle", error: null, folders: [], counts: { all: 0, unfiled: 0 }, savedIds: cachedIds ?? new Set(), version: 0 };
 const listeners = new Set<() => void>();
 
 function set(change: Partial<LibraryState>, bump = true) {
   if (change.savedIds && change.savedIds !== state.savedIds) writeSavedIds(change.savedIds);
+  if (change.folders || change.savedIds) {
+    const names = change.folders && new Map(change.folders.map(folder => [folder.id, folder.name]));
+    let changed = false;
+    for (const [id, label] of labels) {
+      if ((change.savedIds && !change.savedIds.has(id)) || (names && !names.has(label.folderId))) {
+        labels.delete(id);
+        changed = true;
+      } else if (names && names.get(label.folderId) !== label.name) {
+        labels.set(id, { ...label, name: names.get(label.folderId)! });
+        changed = true;
+      }
+    }
+    if (changed) persistLabels();
+  }
   state = { ...state, ...change, version: bump ? state.version + 1 : state.version };
   for (const listener of listeners) listener();
 }
@@ -287,7 +336,7 @@ export function useSavedCount(): number {
 /** A sentence for a library failure. */
 export function libraryMessage(error: unknown): string {
   if ((error as { code?: string } | null)?.code === "CONFIGURATION_REQUIRED") {
-    return "Saved stories need the bookmark store. Reinstall the applet, or connect it under Service connections in the Hacklet menu.";
+    return "Saved stories need the bookmark store. Reinstall the applet, or connect it under Service connections in the Moksha menu.";
   }
   return serviceMessage(error);
 }
@@ -298,6 +347,7 @@ export function libraryMessage(error: unknown): string {
 export async function getBookmark(itemId: string): Promise<Bookmark | null> {
   const raw = await getRaw(itemId);
   if (!raw) return null;
+  learnLabels([raw]);
   const bookmark = readBookmark(raw);
   if (!bookmark) throw new HackletError("SERVICE_FAILURE", "This saved story has an unsupported format. Its data has been preserved.");
   return bookmark;
@@ -325,6 +375,7 @@ export async function listSaved({ folder = "all", q = "", after = null, limit = 
   if (text) query.set("q", [...text].slice(0, 100).join(""));
   if (after) query.set("after", after);
   const page = await request<{ bookmarks: RawBookmark[]; next: string | null }>(`/bookmarks?${query}`);
+  learnLabels(page.bookmarks);
   // A record this applet cannot read stays in the list, so the rows match the counts.
   return {
     bookmarks: page.bookmarks.map(raw => readBookmark(raw) ?? {
@@ -351,6 +402,7 @@ async function putNew(snapshot: StorySnapshot, options: { folderIds?: string[]; 
       ...(options.savedAtMs !== undefined ? { savedAtMs: options.savedAtMs } : {}),
       revision: null,
     });
+    learnLabels([raw]);
     void reloadFolders();
     return readBookmark(raw) ?? { ...raw, snapshot, folderIds: raw.folderIds ?? [] };
   } catch (error) {
@@ -384,6 +436,7 @@ export async function updateStory(previous: Bookmark, change: { folderIds: strin
       throw reasonOf(again) === "REVISION_CONFLICT" ? changedElsewhere() : again;
     }
   }
+  learnLabels([raw]);
   void reloadFolders();
   return readBookmark(raw) ?? { ...raw, snapshot: sent, folderIds: raw.folderIds ?? [] };
 }

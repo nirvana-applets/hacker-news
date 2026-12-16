@@ -128,7 +128,7 @@ export function SavedScreen() {
   const empty = q
     ? { title: "No results", text: `Nothing saved matches “${q}”${filter === "all" ? "" : " here"}.` }
     : nothingSaved
-      ? { title: "Nothing saved yet", text: "Use the bookmark button on any story to save it here." }
+      ? { title: "Nothing saved yet", text: "Swipe left on a story or hold it and choose Save to folder." }
       : filter === "unfiled"
         ? { title: "No unfiled stories", text: "Every saved story is in a folder." }
         : { title: "No stories in this folder", text: `Nothing is saved in ${folderName ?? "this folder"} yet.` };
