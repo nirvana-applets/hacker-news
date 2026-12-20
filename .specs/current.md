@@ -6,8 +6,8 @@
 - One context, `primary` (start URL `/`). The page module is [src/page/module.ts](../src/page/module.ts) (decisions 0009, 0025 and 0027): its `start` reads each page once and publishes it as feeds ([src/page](../src/page), names in [src/shared/feeds.ts](../src/shared/feeds.ts)), and its commands act through HN's own links and forms; [src/page.ts](../src/page.ts) adds the adapter's DOM readers to it for the tests only. The data layer ([src/data](../src/data)) holds the feeds as stores, the Post draft and the write actions, with no UI framework; the React UI ([src/view/react.tsx](../src/view/react.tsx), the seam in [src/view/renderer.ts](../src/view/renderer.ts)) reads only the data layer and the router. The router uses the route table in [src/routes.ts](../src/routes.ts) and the presentation rule in [src/data/presentation.ts](../src/data/presentation.ts). Post and Me are applet screens over `primary` (decision-0024).
 - Launcher: `shell.icon` [assets/icon.png](../assets/icon.png), Y Combinator's favicon tile, full bleed (decision-0035), and an app drawer entry in the Hacklet APK (decision-0010). Each opening runs in the applet's own window with its own Recents card.
 - Screens: route screens `feed`, `results`, `item`, `user` and `info` (and `post` and `me` for HN's `/submit`, `/r` and `/news?account=1` URLs); overlay screens `post`, `saved`, `me`, `settings`, `reader`, `reply`, `categories` and `save`. Old `search` overlays redirect to results. Service: `library`, used by Saved, Folders (the `categories` screen) and Save, and by Home only when it has no local copy of the saved ids; it runs on the phone as the shared `bookmarks` servelet under the namespace `hn` ([service.json](../service.json), decisions 0018 to 0022).
-- Version 0.6.0. Manifest schema 6, protocol 3, adapter API 1 and Hacklet kit 0.0.4. The [manifest](../applet.json) is the authority for origins and contexts; [src/routes.ts](../src/routes.ts) is the authority for routes. The manifest's `build` section names the UI entry ([src/main.tsx](../src/main.tsx)) and the page module ([src/page/module.ts](../src/page/module.ts)); the bundled manifest leaves it out.
-- Release build 0.6.0 in `published/` uses the Hacklet 0.0.4 SDK and tools.
+- Version 0.6.1. Manifest schema 6, protocol 3, adapter API 1 and Hacklet kit 0.0.5. The [manifest](../applet.json) is the authority for origins and contexts; [src/routes.ts](../src/routes.ts) is the authority for routes. The manifest's `build` section names the UI entry ([src/main.tsx](../src/main.tsx)) and the page module ([src/page/module.ts](../src/page/module.ts)); the bundled manifest leaves it out.
+- Release build 0.6.1 in `published/` uses the Hacklet 0.0.5 SDK and tools.
 
 ## Product scope
 
@@ -263,7 +263,12 @@ Comments reads use the measured list range. The full key order keeps the scrollb
 ## Native migration acceptance
 
 Reference commit `589d188`, release 0.6.1, locked SDK and kit 0.0.5.
-The release and code at this commit take precedence over older build descriptions above.
+The observed 0.6.1 release bundle has SHA-256 `066e7cf8fa4e92a49e72e1f14bf341a2a790d28468a821330d5acfbec6a02625`.
+The locked local build has SHA-256 `347ceb7a9a22ddb211b4f304a9c3561d2d87a86e2c2cdeb718eb43eb590583a2`.
+Only `bundle.compat.builtAt` differed in the parsed JSON. Compare against the shipped bundle
+in the frozen 0.7.2 Dev build at platform commit `75fe925`. Use a clean disposable emulator
+install for each build. Repeat each pending case at parity time, with matching synthetic data
+for private or changing content. The live observations below do not establish visual parity.
 The route, interaction, native feel and data rows below use the preconditions, steps and
 expected results in the corresponding tables at that commit, in their original order.
 L rows exercise lifecycle and accessibility across screens. Capture the same synthetic
