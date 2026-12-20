@@ -267,86 +267,86 @@ The release and code at this commit take precedence over older build description
 The route, interaction, native feel and data rows below use the preconditions, steps and
 expected results in the corresponding tables at that commit, in their original order.
 L rows exercise lifecycle and accessibility across screens. Capture the same synthetic
-input, viewport, theme and font scale for all three runs. Record evidence by ID, with
-a separate result for each flavor. Prior device notes do not count as this baseline.
+input, viewport, theme and font scale for both runs. Record evidence by ID, with
+a separate result for each build. Prior device notes do not count as this baseline.
 Keep account-changing actions on controlled pages. Preserve each ID when adding cases.
 
-| ID | Case | Web reference | Kotlin embedded | Kotlin shared |
-| --- | --- | --- | --- | --- |
-| R01 | search | Pending | Pending | Pending |
-| R02 | account | Pending | Pending | Pending |
-| R03 | home, news | Pending | Pending | Pending |
-| R04 | newest, front, newcomments, ask, show, shownew, asknew, jobs, best, active, from | Pending | Pending | Pending |
-| R05 | submitted, threads, favorites | Pending | Pending | Pending |
-| R06 | hidden, upvoted | Pending | Pending | Pending |
-| R07 | item | Pending | Pending | Pending |
-| R08 | user | Pending | Pending | Pending |
-| R09 | formatdoc, faq, guidelines, lists, leaders | Pending | Pending | Pending |
-| R10 | submit | Pending | Pending | Pending |
-| R11 | submit-result | Pending | Pending | Pending |
-| R12 | Other HN URLs | Pending | Pending | Pending |
-| R13 | Other origins | Pending | Pending | Pending |
-| I01 | Home tab | Pending | Pending | Pending |
-| I02 | Saved and Me tabs | Pending | Pending | Pending |
-| I03 | Search field (Search tab or results) | Pending | Pending | Pending |
-| I04 | Results: eight types, Popularity or Date and six periods including custom dates | Pending | Pending | Pending |
-| I05 | Results: numbered pages and arrows | Pending | Pending | Pending |
-| I06 | Results: story or comment links | Pending | Pending | Pending |
-| I07 | Feed chips (Top, New, Best, Ask, Show, Jobs, Past, Comments) | Pending | Pending | Pending |
-| I08 | Story title, comments, user | Pending | Pending | Pending |
-| I09 | Save (swipe left, long press, or tap the saved label) | Pending | Pending | Pending |
-| I10 | Upvote and unvote (stories and comments, signed in only) | Pending | Pending | Pending |
-| I11 | More (feed) | Pending | Pending | Pending |
-| I12 | Load more comments | Pending | Pending | Pending |
-| I13 | Next page of comments | Pending | Pending | Pending |
-| I14 | Open the other N comments on the website | Pending | Pending | Pending |
-| I15 | Comment `[–]` and `[+n]` toggle | Pending | Pending | Pending |
-| I16 | Same-page comment link | Pending | Pending | Pending |
-| I17 | Reply or add a comment | Pending | Pending | Pending |
-| I18 | Long press, swipe | Pending | Pending | Pending |
-| I19 | Profile Submissions, Comments, Favorites | Pending | Pending | Pending |
-| I20 | Post | Pending | Pending | Pending |
-| I21 | Me: Profile, lists, Guidelines, FAQ | Pending | Pending | Pending |
-| I22 | Me: Settings (signed in or out) | Pending | Pending | Pending |
-| I23 | Me: Sign in (signed out) | Pending | Pending | Pending |
-| I24 | Post: Sign in | Pending | Pending | Pending |
-| I25 | Me: Sign out | Pending | Pending | Pending |
-| I26 | Saved: folder chips with counts (All, Unfiled, each folder), search in the store, the filled bookmark (Edit) | Pending | Pending | Pending |
-| I27 | Saved: Manage folders (folder button in the header) | Pending | Pending | Pending |
-| I28 | Refresh button and pull to refresh (every routed screen; Saved and Categories reread the service) | Pending | Pending | Pending |
-| I29 | Save editor: Save, Save changes, Remove from Saved | Pending | Pending | Pending |
-| U01 | Theme tokens per theme (`solarized-light`, `solarized-dark`, `white`, `black`), applied before the first paint; HN's density and orange kept (decisions 0002, 0034) | Pending | Pending | Pending |
-| U02 | Screen motion through the SDK `ScreenStack` (decision-0033): screens under the front one stay mounted, so Back shows them at their scroll position; each screen reads its own route and status | Pending | Pending | Pending |
-| U03 | Instant taps: rows and links open on the finger's lift; a discussion opened from a list draws the story at once, with the comment skeleton under it (decision-0033) | Pending | Pending | Pending |
-| U04 | Tab bar on tab roots only; Back on details; reselect returns to start or scrolls to top | Pending | Pending | Pending |
-| U05 | Menu corner clear on every screen | Pending | Pending | Pending |
-| U06 | One skeleton per destination, delayed fade, then one opacity breath | Pending | Pending | Pending |
-| U07 | Content wins over loading; a failed refresh keeps content with "Couldn't refresh" | Pending | Pending | Pending |
-| U08 | Stale first: kept data shows at once with the progress bar, never a skeleton; Home's feed and the account are kept on the phone for the next start (decision-0017) | Pending | Pending | Pending |
-| U09 | Empty and "not found" states only after the screen's feeds delivered on a settled page | Pending | Pending | Pending |
-| U10 | Errors with Try again and View website | Pending | Pending | Pending |
-| U11 | Progress bar for work on shown content (after 250 ms) | Pending | Pending | Pending |
-| U12 | Pull to refresh and a labeled Refresh button | Pending | Pending | Pending |
-| U13 | Busy feedback of at least 800 ms and an outcome on every command | Pending | Pending | Pending |
-| U14 | Removals offer Undo | Pending | Pending | Pending |
-| U15 | Website cue on every control that shows the website | Pending | Pending | Pending |
-| U16 | Toast region raised above the tab bar | Pending | Pending | Pending |
-| U17 | Reduced motion covers `*`, `*::before` and `*::after` | Pending | Pending | Pending |
-| U18 | Pressed states, compact metadata targets, no tap flash or text selection on controls | Pending | Pending | Pending |
-| D01 | `library` service, `/v1/namespaces/hn/bookmarks/{itemId}` | Pending | Pending | Pending |
-| D02 | `library` service, `/v1/namespaces/hn/folders/{id}` | Pending | Pending | Pending |
-| D03 | Local storage `hn:saved-ids:v1` | Pending | Pending | Pending |
-| D04 | Applet storage `settings`, key `app` | Pending | Pending | Pending |
-| D05 | Local storage `hn.reply.*` | Pending | Pending | Pending |
-| D06 | Local storage `hn:saved-labels:v1` | Pending | Pending | Pending |
-| D07 | Local storage `hn.theme.1` | Pending | Pending | Pending |
-| L01 | Cold launch and warm restore with scroll anchor | Pending | Pending | Pending |
-| L02 | First-frame palette and system appearance switch | Pending | Pending | Pending |
-| L03 | Layout at narrow width and landscape | Pending | Pending | Pending |
-| L04 | Large text, TalkBack order, motion disabled | Pending | Pending | Pending |
-| L05 | Rotation during search and reply editing | Pending | Pending | Pending |
-| L06 | Offline open and refresh retry | Pending | Pending | Pending |
-| L07 | Account switch during a pending action | Pending | Pending | Pending |
-| L08 | Unknown outcome after process death | Pending | Pending | Pending |
-| L09 | Private cache expiry without a live owner | Pending | Pending | Pending |
-| L10 | Drawer, Recents, website return and shortcuts | Pending | Pending | Pending |
+| ID | Case | Web reference | Kotlin embedded |
+| --- | --- | --- | --- |
+| R01 | search | Pending | Pending |
+| R02 | account | Pending | Pending |
+| R03 | home, news | Pending | Pending |
+| R04 | newest, front, newcomments, ask, show, shownew, asknew, jobs, best, active, from | Pending | Pending |
+| R05 | submitted, threads, favorites | Pending | Pending |
+| R06 | hidden, upvoted | Pending | Pending |
+| R07 | item | Pending | Pending |
+| R08 | user | Pending | Pending |
+| R09 | formatdoc, faq, guidelines, lists, leaders | Pending | Pending |
+| R10 | submit | Pending | Pending |
+| R11 | submit-result | Pending | Pending |
+| R12 | Other HN URLs | Pending | Pending |
+| R13 | Other origins | Pending | Pending |
+| I01 | Home tab | Pending | Pending |
+| I02 | Saved and Me tabs | Pending | Pending |
+| I03 | Search field (Search tab or results) | Pending | Pending |
+| I04 | Results: eight types, Popularity or Date and six periods including custom dates | Pending | Pending |
+| I05 | Results: numbered pages and arrows | Pending | Pending |
+| I06 | Results: story or comment links | Pending | Pending |
+| I07 | Feed chips (Top, New, Best, Ask, Show, Jobs, Past, Comments) | Pending | Pending |
+| I08 | Story title, comments, user | Pending | Pending |
+| I09 | Save (swipe left, long press, or tap the saved label) | Pending | Pending |
+| I10 | Upvote and unvote (stories and comments, signed in only) | Pending | Pending |
+| I11 | More (feed) | Pending | Pending |
+| I12 | Load more comments | Pending | Pending |
+| I13 | Next page of comments | Pending | Pending |
+| I14 | Open the other N comments on the website | Pending | Pending |
+| I15 | Comment `[–]` and `[+n]` toggle | Pending | Pending |
+| I16 | Same-page comment link | Pending | Pending |
+| I17 | Reply or add a comment | Pending | Pending |
+| I18 | Long press, swipe | Pending | Pending |
+| I19 | Profile Submissions, Comments, Favorites | Pending | Pending |
+| I20 | Post | Pending | Pending |
+| I21 | Me: Profile, lists, Guidelines, FAQ | Pending | Pending |
+| I22 | Me: Settings (signed in or out) | Pending | Pending |
+| I23 | Me: Sign in (signed out) | Pending | Pending |
+| I24 | Post: Sign in | Pending | Pending |
+| I25 | Me: Sign out | Pending | Pending |
+| I26 | Saved: folder chips with counts (All, Unfiled, each folder), search in the store, the filled bookmark (Edit) | Pending | Pending |
+| I27 | Saved: Manage folders (folder button in the header) | Pending | Pending |
+| I28 | Refresh button and pull to refresh (every routed screen; Saved and Categories reread the service) | Pending | Pending |
+| I29 | Save editor: Save, Save changes, Remove from Saved | Pending | Pending |
+| U01 | Theme tokens per theme (`solarized-light`, `solarized-dark`, `white`, `black`), applied before the first paint; HN's density and orange kept (decisions 0002, 0034) | Pending | Pending |
+| U02 | Screen motion through the SDK `ScreenStack` (decision-0033): screens under the front one stay mounted, so Back shows them at their scroll position; each screen reads its own route and status | Pending | Pending |
+| U03 | Instant taps: rows and links open on the finger's lift; a discussion opened from a list draws the story at once, with the comment skeleton under it (decision-0033) | Pending | Pending |
+| U04 | Tab bar on tab roots only; Back on details; reselect returns to start or scrolls to top | Pending | Pending |
+| U05 | Menu corner clear on every screen | Pending | Pending |
+| U06 | One skeleton per destination, delayed fade, then one opacity breath | Pending | Pending |
+| U07 | Content wins over loading; a failed refresh keeps content with "Couldn't refresh" | Pending | Pending |
+| U08 | Stale first: kept data shows at once with the progress bar, never a skeleton; Home's feed and the account are kept on the phone for the next start (decision-0017) | Pending | Pending |
+| U09 | Empty and "not found" states only after the screen's feeds delivered on a settled page | Pending | Pending |
+| U10 | Errors with Try again and View website | Pending | Pending |
+| U11 | Progress bar for work on shown content (after 250 ms) | Pending | Pending |
+| U12 | Pull to refresh and a labeled Refresh button | Pending | Pending |
+| U13 | Busy feedback of at least 800 ms and an outcome on every command | Pending | Pending |
+| U14 | Removals offer Undo | Pending | Pending |
+| U15 | Website cue on every control that shows the website | Pending | Pending |
+| U16 | Toast region raised above the tab bar | Pending | Pending |
+| U17 | Reduced motion covers `*`, `*::before` and `*::after` | Pending | Pending |
+| U18 | Pressed states, compact metadata targets, no tap flash or text selection on controls | Pending | Pending |
+| D01 | `library` service, `/v1/namespaces/hn/bookmarks/{itemId}` | Pending | Pending |
+| D02 | `library` service, `/v1/namespaces/hn/folders/{id}` | Pending | Pending |
+| D03 | Local storage `hn:saved-ids:v1` | Pending | Pending |
+| D04 | Applet storage `settings`, key `app` | Pending | Pending |
+| D05 | Local storage `hn.reply.*` | Pending | Pending |
+| D06 | Local storage `hn:saved-labels:v1` | Pending | Pending |
+| D07 | Local storage `hn.theme.1` | Pending | Pending |
+| L01 | Cold launch and warm restore with scroll anchor | Pending | Pending |
+| L02 | First-frame palette and system appearance switch | Pending | Pending |
+| L03 | Layout at narrow width and landscape | Pending | Pending |
+| L04 | Large text, TalkBack order, motion disabled | Pending | Pending |
+| L05 | Rotation during search and reply editing | Pending | Pending |
+| L06 | Offline open and refresh retry | Pending | Pending |
+| L07 | Account switch during a pending action | Pending | Pending |
+| L08 | Unknown outcome after process death | Pending | Pending |
+| L09 | Private cache expiry without a live owner | Pending | Pending |
+| L10 | Drawer, Recents, website return and shortcuts | Pending | Pending |
