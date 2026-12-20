@@ -273,13 +273,13 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 
 | ID | Case | Web reference | Kotlin embedded |
 | --- | --- | --- | --- |
-| R01 | search | Pending | Pending |
+| R01 | search | Live Stories / Popularity / All time results | Pending |
 | R02 | account | Pending | Pending |
-| R03 | home, news | Pending | Pending |
+| R03 | home, news | Top stories opened in Dev | Pending |
 | R04 | newest, front, newcomments, ask, show, shownew, asknew, jobs, best, active, from | Pending | Pending |
 | R05 | submitted, threads, favorites | Pending | Pending |
 | R06 | hidden, upvoted | Pending | Pending |
-| R07 | item | Pending | Pending |
+| R07 | item | Comment rail opened discussion, Back restored Home | Pending |
 | R08 | user | Pending | Pending |
 | R09 | formatdoc, faq, guidelines, lists, leaders | Pending | Pending |
 | R10 | submit | Pending | Pending |
@@ -287,7 +287,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | R12 | Other HN URLs | Pending | Pending |
 | R13 | Other origins | Pending | Pending |
 | I01 | Home tab | Pending | Pending |
-| I02 | Saved and Me tabs | Pending | Pending |
+| I02 | Saved and Me tabs | Empty Saved and signed-out Me opened | Pending |
 | I03 | Search field (Search tab or results) | Pending | Pending |
 | I04 | Results: eight types, Popularity or Date and six periods including custom dates | Pending | Pending |
 | I05 | Results: numbered pages and arrows | Pending | Pending |
@@ -307,7 +307,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | I19 | Profile Submissions, Comments, Favorites | Pending | Pending |
 | I20 | Post | Pending | Pending |
 | I21 | Me: Profile, lists, Guidelines, FAQ | Pending | Pending |
-| I22 | Me: Settings (signed in or out) | Pending | Pending |
+| I22 | Me: Settings (signed in or out) | Four palettes and three sizes listed, Back restored Me | Pending |
 | I23 | Me: Sign in (signed out) | Pending | Pending |
 | I24 | Post: Sign in | Pending | Pending |
 | I25 | Me: Sign out | Pending | Pending |
