@@ -355,3 +355,44 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | L08 | Unknown outcome after process death | Pending | Pending |
 | L09 | Private cache expiry without a live owner | Pending | Pending |
 | L10 | Drawer, Recents, website return and shortcuts | Pending | Pending |
+| I30 | setHidden | Pending | Pending |
+| I31 | setFlagged | Pending | Pending |
+
+### Comparison sources and procedures
+
+Use the frozen release live signed out for R01, R03, R04, R07 to R09, R12, R13,
+I01 to I08, I11 to I16, I19, I21 to I24, I28, U01 to U05, U12, U15 to U18,
+D04, D07, L01 to L04 and L10. Stop at the sign-in page. Use local disposable
+library data for I09, I26, I27, I29, U14, D01 to D03 and D06.
+
+Use controlled DOM fixtures on Android for R02, R05, R06, R10, R11, I10, I17,
+I18, I20, I25, I30, I31, U06 to U11, U13, D05 and L05 to L09. Run the frozen
+web UI and adapter against synthetic pages in a test-only Dev build with exact
+HTTPS request interception, external traffic denied and fake accounts A and B.
+Keep this build separate from the unmodified timing reference. Compare equivalent
+Kotlin runs against the same inputs. Record adapter-only results separately.
+A missing fixture or unreachable path remains a gap. Never infer a live pass.
+
+- I30 and I31. Start with a fresh signed-in synthetic story. Long press, choose
+  Hide or Flag, confirm once and verify the inverse control on a new document.
+  Undo and verify the original control. Repeat with missing evidence and require
+  an uncertain result without replay.
+- L01. Scroll Home to a known row, background and resume. Check the same anchor.
+  Stop the process and reopen, recording the cold start separately.
+- L02. Save each palette, relaunch and toggle system appearance. Check the first
+  frame and that only automatic settings follow the system.
+- L03. Rotate a long discussion at narrow width. Verify readable text and no
+  clipped or overlapping controls.
+- L04. Enlarge text, disable animations and traverse the tabs and first story
+  with TalkBack. Require labels, ordered focus and no motion dependency.
+- L05. Rotate mid-query and mid-draft. Verify retained text and no submission.
+- L06. Disconnect after loading Home. Refresh, reconnect and retry. Check retained
+  content, error feedback and one successful refresh.
+- L07. Delay A's vote, switch to B and release A's response. No A data or success
+  message may reach B.
+- L08. Kill after dispatch but before confirmation. Reopen, inspect the receipt
+  and verify that no second effect occurs.
+- L09. Advance the test clock past 72 hours and withhold live proof. Verify the
+  native cache is empty. Record legacy behavior independently of the new rule.
+- L10. Open through the launcher and shortcut, switch through Recents, reveal
+  the site and return. Check the correct applet, session and Back destination.
