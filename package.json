@@ -8,7 +8,9 @@
     "build": "node \"$MOKSHA_HOME/packages/cli/bin/moksha.mjs\" applet build android",
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --test test/*.test.mjs",
-    "prebuild": "node tools/service.mjs"
+    "prebuild": "node tools/service.mjs",
+    "verify:source": "node \"$MOKSHA_HOME/packages/cli/bin/moksha.mjs\" applet kit verify factory --target kotlin && npm run typecheck && npm test && npm run check",
+    "verify:android": "node tools/verify.mjs"
   },
   "dependencies": {
     "@moksha/page": "file:../../../packages/page",

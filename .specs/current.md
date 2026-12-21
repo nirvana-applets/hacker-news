@@ -1,6 +1,10 @@
 # Current Hacker News specification
 
-## Identity
+## Current application
+
+Build the independent Kotlin project in [android](../android) using [the local verifier](../tools/verify.mjs). The primary context owns the website session. Search has its own lazy context. Saved uses the embedded bookmarks module. The acceptance ledger below compares the 0.6.1 reference with 0.7.0. Use the reference commit to resolve historical source links.
+
+## Reference identity
 
 - Name Hacker News, applet id `hn-bookmarks`, origins `https://news.ycombinator.com` and HN's search site `https://hn.algolia.com`.
 - One context, `primary` (start URL `/`). The page module is [src/page/module.ts](../src/page/module.ts) (decisions 0009, 0025 and 0027): its `start` reads each page once and publishes it as feeds ([src/page](../src/page), names in [src/shared/feeds.ts](../src/shared/feeds.ts)), and its commands act through HN's own links and forms; [src/page.ts](../src/page.ts) adds the adapter's DOM readers to it for the tests only. The data layer ([src/data](../src/data)) holds the feeds as stores, the Post draft and the write actions, with no UI framework; the React UI ([src/view/react.tsx](../src/view/react.tsx), the seam in [src/view/renderer.ts](../src/view/renderer.ts)) reads only the data layer and the router. The router uses the route table in [src/routes.ts](../src/routes.ts) and the presentation rule in [src/data/presentation.ts](../src/data/presentation.ts). Post and Me are applet screens over `primary` (decision-0024).

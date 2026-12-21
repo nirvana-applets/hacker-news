@@ -1,30 +1,31 @@
-# Hacker News applet
+# Hacker News for Android
 
-The `hn-bookmarks` applet: a native Hacker News app with Home, Search, Saved and Me tabs, a + button for posting, and a personal Saved library with folders and notes. The current state is in [.specs/current.md](.specs/current.md), and the history of choices is in [.specs/decisions.md](.specs/decisions.md). Follow [AGENTS.md](AGENTS.md) when changing it.
+The Kotlin applet runs independently with an embedded Moksha runtime. Home and Me use the primary Hacker News context. Search opens a separate context for Algolia when needed. Saved uses a local SQLite database through the bundled bookmarks module. Each installation owns its session and saved data.
 
-## Build
+## Local build
 
-Run these commands from the applet directory with Node 24.15.0.
+Use Node 24.15.0, npm 11.14.1, Go 1.26.2, JDK 17 and the Android and Rust toolchains specified by Moksha. Set ANDROID_HOME. Check out Moksha at the revision in the source workflow, this project in its applets/nirvana-applets/hacker-news directory and the companion repository in applets/servelets at the revision in [the service builder](tools/service.mjs). The companion checkout must be clean. From the Moksha root run
 
 ```sh
+export MOKSHA_HOME="$PWD"
 npm ci
-npm run check
+npm run build:local
+cd applets/nirvana-applets/hacker-news
+npm ci
+npm run verify:source
 npm run build
-npx hacklet applet dev install . --device <serial>
 ```
 
-`dev install` sends the last build; run `build` first. `npm test` runs the page module and route tests.
+The build checks and packages the service, generates the local Kotlin SDK and bindings, and builds the developer APK in android/build/outputs/apk/developer. Do not assemble directly against stale generated files. MOKSHA_SERVELETS_DIR can point to another parent directory containing bookmarks.
 
-## Operator setup
+## Verify an emulator
 
-Saved stories live in the `library` service: the shared `bookmarks` servelet from [nirvana-applets/bookmark-servelet](https://github.com/nirvana-applets/bookmark-servelet), run on the phone under the namespace `hn`. This repository has no servelet code and must have no `servelets/` directory.
+Set ANDROID_SERIAL to an assigned emulator with empty fixture slots. Run
 
-- `build` and `check` look for the servelet in `--servelets`, then `HACKLET_SERVELETS_DIR`, then the nearest ancestor directory named `servelets/`. In a workspace, clone the servelet repository as `applets/servelets`; elsewhere set `HACKLET_SERVELETS_DIR` to its checkout.
-- The build compiles it to WebAssembly and needs Go 1.24 or later on PATH.
-- CI checks out the servelet repository at the commit pinned in the workflows. It is private today, so CI needs it made public or a token with read access.
+```sh
+npm run verify:android -- --suite hn --device "$ANDROID_SERIAL" --application computer.nirvana.moksha.dev
+```
 
-Its data stays in Moksha's private storage on the phone and is deleted when the applet is removed or its data is cleared. There is no port, token or tunnel. The earlier Node backend is under [legacy/](legacy/README.md), kept for history only.
+The fixture uses a separate application ID. Its WebView serves synthetic account and form pages for write tests. No login or real site mutation is required. The source workflow checks the adapter, manifest, kit and tests without access to the private companion checkout. The APK and emulator gate runs locally before release.
 
-## Limits
-
-Home, Post and Me share one Hacker News session, the context `primary`, and its history; Search opens popular stories from [HN Search](https://hn.algolia.com/) in that history. Type to filter by text, choose a content type, sort by popularity or date, and narrow the period. Tap a comment count to open its discussion. Long press a story for sharing, saving and other actions. The Reader displays HN text posts. Outside links, final reply submission, sign-in and unsupported pages use the website in the same context. The service keeps one phone's data; it is not shared between devices.
+The [acceptance ledger](.specs/current.md) tracks remaining comparisons. Historical bundles in published/ are immutable reference material. The old tag and publication automation has been retired. No workflow here signs or publishes a release.
