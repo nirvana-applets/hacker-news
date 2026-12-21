@@ -47,6 +47,16 @@ class Actions(private val reader: Reader) {
         return reader.rows?.singleOrNull { it.text("id") == id }?.optBoolean("canUnhide") == true
     }
 
+    fun verifiedUnhidden(): Boolean {
+        val operation = review ?: return false
+        if (operation.command != "setHidden" || !operation.target.startsWith("unhide:") ||
+            reader.account.isEmpty()) return false
+        val id = operation.target.substringAfter(':')
+        val story = reader.detail?.optJSONObject("head")?.optJSONObject("story") ?: return false
+        return reader.path == "/item?id=$id" && story.text("id") == id &&
+            story.optBoolean("canHide") && !story.optBoolean("canUnhide")
+    }
+
     fun invalidate() {
         generation++
         prepared = ""
@@ -164,7 +174,9 @@ class Actions(private val reader: Reader) {
         else -> when (command) {
             "submit" -> "Posting isn’t confirmed. A redirect can lead to an existing story. Your draft is saved."
             "signOut" -> "Sign-out isn’t confirmed. Check your account before trying again."
-            "setHidden" -> "Check Hidden to verify this story. A missing row alone cannot confirm a change."
+            "setHidden" -> if (review?.target?.startsWith("unhide:") == true)
+                "Check the story to verify Unhide. A missing row alone cannot confirm a change."
+                else "Check Hidden to verify this story. A missing row alone cannot confirm a change."
             else -> "Outcome unknown. Check Hacker News before trying again."
         }
     }
@@ -201,6 +213,7 @@ fun ActionStatus(reader: Reader) {
         Column(Modifier.fillMaxWidth().background(surface).padding(horizontal = 16.dp)) {
             Label(when {
                 actions.busy -> "Checking Hacker News…"
+                actions.verifiedUnhidden() -> "The story now offers Hide. It is no longer hidden."
                 actions.verifiedHidden() -> "This story is in your Hidden list."
                 reader.form?.optBoolean("rejected") == true && actions.review?.command == "submit" ->
                     "Hacker News returned the form. Review the website message."
@@ -210,6 +223,10 @@ fun ActionStatus(reader: Reader) {
                 if (actions.review != null) {
                     if (actions.review?.target?.startsWith("hide:") == true && !actions.verifiedHidden()) {
                         Control("Check Hidden") { reader.open("/hidden?id=" + reader.account) }
+                    }
+                    val target = actions.review?.target.orEmpty()
+                    if (target.startsWith("unhide:") && !actions.verifiedUnhidden()) {
+                        Control("Check story") { reader.item(target.substringAfter(':')) }
                     }
                     Control("Check website") { reader.site() }
                     Control("I’ve reviewed this") { actions.acknowledge() }

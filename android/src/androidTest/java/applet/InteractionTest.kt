@@ -34,7 +34,7 @@ class InteractionTest {
 
     private val forms = """
         <table id="hnmain"><tr><td><a id="me">writer</a>
-        <a id="logout" href="/logout?auth=fake" onclick="event.preventDefault();document.getElementById('me').outerHTML='<span class=pagetop><a href=login>login</a></span>'">logout</a>
+        <a id="logout" href="/logout?auth=fake">logout</a>
         <form action="/r" method="post"><input name="title"><input name="url" type="url">
         <textarea name="text"></textarea></form>
         <table class="fatitem"><tr class="athing" id="123"><td>
@@ -53,6 +53,34 @@ class InteractionTest {
             check(reader.revealComment("2"))
             check(reader.collapsed.keys.toSet() == setOf("3"))
             check(!reader.revealComment("500"))
+        }
+    }
+
+    @Test fun retryAfterStartupFailure() {
+        ActivityScenario.launch(RecoveryActivity::class.java).use { scenario ->
+            val automation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation
+            var tapped = false
+            repeat(150) {
+                if (!tapped) {
+                    fun click(node: android.view.accessibility.AccessibilityNodeInfo?): Boolean {
+                        if (node == null) return false
+                        if (node.text?.contains("Reopen Hacker News") == true ||
+                            node.contentDescription?.contains("Reopen Hacker News") == true) {
+                            var button = node
+                            while (button != null && !button.isClickable) button = button.parent
+                            if (button?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) == true) return true
+                        }
+                        return (0 until node.childCount).any { click(node.getChild(it)) }
+                    }
+                    tapped = click(automation.rootInActiveWindow)
+                } else {
+                    var mounted = false
+                    scenario.onActivity { mounted = browser(it.window.decorView) != null }
+                    if (mounted) return
+                }
+                Thread.sleep(100)
+            }
+            error("Startup retry did not mount the browser, tapped=$tapped")
         }
     }
 
@@ -85,7 +113,7 @@ class InteractionTest {
                 editor.finishWrite()
                 check(editor.value.text("text") == "Latest")
                 val copy = requireNotNull(session.get("drafts", key, Json))
-                check(copy.value.text("text") == "Latest")
+                check(copy.value.text("text") == "Latest") { "Conflict: " + editor.conflict + " failure: " + editor.failure }
                 session.put("drafts", key, copy.value.put("text", "External"), copy.revision, Json)
             }
             scenario.onActivity { editor.edit("text", "Local") }
@@ -136,6 +164,8 @@ class InteractionTest {
                 error("Timed out at $stage")
             }
             val anonymous = java.util.concurrent.atomic.AtomicBoolean(false)
+            val checkStory = java.util.concurrent.atomic.AtomicBoolean(false)
+            val loads = java.util.concurrent.atomic.AtomicInteger()
             lateinit var page: WebView
             waitFor("mount") { activity ->
                 page = browser(activity.window.decorView) ?: return@waitFor false
@@ -146,7 +176,15 @@ class InteractionTest {
                 page.stopLoading()
                 page.webViewClient = object : WebViewClient() {
                     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
-                        if (request.isForMainFrame && request.url.path == "/hidden")
+                        if (request.isForMainFrame && request.url.path == "/logout")
+                            WebResourceResponse("text/html", "UTF-8",
+                                html.replace("""<a id="me" href="user?id=fixture">fixture</a>""", "<a href=login>login</a>").byteInputStream())
+                        else if (request.isForMainFrame && request.url.path == "/r")
+                            WebResourceResponse("text/html", "UTF-8", forms.replace("writer", "other")
+                                .replace("<input name=title>", "<input name=title value=private>").byteInputStream())
+                        else if (request.isForMainFrame && request.url.path == "/item" && checkStory.get())
+                            WebResourceResponse("text/html", "UTF-8", html.replace("<td><table>", "<td><table class=fatitem>").byteInputStream())
+                        else if (request.isForMainFrame && request.url.path == "/hidden")
                             WebResourceResponse("text/html", "UTF-8", html.replace("hide?id=", "unhide?id=")
                                 .replace(">hide</a>", ">unhide</a>").byteInputStream())
                         else if (request.isForMainFrame && request.url.path in listOf("/", "/upvoted"))
@@ -156,7 +194,7 @@ class InteractionTest {
                                 (if (anonymous.get()) forms.replace("<a id=\"me\">writer</a>", "") else forms).byteInputStream())
                         else WebResourceResponse("text/plain", "UTF-8", "".byteInputStream())
                     override fun onPageStarted(view: WebView, address: String, icon: android.graphics.Bitmap?) =
-                        navigation.onPageStarted(view, address, icon)
+                        navigation.onPageStarted(view, address, icon).also { loads.incrementAndGet() }
                 }
                 page.loadUrl("https://news.ycombinator.com/")
             }
@@ -243,6 +281,22 @@ class InteractionTest {
             waitFor("verified hidden") { it.reader.actions.verifiedHidden() && !it.reader.actions.busy }
             scenario.onActivity { it.reader.actions.acknowledge() }
             waitFor("review hide") { !it.reader.actions.busy && it.reader.actions.review == null }
+            scenario.onActivity {
+                val actions = it.reader.actions
+                actions.ask("Unhide", "setHidden", "unhide:123", JSONObject().put("id", "123").put("undo", true))
+                actions.confirm(requireNotNull(actions.decision))
+            }
+            waitFor("unhide removed") { !it.reader.actions.busy }
+            scenario.onActivity {
+                check(it.reader.actions.message.contains("Check the story")) { it.reader.actions.message }
+                check(!it.reader.actions.verifiedUnhidden())
+                checkStory.set(true)
+                it.reader.item("123")
+            }
+            waitFor("story confirms unhide") { !it.reader.actions.busy && it.reader.actions.verifiedUnhidden() }
+            scenario.onActivity { it.reader.actions.acknowledge() }
+            waitFor("acknowledge unhide") { !it.reader.actions.busy && it.reader.actions.review == null }
+            checkStory.set(false)
             scenario.onActivity { it.reader.open("/") }
             waitFor("returned from hidden") { it.reader.account == "fixture" && !it.reader.actions.busy && !it.reader.rows.isNullOrEmpty() }
             scenario.onActivity {
@@ -295,6 +349,21 @@ class InteractionTest {
                 page.evaluateJavascript("const field=document.querySelector('[name=title]');field.value='Edited';field.dispatchEvent(new Event('input',{bubbles:true}))", null)
             }
             waitFor("changed website draft") { it.reader.form?.text("title") == "Edited" }
+            scenario.onActivity { it.reader.open("@post") }
+            val before = loads.get()
+            scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+            scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+            waitFor("resume with form") { it.reader.account == "writer" && !it.reader.actions.busy }
+            check(loads.get() == before)
+            scenario.onActivity { it.reader.open("/submit", false) }
+            waitFor("fresh submit document") {
+                loads.get() > before && it.reader.form?.text("owner") == "writer" &&
+                    it.reader.form?.text("title") == ""
+            }
+            scenario.onActivity { page.loadUrl("https://news.ycombinator.com/r") }
+            waitFor("rejection without field disclosure") {
+                it.reader.form?.optBoolean("rejected") == true && it.reader.form?.has("title") == false
+            }
             prepare("@reply:123", "prepareReply", "reply:123", JSONObject().put("parent", "123").put("text", "Reply"))
             scenario.onActivity {
                 val actions = it.reader.actions

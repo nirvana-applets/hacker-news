@@ -41,6 +41,7 @@ class Draft(private val address: String) {
     private var scope: CoroutineScope? = null
     private var writer: Job? = null
     private var inFlight: String? = null
+    private var interrupted: String? = null
     private var alternative by mutableStateOf<JSONObject?>(null)
     val conflict get() = alternative != null
     val pending get() = ready && (saved != value.toString() || writer?.isActive == true || conflict)
@@ -52,6 +53,7 @@ class Draft(private val address: String) {
     }
 
     fun unbind() {
+        interrupted = inFlight ?: interrupted
         writer?.cancel()
         writer = null
         client = null
@@ -110,10 +112,13 @@ class Draft(private val address: String) {
     private suspend fun reconcile(session: Session) {
         val record = session.get("drafts", address, Json)
         currentCoroutineContext().ensureActive()
-        val stored = record?.value ?: JSONObject().put("title", "").put("url", "").put("text", "")
+        // Storage may reorder object fields. Compare a canonical draft, never raw JSON.
+        val source = record?.value ?: JSONObject()
+        val stored = JSONObject().put("title", source.text("title")).put("url", source.text("url"))
+            .put("text", source.text("text"))
         val encoded = stored.toString()
         revision = record?.revision
-        if (encoded != saved && encoded != value.toString() && encoded != inFlight) {
+        if (encoded != saved && encoded != value.toString() && encoded != inFlight && encoded != interrupted) {
             alternative = stored
             failure = "Another edit was saved. Choose which draft to keep."
         }
@@ -136,6 +141,7 @@ class Draft(private val address: String) {
                         ensureActive()
                         saved = copy.toString()
                         inFlight = null
+                        interrupted = null
                     } catch (e: CancellationException) { throw e }
                     catch (e: Exception) {
                         ensureActive()

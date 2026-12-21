@@ -20,7 +20,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collectLatest
 import org.json.JSONObject
 
-class MainActivity : ComponentActivity() {
+open class MainActivity : ComponentActivity() {
+    protected open val configurationHash: String get() = Bindings.CONFIG
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var session: Session? = null
     private val drafts by lazy { androidx.lifecycle.ViewModelProvider(this)[DraftStore::class.java] }
@@ -60,7 +61,7 @@ class MainActivity : ComponentActivity() {
         })
         scope.launch {
             try {
-                val opened = Session.open(this@MainActivity, Bindings.CONFIG, Bindings.MODULE)
+                val opened = Session.open(this@MainActivity, configurationHash, Bindings.MODULE)
                 session = opened
                 drafts.bind(opened, scope)
                 opened.mount("primary", primary, view, 0xfff8f6f2.toInt()) {
@@ -414,9 +415,10 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
         profile = if (next.substringBefore('?') in listOf("/submitted", "/threads", "/favorites"))
             profiles[next.substringAfter("id=", "").substringBefore('&')] else null
         if (!push && history.isEmpty() && feeds.any { it.path == next }) home = next
+        val leftInfo = route == "/newsfaq.html" || route == "/newsguidelines.html"
         path = next
         options = false
-        read(true)
+        read(true, leftInfo = leftInfo)
     }
 
     fun site(target: String? = null) {
@@ -465,7 +467,7 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
         read(true, retain = route !in listOf("/hidden", "/upvoted") && rows != null)
     }
 
-    private fun read(load: Boolean, retain: Boolean = false) {
+    private fun read(load: Boolean, retain: Boolean = false, leftInfo: Boolean = false) {
         watch?.cancel()
         val key = path
         refreshing = retain
@@ -492,8 +494,13 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
                     return@launch
                 }
                 if (key.startsWith("@") && !searching) {
-                    if (key in listOf("@me", "@post") && account.isEmpty() && !signedOut && !inWebsite &&
-                        !session.loadPath("primary", "/")) failure = "Couldn’t check the current account"
+                    // Only replace documents known to lack a top bar. On resume the
+                    // mounted page can contain an unsaved form or a rejection.
+                    if (load && leftInfo && key in listOf("@me", "@post")) {
+                        delay(350)
+                        if (account.isEmpty() && !signedOut && !inWebsite && path == key &&
+                            !session.loadPath("primary", "/")) failure = "Couldn’t check the current account"
+                    }
                     return@launch
                 }
                 if (searching) {
