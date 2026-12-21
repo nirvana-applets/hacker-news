@@ -221,7 +221,7 @@ private fun ReadingActions(reader: Reader, story: JSONObject, textPost: Boolean)
             context.startActivity(Intent.createChooser(send, null))
         }
         if (reader.reading) Control("View on HN ↗") { reader.site() }
-        else if (textPost) Control("Read") { reader.reading = true }
+        else if (textPost) Control("Read") { reader.openArticle() }
         else if (article.isNotBlank()) Control("Read ↗") { reader.link(context, article) }
     }
 }
@@ -235,7 +235,7 @@ fun PostReader(reader: Reader, settings: Appearance) {
     if (story == null || text == null || text.length() == 0) {
         if (reader.failure.isEmpty()) Label(if (head == null && reader.rows == null) "Loading…"
             else "Post text unavailable. Return to the discussion and refresh the post.", Modifier.padding(16.dp))
-        Control("Back to discussion") { reader.reading = false }
+        Control("Back to discussion") { reader.closeArticle() }
         return
     }
     Column(Modifier.fillMaxSize().background(card)) {
@@ -250,7 +250,7 @@ fun PostReader(reader: Reader, settings: Appearance) {
         }
         Divider()
         Row(Modifier.horizontalScroll(rememberScrollState())) {
-            Control(story.text("comments").ifBlank { "Comments" }) { reader.reading = false }
+            Control(story.text("comments").ifBlank { "Comments" }) { reader.closeArticle() }
             ReadingActions(reader, story, true)
             Control("Text · " + settings.size) {
                 settings.size = when (settings.size) { "Small" -> "Default"; "Default" -> "Large"; else -> "Small" }

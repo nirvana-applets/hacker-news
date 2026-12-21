@@ -54,9 +54,9 @@ class InteractionTest {
             check(reader.collapsed.keys.toSet() == setOf("3"))
             check(!reader.revealComment("500"))
             val original = reader.scroll
-            reader.reading = true
+            reader.openArticle()
             check(reader.back() && !reader.reading && reader.scroll === original)
-            reader.reading = true
+            reader.openArticle()
             reader.articleScroll.dispatchRawDelta(320f)
             val discussion = reader.rows
             reader.detach()
@@ -65,8 +65,13 @@ class InteractionTest {
             val restored = Reader().apply { restore(reader.snapshot()) }
             check(restored.back() && restored.reading && restored.articleScroll.value == 320)
             check(reader.back() && reader.reading && reader.articleScroll.value == 320)
+            reader.closeArticle()
+            check(!reader.reading && reader.scroll === original)
+            reader.openArticle()
+            check(reader.reading && reader.articleScroll.value == 0)
+            reader.articleScroll.dispatchRawDelta(180f)
             reader.rows = discussion
-            check(reader.revealComment("2") && !reader.reading)
+            check(reader.revealComment("2") && !reader.reading && reader.articleScroll.value == 0)
         }
     }
 

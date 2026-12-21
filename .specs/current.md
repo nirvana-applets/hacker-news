@@ -302,7 +302,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | I05 | Results: numbered pages and arrows | Pending | Samsung custom range, Next, scroll to footer, Back restored page one footer, Next reopened page two at the top. Emulator also restored duplicate visits after recreation. |
 | I06 | Results: story or comment links | Pending | Primary website target opened over Search and returned with renewed proof in the emulator fixture. Live comment links pending |
 | I07 | Feed chips (Top, New, Best, Ask, Show, Jobs, Past, Comments) | Pending | Visited all eight chips. Verified public story lists and Comments navigation |
-| I08 | Story title, comments, user | Pending | Emulator verified discussion, profile, Reader and next root. Samsung kept a scrolled Reader after Home and reopen. |
+| I08 | Story title, comments, user | Pending | Emulator verified discussion, profile, Reader and next root. Samsung kept a scrolled Reader after Home and reopen. API 37 fixture checks fresh Read after explicit close and offset reset on a comment jump. |
 | I09 | Save (swipe left, long press, or tap the saved label) | Pending | Left swipe opened Save. Cancel restored the feed. Story actions and saved marker verified |
 | I10 | Upvote and unvote (stories and comments, signed in only) | Pending | Emulator fixture confirmed upvote and kept ineffective unvote uncertain |
 | I11 | More (feed) | Pending | More loaded the next Posts page. Back restored the scrolled list at More |

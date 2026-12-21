@@ -245,9 +245,13 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
     private val profiles = linkedMapOf<String, JSONObject>()
     var profile by mutableStateOf<JSONObject?>(null)
     var reading by mutableStateOf(false)
+        private set
     var articleScroll by mutableStateOf(ScrollState(0))
         private set
     private val readerOffset get() = if (reading && route == "/item") articleScroll.value else -1
+    fun openArticle() = resumeArticle(0)
+    fun closeArticle() = resumeArticle(-1)
+
     private fun resumeArticle(offset: Int) {
         reading = offset >= 0 && route == "/item"
         articleScroll = ScrollState(offset.coerceAtLeast(0))
@@ -446,7 +450,7 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
         if (actions.decision != null) actions.decision = null
         else if (storyMenu != null) storyMenu = null
         else if (options) options = false
-        else if (reading) resumeArticle(-1)
+        else if (reading) closeArticle()
         else if (searching && pages.isNotEmpty()) {
             val previous = pages.removeAt(pages.lastIndex)
             searchPosition = previous.position
@@ -465,7 +469,7 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
             if (history.size == 48) history.removeAt(0)
             history.add(Destination(path, readerOffset))
         }
-        resumeArticle(-1)
+        closeArticle()
         if (next != path) {
             form = null
             collapsed.clear()
@@ -711,7 +715,7 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
         val comments = rows ?: return false
         val target = comments.indexOfFirst { it.text("id") == id }
         if (target == -1) return false
-        reading = false
+        closeArticle()
         var depth = comments[target].optInt("depth")
         collapsed.remove(id)
         for (index in target - 1 downTo 0) {
