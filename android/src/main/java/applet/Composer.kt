@@ -15,7 +15,7 @@ import org.json.JSONObject
 
 @Composable
 fun Composer(reader: Reader) {
-    val post = reader.path == "/submit"
+    val post = reader.path == "/submit" || reader.path == "@post"
     val parent = reader.path.substringAfter(":", "")
     val owner = reader.account
     val target = if (post) "post" else "reply:$parent"
@@ -25,6 +25,12 @@ fun Composer(reader: Reader) {
         if (reader.failure.isNotEmpty()) {
             Label(reader.failure)
             Control("Retry") { reader.open(reader.path, false) }
+            return@Column
+        }
+        if (reader.path == "/submit" && reader.form?.optBoolean("unidentified") == true) {
+            Label("Hacker News doesn’t show the account on this form. Your draft is saved. Check the account and post on the website.")
+            Control("Open Hacker News") { reader.site() }
+            Control("Return to Home") { reader.tab("/") }
             return@Column
         }
         if (owner.isEmpty()) {
@@ -67,6 +73,7 @@ fun Composer(reader: Reader) {
                             if (reader.account != owner) return@collect
                             revision = actions.client.put("drafts", address, value, revision, Json)
                             saved = value.toString()
+                            error = ""
                         } catch (e: CancellationException) { throw e }
                         catch (_: Exception) { error = "Draft not saved. Copy it before leaving." }
                     }
@@ -86,13 +93,23 @@ fun Composer(reader: Reader) {
                     uri.scheme in listOf("https", "http") && uri.host != null && uri.userInfo == null
                 }.getOrDefault(false)
                 if (!validUrl) Label("Enter an http or https URL.", color = accent)
-                if (actions.prepared == target) {
+                val live = reader.form?.takeIf { it.text("owner") == owner }
+                val identical = live != null && title.isNotBlank() && live.text("title") == title &&
+                    live.text("url") == url && live.text("text") == text
+                val occupied = live != null && listOf("title", "url", "text").any { live.text(it).isNotEmpty() }
+                if (reader.path == "@post") {
+                    if (saved == encoded && title.isNotBlank() && validUrl)
+                        Control("Check Hacker News form") { reader.open("/submit", false) }
+                } else if (post && identical || !post && actions.prepared == target) {
                     Label("Review the copy on Hacker News. Your local draft is still here.")
                     Control("Review on Hacker News") { reader.site() }
-                    if (post && actions.preparedDraft == encoded) Control("Submit post") {
+                    if (post && saved == encoded) Control("Submit post") {
                         actions.ask("Submit post", "submit", "submit", JSONObject(encoded))
                     }
-                } else if (saved == encoded && if (post) title.isNotBlank() && validUrl else text.isNotBlank()) {
+                } else if (post && occupied) {
+                    Label("The website has different text. Review it before replacing the form.")
+                    Control("Reload blank form") { reader.open("/submit", false) }
+                } else if (saved == encoded && if (post) live != null && title.isNotBlank() && validUrl else text.isNotBlank()) {
                     Control("Prepare for review") {
                         actions.ask("Copy to Hacker News", if (post) "preparePost" else "prepareReply", target,
                             if (post) JSONObject(encoded) else JSONObject().put("parent", parent).put("text", text))

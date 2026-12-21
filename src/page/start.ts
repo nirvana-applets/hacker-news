@@ -54,6 +54,11 @@ export function start(page: PageRuntime) {
     read(doc);
     if (observer) return;
     const batch = readBatch(() => read(doc));
+    if (doc.location.pathname === "/submit") {
+      const onInput = () => batch.schedule();
+      doc.addEventListener("input", onInput, true);
+      doc.defaultView?.addEventListener("pagehide", () => doc.removeEventListener("input", onInput, true), { once: true });
+    }
     let root: Element | null = null;
     observer = new MutationObserver(() => {
       if (!root?.isConnected || root.id !== "hnmain") connect();

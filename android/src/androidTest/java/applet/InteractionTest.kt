@@ -50,6 +50,7 @@ class InteractionTest {
                 }
                 error("Timed out at $stage")
             }
+            val anonymous = java.util.concurrent.atomic.AtomicBoolean(false)
             lateinit var page: WebView
             waitFor("mount") { activity ->
                 page = browser(activity.window.decorView) ?: return@waitFor false
@@ -60,10 +61,11 @@ class InteractionTest {
                 page.stopLoading()
                 page.webViewClient = object : WebViewClient() {
                     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
-                        if (request.isForMainFrame && request.url.toString() == "https://news.ycombinator.com/")
+                        if (request.isForMainFrame && request.url.path in listOf("/", "/hidden", "/upvoted"))
                             WebResourceResponse("text/html", "UTF-8", html.byteInputStream())
                         else if (request.isForMainFrame && request.url.path in listOf("/submit", "/item"))
-                            WebResourceResponse("text/html", "UTF-8", forms.byteInputStream())
+                            WebResourceResponse("text/html", "UTF-8",
+                                (if (anonymous.get()) forms.replace("<a id=\"me\">writer</a>", "") else forms).byteInputStream())
                         else WebResourceResponse("text/plain", "UTF-8", "".byteInputStream())
                     override fun onPageStarted(view: WebView, address: String, icon: android.graphics.Bitmap?) =
                         navigation.onPageStarted(view, address, icon)
@@ -72,6 +74,31 @@ class InteractionTest {
             }
             waitFor("fixture feed") { it.reader.rows?.firstOrNull()?.text("title") == "Fixture story" }
             waitFor("proof") { it.reader.account == "fixture" && !it.reader.actions.busy }
+            fun review(owner: String) {
+                scenario.onActivity { it.reader.site() }
+                waitFor("website shown") { it.reader.account.isEmpty() }
+                scenario.onActivity { activity ->
+                    fun find(view: View): android.widget.Button? = when (view) {
+                        is android.widget.Button -> view.takeIf { it.text.toString().equals("Return to applet", true) }
+                        is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it)) }
+                        else -> null
+                    }
+                    check(requireNotNull(find(activity.window.decorView)).performClick())
+                }
+                waitFor("restore on return") { it.reader.account == owner && !it.reader.actions.busy }
+            }
+            review("fixture")
+            for (path in listOf("/hidden", "/upvoted")) {
+                scenario.onActivity {
+                    it.reader.open("$path?id=fixture")
+                    check(it.reader.rows == null)
+                }
+                waitFor("private list $path") { it.reader.account == "fixture" && !it.reader.rows.isNullOrEmpty() }
+            }
+            scenario.onActivity { it.reader.open("/hidden?id=other") }
+            waitFor("wrong owner") { it.reader.failure.contains("another account") && it.reader.rows == null }
+            scenario.onActivity { it.reader.open("/") }
+            waitFor("home again") { it.reader.account == "fixture" && !it.reader.actions.busy && !it.reader.rows.isNullOrEmpty() }
             scenario.onActivity {
                 check(it.reader.rows?.firstOrNull()?.optBoolean("voted") == false)
                 val actions = it.reader.actions
@@ -109,7 +136,19 @@ class InteractionTest {
                     check(it.reader.actions.prepared == target) { "$target " + it.reader.actions.message }
                 }
             }
+            anonymous.set(true)
+            scenario.onActivity { it.reader.open("/submit") }
+            waitFor("unidentified form handoff") {
+                it.reader.account.isEmpty() && it.reader.form?.optBoolean("unidentified") == true
+            }
+            anonymous.set(false)
             prepare("/submit", "preparePost", "post", JSONObject().put("title", "Draft").put("url", "").put("text", "Body"))
+            review("writer")
+            waitFor("form after review") { it.reader.form?.text("title") == "Draft" && it.reader.form?.text("text") == "Body" }
+            scenario.onActivity {
+                page.evaluateJavascript("const field=document.querySelector('[name=title]');field.value='Edited';field.dispatchEvent(new Event('input',{bubbles:true}))", null)
+            }
+            waitFor("changed website draft") { it.reader.form?.text("title") == "Edited" }
             prepare("@reply:123", "prepareReply", "reply:123", JSONObject().put("parent", "123").put("text", "Reply"))
         }
     }

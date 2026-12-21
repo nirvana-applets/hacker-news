@@ -17,6 +17,7 @@ import computer.nirvana.moksha.runtime.DebugControls
 import computer.nirvana.moksha.sdk.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collectLatest
 import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
@@ -82,8 +83,12 @@ class MainActivity : ComponentActivity() {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                if (view.parent == null) root.addView(view)
-                reader.failure = "Couldn’t start Hacker News"
+                if (!isDestroyed) {
+                    root.removeAllViews()
+                    root.addView(ComposeView(this@MainActivity).apply {
+                        setContent { Recovery("Startup failed") { recreate() } }
+                    })
+                }
             }
         }
     }
@@ -147,11 +152,12 @@ class Reader {
     fun foreground() = active
     private var guard: java.io.Closeable? = null
     private var epoch = ""
-    private var generation = 0L
+    private var generation by mutableLongStateOf(0L)
     private fun revoke() {
         generation++
         account = ""
         actions.invalidate()
+        form = null
         if (route in listOf("/hidden", "/upvoted")) {
             rows = null
             more = ""
@@ -206,13 +212,44 @@ class Reader {
         library.session = client
         actions.client = client
         guard = client.onSignal { signal ->
+            if (signal is SessionSignal.Website && signal.context == "primary") {
+                inWebsite = signal.visible
+                if (signal.visible) {
+                    accountWatch?.cancel()
+                    revoke()
+                } else {
+                    observeAccount(scope)
+                    if (path == "/submit" || route in listOf("/hidden", "/upvoted")) read(false)
+                }
+            }
             if (signal is SessionSignal.Account && signal.context == "primary") {
                 if (!signal.verified || account.isNotEmpty() && epoch.isNotEmpty() && signal.epoch != epoch) revoke()
                 epoch = signal.epoch
             }
         }
         active = scope
+        if (!inWebsite) observeAccount(scope)
+        read(false)
         scope.launch {
+            snapshotFlow { rows != null }.first { it }
+            try {
+                library.load()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Saved and the editor offer explicit retries. Keep the feed readable.
+            }
+        }
+    }
+
+    private var accountWatch: Job? = null
+    private var inWebsite = false
+    var form by mutableStateOf<JSONObject?>(null)
+        private set
+
+    private fun observeAccount(scope: CoroutineScope) {
+        accountWatch?.cancel()
+        accountWatch = scope.launch {
             val query = Query("primary", "session", emptyMap(), "memory", emptyList(), "memory")
             try {
                 session.observe(query, Bounds(0, 1)) { JSONObject(it) }.use { subscription ->
@@ -253,20 +290,11 @@ class Reader {
                 revoke()
             }
         }
-        read(false)
-        scope.launch {
-            snapshotFlow { rows != null }.first { it }
-            try {
-                library.load()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // Saved and the editor offer explicit retries. Keep the feed readable.
-            }
-        }
     }
 
     fun detach() {
+        accountWatch?.cancel()
+        accountWatch = null
         guard?.close()
         guard = null
         active = null
@@ -294,6 +322,7 @@ class Reader {
             history.add(path)
         }
         if (next != path) {
+            form = null
             collapsed.clear()
             parts = 1
         }
@@ -308,7 +337,9 @@ class Reader {
     fun site(target: String? = null) {
         active?.launch {
             try {
-                if (target == null || session.loadPath("primary", target)) session.showWebsite(if (searching && target == null) "search" else "primary")
+                val context = if (searching && target == null) "search" else "primary"
+                if ((target != null && !session.loadPath("primary", target)) || !session.showWebsite(context))
+                    failure = "Website unavailable"
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { failure = "Website unavailable" }
         }
@@ -347,6 +378,11 @@ class Reader {
                         revoke()
                         if (!session.loadPath("primary", target)) failure = "Couldn’t reach the form"
                     }
+                    if (key == "/submit" && failure.isEmpty()) {
+                        observe("submit_form", key, 1) { records ->
+                            form = records.firstOrNull()?.optJSONObject("value")
+                        }
+                    }
                     return@launch
                 }
                 if (key.startsWith("@") && !searching) return@launch
@@ -374,6 +410,8 @@ class Reader {
                     }
                     return@launch
                 }
+                val restricted = route in listOf("/hidden", "/upvoted")
+                if (restricted && load) revoke()
                 if (load && !session.loadPath("primary", key)) {
                     failure = "This page can’t be opened"
                     return@launch
@@ -407,6 +445,33 @@ class Reader {
                             return@coroutineScope
                         }
                     }
+                    if (restricted) {
+                        val owner = android.net.Uri.parse(key).getQueryParameter("id")
+                        if (owner == null || !validUser(owner)) {
+                            failure = "Invalid account"
+                            return@coroutineScope
+                        }
+                        snapshotFlow { account to generation }.collectLatest { (name, stamp) ->
+                            rows = null
+                            more = ""
+                            if (name == owner) coroutineScope {
+                                fun current() = account == owner && generation == stamp && key == path && !inWebsite
+                                launch {
+                                    observe("list_paging", key, 1) { values ->
+                                        val link = values.firstOrNull()?.optJSONObject("value")?.optJSONObject("more")?.text("url")
+                                        if (current()) more = nextPage(key, link)
+                                    }
+                                }
+                                observe("list_stories", key, 60) {
+                                    if (current()) {
+                                        rows = it
+                                        failure = ""
+                                    }
+                                }
+                            } else if (name.isNotBlank()) failure = "This list belongs to another account."
+                        }
+                        return@coroutineScope
+                    }
                     launch {
                         observe("list_paging", key, 1) { values ->
                             val link = values.firstOrNull()?.optJSONObject("value")?.optJSONObject("more")?.text("url")
@@ -414,16 +479,7 @@ class Reader {
                         }
                     }
                     val feed = if (route in listOf("/newcomments", "/threads")) "list_comments" else "list_stories"
-                    observe(feed, key, 60) {
-                        if (route in listOf("/hidden", "/upvoted") && (account.isBlank() ||
-                            key.substringAfter("id=", "").substringBefore('&') != account)) {
-                            rows = null
-                            failure = "Verify your account and refresh."
-                        } else {
-                            rows = it
-                            failure = ""
-                        }
-                    }
+                    observe(feed, key, 60) { rows = it; failure = "" }
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { failure = "Couldn’t open this feed" }

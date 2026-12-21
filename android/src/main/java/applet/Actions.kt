@@ -20,7 +20,6 @@ class Actions(private val reader: Reader) {
     lateinit var client: Session
     var decision by mutableStateOf<Decision?>(null)
     var prepared by mutableStateOf("")
-    var preparedDraft by mutableStateOf("")
     fun draftKey(owner: String, target: String) = key("$owner/$target")
     var busy by mutableStateOf(false)
     var message by mutableStateOf("")
@@ -31,7 +30,6 @@ class Actions(private val reader: Reader) {
     fun invalidate() {
         generation++
         prepared = ""
-        preparedDraft = ""
         job?.cancel()
         decision = null
         review = null
@@ -113,7 +111,6 @@ class Actions(private val reader: Reader) {
                 if (result.status == "confirmed") {
                     if (choice.command == "preparePost" || choice.command == "prepareReply") {
                         prepared = choice.target
-                        preparedDraft = choice.args.toString()
                         message = "Draft copied. Nothing submitted."
                     }
                     client.markReviewed(operation)

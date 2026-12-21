@@ -42,11 +42,11 @@ fun News(reader: Reader, settings: Appearance) {
                 contentAlignment = Alignment.Center) { Label("Y", size = 18, color = Color.White, weight = FontWeight.Bold) }
             Label(reader.screenTitle(), size = 22, weight = FontWeight.Bold,
                 modifier = Modifier.weight(1f).padding(start = 10.dp).semantics { heading() })
-            if (!reader.path.startsWith("@") && reader.path != "/submit") Control("+", "Post") { reader.open("/submit") }
+            if (!reader.path.startsWith("@") && reader.path != "/submit") Control("+", "Post") { reader.open("@post") }
             if (reader.path != "/submit" && (!reader.path.startsWith("@") || reader.searching)) Control("⋯", "Feed options") { reader.options = true }
         }
         ActionStatus(reader)
-        if (reader.path == "/submit" || reader.path.startsWith("@reply:")) {
+        if (reader.path in listOf("/submit", "@post") || reader.path.startsWith("@reply:")) {
             Composer(reader)
             return@Column
         }

@@ -287,7 +287,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | R03 | home, news | Top stories opened in Dev | Live Top rows in Compose. Direct /news pending |
 | R04 | newest, front, newcomments, ask, show, shownew, asknew, jobs, best, active, from | Pending | Live New rows and refresh passed. Other paths pending |
 | R05 | submitted, threads, favorites | Pending | Pending |
-| R06 | hidden, upvoted | Pending | Pending |
+| R06 | hidden, upvoted | Pending | Both lists displayed for the matching fixture owner and refused the wrong owner |
 | R07 | item | Comment rail opened discussion, Back restored Home | Live large thread scrolled. Back restored Top. Small branch folded and expanded |
 | R08 | user | Pending | Live author profile opened Posts. Back restored discussion |
 | R09 | formatdoc, faq, guidelines, lists, leaders | Pending | Pending |
@@ -314,7 +314,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | I17 | Reply or add a comment | Pending | Reply fields prepared in emulator fixture, review handoff pending |
 | I18 | Long press, swipe | Pending | Pending |
 | I19 | Profile Submissions, Comments, Favorites | Pending | Posts populated. Other tabs pending |
-| I20 | Post | Pending | Fixture post preparation passed. Final submission outcome pending |
+| I20 | Post | Pending | Local preparation, unidentified form handoff, review return and changed fields covered on emulator. Submission outcome pending |
 | I21 | Me: Profile, lists, Guidelines, FAQ | Pending | Pending |
 | I22 | Me: Settings (signed in or out) | Four palettes and three sizes listed, Back restored Me | Settings, Solarized Dark and Large survived restart |
 | I23 | Me: Sign in (signed out) | Pending | Website login and return verified without credentials |
@@ -406,6 +406,8 @@ A missing fixture or unreachable path remains a gap. Never infer a live pass.
 The tables above describe the 0.6.1 behavior to preserve. Build 0.7.0 under android. Start with a bounded list from the primary context and select the feed by path and query. Bind discussions to the item and part key. The search origin needs a separate mounted context. Confirm account proof for private views and invalidate both pending and accepted proof on document replacement. The comparison ledger remains pending until each Android journey is observed.
 
 ### Factory feedback
+
+- Unchanged data after website review left actions locked. The Kotlin stack now documents the Website signal and rechecking proof. Verified with the unchanged fixture and refreshed kit index SHA-256 4e9ce85b0c9652467a6912656f6b4b3bbdabf17bd3f614c7fe87868123fe53ae.
 
 - Native service binding was missing from the starter workflow. After GO-05, the Kotlin app packages the checked module in moksha-services and uses the public session call. Consulted build-servelet, service and distribution. Kit index SHA-256 90a50bbcb2e564601e786d2b2d1ef48bf9f28cc02c70b1416c996dbc0bcca1a1. The embedded module digest matched the local build and records survived a cold launch.
 
