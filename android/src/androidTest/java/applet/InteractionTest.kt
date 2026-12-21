@@ -142,6 +142,12 @@ class InteractionTest {
                 check(reader.path == "/item?id=123")
                 check(reader.back() && reader.searching)
                 check(reader.search == Search("fixture", "comment", "byDate", "pastWeek", 2))
+                val first = reader.scroll
+                reader.searchFor(reader.search.copy(page = 3), true)
+                check(reader.scroll !== first && reader.scroll.firstVisibleItemIndex == 0)
+                check(reader.back() && reader.search.page == 2 && reader.scroll === first)
+                reader.searchFor(reader.search.copy(query = "replacement"))
+                check(reader.scroll !== first)
                 reader.open("/hidden?id=fixture")
                 reader.open("/submit")
                 val restored = Reader().apply { restore(reader.snapshot()) }

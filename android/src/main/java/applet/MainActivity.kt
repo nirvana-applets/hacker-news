@@ -217,7 +217,13 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
 
     fun searchFor(next: Search, push: Boolean = false) {
         if (!searching || next == search) return
-        if (push) pages.add(search) else pages.clear()
+        if (push) {
+            if (pages.size == 24) pages.removeAt(0)
+            pages.add(search)
+        } else {
+            pages.clear()
+            positions.keys.removeAll { it.startsWith("@search:") }
+        }
         search = next
         read(true)
     }
@@ -237,7 +243,9 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
     var parts by mutableIntStateOf(1)
     val collapsed = mutableStateMapOf<String, Boolean>()
     private val positions = linkedMapOf<String, LazyListState>()
-    val scroll get() = positions.getOrPut(path) {
+    // Search pages share the same route. A new query clears the page anchors
+    // so the keys never need to include the search text.
+    val scroll get() = positions.getOrPut(if (searching) "@search:" + search.page else path) {
         if (positions.size >= 24) positions.remove(positions.keys.first())
         LazyListState()
     }

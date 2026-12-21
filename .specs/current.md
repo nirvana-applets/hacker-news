@@ -299,7 +299,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | I02 | Saved and Me tabs | Empty Saved and signed-out Me opened | Signed-out Me and populated Saved verified |
 | I03 | Search field (Search tab or results) | Pending | Typed query settled and retained focus |
 | I04 | Results: eight types, Popularity or Date and six periods including custom dates | Pending | Stories and Comments at Popularity and All time. Remaining filters pending |
-| I05 | Results: numbered pages and arrows | Pending | Pending |
+| I05 | Results: numbered pages and arrows | Pending | Custom period and Next loaded on phone. Fixed shared scroll state. Emulator checked per-page anchors and Back |
 | I06 | Results: story or comment links | Pending | Primary website target opened over Search and returned with renewed proof in the emulator fixture. Live comment links pending |
 | I07 | Feed chips (Top, New, Best, Ask, Show, Jobs, Past, Comments) | Pending | Visited all eight chips. Verified public story lists and Comments navigation |
 | I08 | Story title, comments, user | Pending | Opened discussion and author, then viewed all three profile tabs |
