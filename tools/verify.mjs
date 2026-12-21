@@ -17,6 +17,8 @@ if (!home || !sdk || !serial || !/^emulator-\d+$/.test(serial) || values.device 
 const { runtimeMatrix } = await import(pathToFileURL(resolve(home, 'packages/cli/tools/applet/runtime-matrix.mjs')));
 const modes = runtimeMatrix({ supported: ['embedded', 'shared'],
   purpose: values.release ? 'release' : 'development', runtime: values.runtime });
+if (values.release && !/^[0-9a-f]{64}$/.test(process.env.MOKSHA_RUNTIME_RELEASE_SHA256 ?? ''))
+  throw Error('Set MOKSHA_RUNTIME_RELEASE_SHA256 to 64 lowercase hexadecimal digits without separators');
 const run = (file, args) => execFileSync(file, args, { stdio: 'inherit' });
 const adb = (...args) => execFileSync(resolve(sdk, 'platform-tools/adb'), ['-s', serial, ...args],
   { encoding: 'utf8', timeout: 120000 }).trim();
@@ -30,7 +32,19 @@ run('npm', ['run', 'verify:source']);
 const runtime = modes.length === 2 ? 'all' : modes[0];
 run('npm', ['run', 'build', '--', '--runtime', runtime]);
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
-const checked = hash(readFileSync('android/build/generated/services/moksha-services/library.wasm'));
+function inspect(flavor, id, buildType, artifact) {
+  const checked = hash(readFileSync('android/build/generated/services/moksha-services/library.wasm'));
+  const folder = resolve('android/build/outputs/apk', flavor, buildType);
+  const metadata = JSON.parse(readFileSync(resolve(folder, 'output-metadata.json')));
+  if (metadata.applicationId !== id + (buildType === 'developer' ? '.dev' : '') || metadata.elements.length !== 1 ||
+      metadata.elements[0].versionName !== '0.7.0') throw Error('Unexpected applet identity or version');
+  const apk = resolve(folder, metadata.elements[0].outputFile);
+  const asset = name => execFileSync('unzip', ['-p', apk, 'assets/moksha-services/' + name], { maxBuffer: 32 * 1024 * 1024 });
+  if (hash(asset('library.wasm')) !== checked || asset('library.wasm.sha256').toString() !== checked)
+    throw Error('The APK must include the checked service and its digest');
+  if (artifact && (artifact.apk !== apk || artifact.sha256 !== hash(readFileSync(apk)) ||
+      artifact.applicationId !== id || artifact.buildType !== buildType)) throw Error('Release report and APK differ');
+}
 const tests = [...readFileSync('android/src/androidTest/java/applet/InteractionTest.kt', 'utf8')
   .matchAll(/@Test\s+fun\s+(\w+)\(/g)].map(match => match[1]).sort();
 if (!tests.length) throw Error('No product interaction tests found');
@@ -39,14 +53,7 @@ for (const mode of modes) {
   const flavor = shared ? 'lite' : 'standalone';
   const id = 'app.moksha.a0c2ab77babcbf67947cc' + (shared ? '.lite' : '');
   const fixture = id + '.fixture.dev';
-  const folder = resolve('android/build/outputs/apk', flavor, 'developer');
-  const metadata = JSON.parse(readFileSync(resolve(folder, 'output-metadata.json')));
-  if (metadata.applicationId !== id + '.dev' || metadata.elements.length !== 1 ||
-      metadata.elements[0].versionName !== '0.7.0') throw Error('Unexpected applet identity or version');
-  const apk = resolve(folder, metadata.elements[0].outputFile);
-  const asset = name => execFileSync('unzip', ['-p', apk, 'assets/moksha-services/' + name], { maxBuffer: 32 * 1024 * 1024 });
-  if (hash(asset('library.wasm')) !== checked || asset('library.wasm.sha256').toString() !== checked)
-    throw Error('The APK must include the checked service and its digest');
+  inspect(flavor, id, 'developer');
   requireEmpty(fixture, fixture + '.test', ...(shared ? [service] : []));
   if (shared) {
     const runtimeApk = resolve(home, 'android/runtime-service/build/outputs/apk/developer/runtime-service-developer.apk');
@@ -55,6 +62,7 @@ for (const mode of modes) {
     if (actual !== service || !adb('install', '--no-incremental', '-R', runtimeApk).endsWith('Success'))
       throw Error('Could not install the disposable runtime');
   }
+  let failure;
   try {
     const start = Date.now();
     run(resolve(home, 'android/gradlew'), ['-p', 'android', '--max-workers=2',
@@ -67,9 +75,31 @@ for (const mode of modes) {
     const cases = [...report.matchAll(/<testcase\b[^>]*?\bname="([^"]+)"/g)].map(match => match[1]).sort();
     if (cases.join() !== tests.join() || /<(failure|error|skipped)\b/.test(report)) throw Error('Incomplete fixture run');
     console.log(JSON.stringify({ mode, cases }));
+  } catch (error) {
+    failure = error;
   } finally {
-    if (shared && !adb('uninstall', service).endsWith('Success')) throw Error('Runtime cleanup failed');
+    if (shared) {
+      try {
+        if (!adb('uninstall', service).endsWith('Success')) throw Error('Runtime cleanup failed');
+      } catch (error) {
+        if (failure) throw new AggregateError([failure, error], 'Fixture and cleanup both failed');
+        throw error;
+      }
+    }
   }
+  if (failure) throw failure;
   requireEmpty(fixture, fixture + '.test');
 }
-if (values.release) run('npm', ['run', 'build', '--', '--release']);
+if (values.release) {
+  run('npm', ['run', 'prebuild']);
+  const output = execFileSync(process.execPath, [resolve(home, 'packages/cli/bin/moksha.mjs'),
+    'applet', 'build', 'android', '--release', '--json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
+  const { artifacts } = JSON.parse(output).result;
+  if (artifacts.length !== modes.length) throw Error('Wrong release artifact count');
+  for (const mode of modes) {
+    const artifact = artifacts.find(item => item.runtime === mode);
+    if (!artifact) throw Error('Missing release APK for ' + mode);
+    const lite = mode === 'shared';
+    inspect(lite ? 'lite' : 'standalone', 'app.moksha.a0c2ab77babcbf67947cc' + (lite ? '.lite' : ''), 'release', artifact);
+  }
+}
