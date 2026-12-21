@@ -46,13 +46,13 @@ private fun Reader.link(context: Context, value: String) {
             url.rawPath == "/user" && id.matches(Regex("[A-Za-z0-9_-]{1,64}")) -> user(id)
             url.rawPath in listOf("/newsguidelines.html", "/newsfaq.html", "/formatdoc", "/lists", "/leaders") -> open(url.rawPath)
             url.rawPath in listOf("/vote", "/flag", "/hide", "/fave", "/logout", "/r", "/comment", "/submitlink") ->
-                failure = "Use the corresponding Hacker News action instead."
+                notice = "Use the corresponding Hacker News action instead."
             else -> site(url.rawPath.ifEmpty { "/" } + (url.rawQuery?.let { "?$it" } ?: ""))
         }
     } else {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(value)).addCategory(Intent.CATEGORY_BROWSABLE)
         try { context.startActivity(intent) }
-        catch (_: android.content.ActivityNotFoundException) { failure = "No browser available" }
+        catch (_: android.content.ActivityNotFoundException) { notice = "No browser available" }
     }
 }
 

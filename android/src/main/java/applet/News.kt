@@ -49,6 +49,19 @@ fun News(reader: Reader, settings: Appearance) {
             if (!reader.reading && reader.path != "/submit" && (!reader.path.startsWith("@") || reader.searching)) HeaderAction("Feed options") { reader.options = true }
         }
         ActionStatus(reader)
+        if (reader.accountUnavailable || reader.notice.isNotEmpty()) {
+            FlowRow(Modifier.fillMaxWidth().background(surface).padding(horizontal = 16.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite }) {
+                if (reader.accountUnavailable) {
+                    Label("Couldn’t check your account.")
+                    Control("Retry account") { reader.retryAccount() }
+                }
+                if (reader.notice.isNotEmpty()) {
+                    Label(reader.notice)
+                    Control("Dismiss") { reader.notice = "" }
+                }
+            }
+        }
         if (reader.reading) {
             PostReader(reader, settings)
             return@Column
@@ -112,8 +125,7 @@ fun News(reader: Reader, settings: Appearance) {
                 val rows = displayRows
                 if (reader.failure.isNotEmpty()) item {
                     Column(Modifier.padding(16.dp)) {
-                        val error = if (reader.rows != null) "Couldn’t refresh. " + reader.failure else reader.failure
-                        Label(error, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                        Label(reader.failure, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                         Control("Try again") { reader.refresh() }
                         Control("View website ↗") { reader.site() }
                     }

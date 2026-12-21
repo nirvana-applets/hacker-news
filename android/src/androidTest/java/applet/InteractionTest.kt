@@ -224,6 +224,12 @@ class InteractionTest {
                 val bootstrap = "https://news.ycombinator.com/fixture-start"
                 var started = false
                 page.webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) =
+                        navigation.shouldOverrideUrlLoading(view, request)
+                    override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) =
+                        navigation.onReceivedError(view, request, error)
+                    override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail) =
+                        navigation.onRenderProcessGone(view, detail)
                     override fun onPageFinished(view: WebView, url: String) {
                         if (url == bootstrap && !started) {
                             started = true

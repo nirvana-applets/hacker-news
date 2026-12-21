@@ -277,11 +277,14 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
             refreshing = false
         }
     var more by mutableStateOf("")
+    var notice by mutableStateOf("")
+    var accountUnavailable by mutableStateOf(false)
+        private set
     private var problem by mutableStateOf("")
     var failure: String
         get() = problem
         set(value) {
-            problem = value
+            problem = if (refreshing && value.isNotEmpty()) "Couldn’t refresh. $value" else value
             if (value.isNotEmpty()) refreshing = false
         }
     val chosen get() = feeds.firstOrNull { it.path == path.substringBefore('?') }
@@ -386,12 +389,16 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
 
     private fun observeAccount(scope: CoroutineScope) {
         accountWatch?.cancel()
+        accountUnavailable = false
         accountWatch = scope.launch {
             val query = Query("primary", "session", emptyMap(), "memory", emptyList(), "memory")
             try {
                 session.observe(query, Bounds(0, 1)) { JSONObject(it) }.use { subscription ->
                     subscription.states.collect { state ->
                         signedOut = false
+                        // A failed watch will never produce another account. Close it
+                        // so the next explicit refresh can acquire a new subscription.
+                        if (state is FeedState.Failed) throw state.failure
                         if (state is FeedState.Rows) {
                             val value = state.items.singleOrNull()?.value?.opt("value")
                             signedOut = value == false
@@ -425,9 +432,16 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
+                currentCoroutineContext().ensureActive()
                 revoke()
+                accountUnavailable = true
             }
         }
+    }
+
+    fun retryAccount() {
+        val scope = active ?: return
+        if (!inWebsite && accountUnavailable) observeAccount(scope)
     }
 
     fun close() {
@@ -491,18 +505,18 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
             try {
                 val context = if (searching && target == null) "search" else "primary"
                 if (target != null && !session.loadPath("primary", target)) {
-                    failure = "Website unavailable"
+                    notice = "Website unavailable"
                     return@launch
                 }
                 val fromSearch = searching && context == "primary"
                 if (fromSearch) surface(false)
                 try {
-                    if (!session.showWebsite(context)) failure = "Website unavailable"
+                    if (!session.showWebsite(context)) notice = "Website unavailable"
                 } finally {
                     if (fromSearch && !inWebsite && searching) surface(true)
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { failure = "Website unavailable" }
+            catch (_: Exception) { notice = "Website unavailable" }
         }
     }
 
@@ -536,6 +550,7 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
         private set
 
     fun refresh() {
+        retryAccount()
         if (refreshing) return
         options = false
         read(true, retain = route !in listOf("/hidden", "/upvoted") && rows != null)
@@ -545,6 +560,7 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
         watch?.cancel()
         val key = path
         openingStory = null
+        notice = ""
         refreshing = retain
         if (!retain) {
             // Keep the Reader offset, but reload account-dependent vote controls.

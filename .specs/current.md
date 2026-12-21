@@ -330,10 +330,10 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | U04 | Tab bar on tab roots only; Back on details; reselect returns to start or scrolls to top | Pending | Pending |
 | U05 | Menu corner clear on every screen | Pending | Pending |
 | U06 | One skeleton per destination, delayed fade, then one opacity breath | Pending | Pending |
-| U07 | Content wins over loading; a failed refresh keeps content with "Couldn't refresh" | Pending | Retry now uses refresh so public rows remain visible. Restricted lists still require fresh proof. Visual comparison pending. |
+| U07 | Content wins over loading; a failed refresh keeps content with "Couldn't refresh" | Pending | Refresh retains public content. Browser notices now dismiss independently. Only an active refresh adds a refresh prefix. |
 | U08 | Stale first: kept data shows at once with the progress bar, never a skeleton; Home's feed and the account are kept on the phone for the next start (decision-0017) | Pending | Saved public headlines on offline emulator and phone Back. Only signed-out views qualify for storage |
 | U09 | Empty and "not found" states only after the screen's feeds delivered on a settled page | Pending | Pending |
-| U10 | Errors with Try again and View website | Pending | Fixture startup configuration failure recovered via the accessible Retry control |
+| U10 | Errors with Try again and View website | Pending | Startup retry recovered via the accessibility control. The controlled draft-return flow passed twice with the updated SDK. Terminal account subscription injection remains open. |
 | U11 | Progress bar for work on shown content (after 250 ms) | Pending | Pending |
 | U12 | Pull to refresh and a labeled Refresh button | Pending | Pending |
 | U13 | Busy feedback of at least 800 ms and an outcome on every command | Pending | API 37 fixture checks the 800 ms minimum on Flag and Hide. Automatic receipt recovery skips the delay. Other command durations not individually measured. |
