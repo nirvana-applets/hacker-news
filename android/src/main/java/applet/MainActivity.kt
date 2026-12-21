@@ -241,12 +241,22 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
         read(true)
     }
 
+    val personalScroll = ScrollState(0)
+    var focusSearch by mutableIntStateOf(0)
+        private set
+
     fun tab(destination: String) {
+        if (destination == path && !pushed) {
+            when (destination) {
+                "@search" -> focusSearch++
+                "@me" -> active?.launch { personalScroll.animateScrollTo(0) }
+                else -> active?.launch { scroll.animateScrollToItem(0) }
+            }
+            return
+        }
         history.clear()
         pages.clear()
-        if (destination == home && path == home) {
-            active?.launch { scroll.animateScrollToItem(0) }
-        } else open(destination, false)
+        open(destination, false)
     }
 
     val route get() = path.substringBefore('?')
@@ -277,6 +287,35 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
         private set
     var openingStory by mutableStateOf<JSONObject?>(null)
         private set
+    // Only the seven public story feeds can enter this short-lived preview.
+    // Never retain a personalized order, action flags, forms or private routes.
+    private data class Preview(val saved: Long, val stories: List<JSONObject>)
+    private val recent = mutableMapOf<String, Preview>()
+
+    private fun rememberPublicFeed() {
+        val source = rows ?: return
+        if (previewAge != null || chosen?.path != path || route == "/newcomments") return
+        if (source.isEmpty() || source.any { !it.optBoolean("publicView") }) {
+            recent.remove(path)
+            return
+        }
+        val fields = listOf("id", "title", "domain", "rank", "submitter", "age", "score", "comments")
+        recent[path] = Preview(android.os.SystemClock.elapsedRealtime(), source.take(60).map { row ->
+            JSONObject().apply { for (field in fields) put(field, row.text(field)) }
+        })
+    }
+
+    private fun restorePublicFeed() {
+        val saved = recent[path] ?: return
+        val age = android.os.SystemClock.elapsedRealtime() - saved.saved
+        if (age !in 0L..300_000L || account.isNotEmpty()) {
+            recent.remove(path)
+            return
+        }
+        currentRows = saved.stories
+        previewAge = age
+    }
+
     private var currentRows by mutableStateOf<List<JSONObject>?>(null)
     var rows: List<JSONObject>?
         get() = currentRows
@@ -437,6 +476,8 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
                                 if (stamp == generation) {
                                     if (!verified) revoke()
                                     else if (account != name) {
+                                        recent.clear()
+                                        if (previewAge != null) rows = null
                                         account = name
                                         actions.recover()
                                     }
@@ -470,6 +511,7 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
     }
 
     fun detach() {
+        rememberPublicFeed()
         accountWatch?.cancel()
         accountWatch = null
         active = null
@@ -493,11 +535,13 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
             val previous = history.removeAt(history.lastIndex)
             open(previous.path, false)
             resumeArticle(previous.readerOffset)
-        } else return false
+        } else if (path != home) tab(home)
+        else return false
         return true
     }
 
     fun open(next: String, push: Boolean = true) {
+        if (next != path) rememberPublicFeed()
         if (push) {
             if (history.size == 48) history.removeAt(0)
             history.add(Destination(path, readerOffset))
@@ -558,13 +602,16 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
                         currentCoroutineContext().ensureActive()
                         val current = if (context == "search") searching && key == search.key else key.substringBefore('#') == path
                         if (current) {
-                            if (state.cached && rows != null) return@collect
+                            if (state.cached && (rows != null || account.isNotEmpty())) return@collect
                             update(state.items.map { it.value })
                             if (state.cached) previewAge = state.ageMs
                         }
                     }
                     is FeedState.Failed -> {
-                        if (name == "front_stories" && previewAge != null) rows = null
+                        if (name == "front_stories" && previewAge != null) {
+                            rows = null
+                            restorePublicFeed()
+                        }
                         failure = "Couldn’t read this page"
                     }
                     else -> Unit
@@ -595,6 +642,7 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
             detail = null
             rows = null
             more = ""
+            restorePublicFeed()
         }
         failure = ""
         watch = active?.launch {

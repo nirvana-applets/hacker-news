@@ -177,7 +177,13 @@ fun LibraryScreen(reader: Reader) = key(reader.path) {
                 else if (library.entries.isEmpty() && error.isEmpty()) item { Label("No saved stories here", color = muted) }
                 items(library.entries, key = { it.getString("itemId") }) { record ->
                     val row = remember(record) { runCatching { record.story() }.getOrNull() }
-                    if (row != null) Story(row, reader) else Label("Unsupported bookmark")
+                    if (row != null) {
+                        val assigned = record.folderIds()
+                        val names = library.folders.filter { it.text("id") in assigned }.map { it.text("name") }
+                        Label(names.joinToString(" · ").ifEmpty { "Unfiled" },
+                            Modifier.padding(start = 12.dp, top = 8.dp), 13, muted)
+                        Story(row, reader)
+                    } else Label("Unsupported bookmark")
                     val description = record.text("note")
                     if (description.isNotEmpty()) Label(description, Modifier.padding(12.dp), 14, muted)
                     Divider()

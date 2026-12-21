@@ -295,7 +295,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | R11 | submit-result | Pending | A controlled /r navigation showed rejection without disclosing the other author’s fields. No live POST |
 | R12 | Other HN URLs | Pending | Pending |
 | R13 | Other origins | Pending | Pending |
-| I01 | Home tab | Pending | Pending |
+| I01 | Home tab | Pending | API 37 checked Back from Saved, Search and Me to the selected Ask feed, then normal exit. |
 | I02 | Saved and Me tabs | Empty Saved and signed-out Me opened | Signed-out Me and populated Saved verified |
 | I03 | Search field (Search tab or results) | Pending | Typed query settled and retained focus. Delayed prefix work now checks whether the IME already submitted the query. |
 | I04 | Results: eight types, Popularity or Date and six periods including custom dates | Pending | Stories and Comments at Popularity and All time. Remaining filters pending |
@@ -320,18 +320,18 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | I23 | Me: Sign in (signed out) | Pending | Website login and return verified without credentials |
 | I24 | Post: Sign in | Pending | Login, return and Back to Home verified |
 | I25 | Me: Sign out | Pending | The fixture followed logout to a signed-out page and cleared the account |
-| I26 | Saved: folder chips with counts (All, Unfiled, each folder), search in the store, the filled bookmark (Edit) | Pending | Counts, folder filter and edit verified. Search pending |
+| I26 | Saved: folder chips with counts (All, Unfiled, each folder), search in the store, the filled bookmark (Edit) | Pending | Saved shows folder names or Unfiled. Counts, folder filter and edit verified. Search pending. |
 | I27 | Saved: Manage folders (folder button in the header) | Pending | Pending |
 | I28 | Refresh button and pull to refresh (every routed screen; Saved and Categories reread the service) | Pending | Pull gesture exercised. Samsung Feed options → Refresh returned live rows. Saved and folder refresh still pending. |
 | I29 | Save editor: Save, Save changes, Remove from Saved | Pending | Save, remove and undo with note verified |
 | U01 | Theme tokens per theme (`solarized-light`, `solarized-dark`, `white`, `black`), applied before the first paint; HN's density and orange kept (decisions 0002, 0034) | Pending | Pending |
 | U02 | Screen motion through the SDK `ScreenStack` (decision-0033): screens under the front one stay mounted, so Back shows them at their scroll position; each screen reads its own route and status | Pending | Pending |
 | U03 | Instant taps: rows and links open on the finger's lift; a discussion opened from a list draws the story at once, with the comment skeleton under it (decision-0033) | Pending | Observed title and domain with Loading before discussion delivery on emulator and phone |
-| U04 | Tab bar on tab roots only; Back on details; reselect returns to start or scrolls to top | Pending | Pending |
+| U04 | Tab bar on tab roots only; Back on details; reselect returns to start or scrolls to top | Pending | API 37 fixture checks tab root Back. Visual reselection and keyboard checks pending. |
 | U05 | Menu corner clear on every screen | Pending | Pending |
 | U06 | One skeleton per destination, delayed fade, then one opacity breath | Pending | Pending |
 | U07 | Content wins over loading; a failed refresh keeps content with "Couldn't refresh" | Pending | API 37 checked consecutive refresh errors and a new ordinary read. Only errors from a refresh get the prefix. Browser notices dismiss independently. |
-| U08 | Stale first: kept data shows at once with the progress bar, never a skeleton; Home's feed and the account are kept on the phone for the next start (decision-0017) | Pending | Saved public headlines on offline emulator and phone Back. Only signed-out views qualify for storage |
+| U08 | Stale first: kept data shows at once with the progress bar, never a skeleton; Home's feed and the account are kept on the phone for the next start (decision-0017) | Pending | Emulator checks a public feed preview after leaving a discussion. No private list or action eligibility retained. |
 | U09 | Empty and "not found" states only after the screen's feeds delivered on a settled page | Pending | Pending |
 | U10 | Errors with Try again and View website | Pending | Startup retry recovered via the accessibility control. The controlled draft-return flow passed twice with the updated SDK. Terminal account subscription injection remains open. |
 | U11 | Progress bar for work on shown content (after 250 ms) | Pending | Pending |

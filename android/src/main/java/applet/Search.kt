@@ -9,6 +9,9 @@ import androidx.compose.foundation.text.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import java.time.Instant
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.*
@@ -88,6 +91,11 @@ fun SearchHeader(reader: Reader) {
     var draft by remember { mutableStateOf(request.query) }
     var filter by remember { mutableStateOf("") }
     val focus = LocalFocusManager.current
+    val field = remember { FocusRequester() }
+    val initialFocus = remember { reader.focusSearch }
+    LaunchedEffect(reader.focusSearch) {
+        if (reader.focusSearch != initialFocus) field.requestFocus()
+    }
     LaunchedEffect(draft) {
         if (draft.trim() != reader.search.query) {
             delay(320)
@@ -98,7 +106,7 @@ fun SearchHeader(reader: Reader) {
         }
     }
     Column(Modifier.padding(horizontal = 16.dp)) {
-        Input(draft, "Search Hacker News", Modifier.fillMaxWidth(), submit = {
+        Input(draft, "Search Hacker News", Modifier.fillMaxWidth().focusRequester(field), submit = {
             focus.clearFocus()
             reader.searchFor(request.copy(query = draft.trim(), page = 0, prefix = false))
         }) { draft = it.take(200) }
@@ -112,14 +120,16 @@ fun SearchHeader(reader: Reader) {
         Column(Modifier.background(card, RoundedCornerShape(16.dp)).verticalScroll(rememberScrollState()).padding(16.dp)) {
             Label(filter, size = 18)
             if (filter == "Custom range") {
-                var from by remember { mutableStateOf(LocalDate.now().minusDays(7).toString()) }
-                var to by remember { mutableStateOf(LocalDate.now().toString()) }
+                val zone = ZoneId.systemDefault()
+                val custom = request.period == "custom" && request.end > request.start
+                fun day(seconds: Long) = Instant.ofEpochSecond(seconds).atZone(zone).toLocalDate()
+                var from by remember { mutableStateOf((if (custom) day(request.start) else LocalDate.now().minusDays(7)).toString()) }
+                var to by remember { mutableStateOf((if (custom) day(request.end).minusDays(1) else LocalDate.now()).toString()) }
                 var invalid by remember { mutableStateOf(false) }
                 Input(from, "From (YYYY-MM-DD)") { from = it.take(10) }
                 Input(to, "Through (YYYY-MM-DD)") { to = it.take(10) }
                 if (invalid) Label("Enter a valid date range", color = accent)
                 Control("Apply") {
-                    val zone = ZoneId.systemDefault()
                     val start = runCatching { LocalDate.parse(from).atStartOfDay(zone).toEpochSecond() }.getOrNull()
                     val end = runCatching { LocalDate.parse(to).plusDays(1).atStartOfDay(zone).toEpochSecond() }.getOrNull()
                     invalid = start == null || end == null || start < 0 || end <= start || end > 253402300799L

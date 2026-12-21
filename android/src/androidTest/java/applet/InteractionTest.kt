@@ -80,6 +80,21 @@ class InteractionTest {
             reader.open("/")
             reader.failure = "Initial load"
             check(reader.failure == "Initial load")
+            val tabs = Reader()
+            tabs.open("/ask", false)
+            tabs.rows = listOf(JSONObject().put("id", "51").put("title", "Public")
+                .put("publicView", true).put("canVote", true))
+            tabs.item("51")
+            check(tabs.back() && tabs.path == "/ask" && tabs.previewAge != null)
+            check(tabs.rows?.single()?.text("title") == "Public" && !tabs.rows!!.single().has("canVote"))
+            for (tab in listOf("@saved", "@search", "@me")) {
+                tabs.tab(tab)
+                tabs.tab(tab)
+                check(tabs.back() && tabs.path == "/ask" && !tabs.back())
+            }
+            tabs.rows = listOf(JSONObject().put("id", "52").put("publicView", false))
+            tabs.tab("@me")
+            check(tabs.back() && tabs.rows == null && tabs.previewAge == null)
         }
     }
 

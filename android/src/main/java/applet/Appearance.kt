@@ -81,7 +81,7 @@ private fun Options(labels: List<String>, current: String, choose: (String) -> U
 
 @Composable
 fun Personal(reader: Reader, settings: Appearance) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+    Column(Modifier.fillMaxSize().verticalScroll(if (reader.path == "@me") reader.personalScroll else rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (reader.path == "@settings") {
             Label("Theme", weight = FontWeight.Bold)
