@@ -284,8 +284,8 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | R04 | newest, front, newcomments, ask, show, shownew, asknew, jobs, best, active, from | Pending | Live New rows and refresh passed. Other paths pending |
 | R05 | submitted, threads, favorites | Pending | Pending |
 | R06 | hidden, upvoted | Pending | Pending |
-| R07 | item | Comment rail opened discussion, Back restored Home | Pending |
-| R08 | user | Pending | Pending |
+| R07 | item | Comment rail opened discussion, Back restored Home | Live large thread scrolled. Back restored Top. Small branch folded and expanded |
+| R08 | user | Pending | Live author profile opened Posts. Back restored discussion |
 | R09 | formatdoc, faq, guidelines, lists, leaders | Pending | Pending |
 | R10 | submit | Pending | Pending |
 | R11 | submit-result | Pending | Pending |
@@ -309,7 +309,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | I16 | Same-page comment link | Pending | Pending |
 | I17 | Reply or add a comment | Pending | Pending |
 | I18 | Long press, swipe | Pending | Pending |
-| I19 | Profile Submissions, Comments, Favorites | Pending | Pending |
+| I19 | Profile Submissions, Comments, Favorites | Pending | Posts populated. Other tabs pending |
 | I20 | Post | Pending | Pending |
 | I21 | Me: Profile, lists, Guidelines, FAQ | Pending | Pending |
 | I22 | Me: Settings (signed in or out) | Four palettes and three sizes listed, Back restored Me | Pending |

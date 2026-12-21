@@ -1,6 +1,7 @@
 package applet
 
 import android.os.Bundle
+import androidx.compose.foundation.lazy.LazyListState
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
@@ -22,8 +23,8 @@ class MainActivity : ComponentActivity() {
     private var started = false
     private var foreground: Job? = null
 
-    override fun onCreate(saved: Bundle?) {
-        super.onCreate(saved)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.light(0, 0))
         DebugControls.install(this)
         val root = FrameLayout(this)
@@ -42,6 +43,22 @@ class MainActivity : ComponentActivity() {
                     reader.failure = "Couldn’t read the website"
                 }
                 resumeReader()
+                opened.failure.collect { error ->
+                    if (error != null && !isDestroyed) {
+                        reader.detach()
+                        foreground?.cancel()
+                        root.post {
+                            if (!isDestroyed && session === opened) {
+                                root.removeAllViews()
+                                root.addView(ComposeView(this@MainActivity).apply {
+                                    setContent {
+                                        Recovery(error.code.name) { recreate() }
+                                    }
+                                })
+                            }
+                        }
+                    }
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -98,6 +115,16 @@ class Reader {
     private val history = mutableStateListOf<String>()
     var path by mutableStateOf("/")
         private set
+    val route get() = path.substringBefore('?')
+    var detail by mutableStateOf<JSONObject?>(null)
+    var profile by mutableStateOf<JSONObject?>(null)
+    var parts by mutableIntStateOf(1)
+    val collapsed = mutableStateMapOf<String, Boolean>()
+    private val positions = linkedMapOf<String, LazyListState>()
+    val scroll get() = positions.getOrPut(path) {
+        if (positions.size >= 24) positions.remove(positions.keys.first())
+        LazyListState()
+    }
     var options by mutableStateOf(false)
     var rows by mutableStateOf<List<JSONObject>?>(null)
     var more by mutableStateOf("")
@@ -125,7 +152,16 @@ class Reader {
     }
 
     fun open(next: String, push: Boolean = true) {
-        if (push) history.add(path)
+        if (push) {
+            if (history.size == 48) history.removeAt(0)
+            history.add(path)
+        }
+        if (next != path) {
+            collapsed.clear()
+            parts = 1
+        }
+        if (next.substringBefore('?') !in listOf("/submitted", "/threads", "/favorites") ||
+            next.substringAfter("id=", "").substringBefore('&') != profile?.text("name")) profile = null
         path = next
         options = false
         read(true)
@@ -147,7 +183,7 @@ class Reader {
                 when (state) {
                     is FeedState.Rows -> {
                         currentCoroutineContext().ensureActive()
-                        if (key == path) update(state.items.map { it.value })
+                        if (key.substringBefore('#') == path) update(state.items.map { it.value })
                     }
                     is FeedState.Failed -> failure = "Couldn’t read this page"
                     else -> Unit
@@ -159,6 +195,7 @@ class Reader {
     private fun read(load: Boolean) {
         watch?.cancel()
         val key = path
+        detail = null
         rows = null
         more = ""
         failure = ""
@@ -173,17 +210,75 @@ class Reader {
                         delay(15000)
                         if (rows == null) failure = "Hacker News is taking longer than usual"
                     }
+                    when (route) {
+                        "/item" -> {
+                            discussion(key)
+                            return@coroutineScope
+                        }
+                        "/user" -> {
+                            observe("user_profile", key, 1) { values ->
+                                val user = values.firstOrNull()?.optJSONObject("value")
+                                val name = user?.text("name")
+                                if (name != null && name == key.substringAfter("id=") && validUser(name)) {
+                                    profile = user
+                                    open("/submitted?id=" + name, false)
+                                } else rows = emptyList()
+                            }
+                            return@coroutineScope
+                        }
+                        "/newsguidelines.html", "/newsfaq.html", "/formatdoc", "/lists", "/leaders" -> {
+                            observe("info_page", key, 1) {
+                                detail = it.firstOrNull()?.optJSONObject("value")
+                                rows = emptyList()
+                            }
+                            return@coroutineScope
+                        }
+                    }
                     launch {
                         observe("list_paging", key, 1) { values ->
                             val link = values.firstOrNull()?.optJSONObject("value")?.optJSONObject("more")?.text("url")
                             more = nextPage(key, link)
                         }
                     }
-                    val feed = if (key.substringBefore('?') == "/newcomments") "list_comments" else "list_stories"
+                    val feed = if (route in listOf("/newcomments", "/threads")) "list_comments" else "list_stories"
                     observe(feed, key, 60) { rows = it; failure = "" }
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { failure = "Couldn’t open this feed" }
+        }
+    }
+
+    fun user(name: String) {
+        if (validUser(name)) open("/user?id=" + name)
+    }
+
+    private fun validUser(name: String) = name.matches(Regex("[A-Za-z0-9_-]{1,64}"))
+
+    fun item(id: String) {
+        if (id.matches(Regex("[1-9][0-9]{0,19}"))) open("/item?id=" + id)
+    }
+
+    private suspend fun discussion(key: String) = coroutineScope {
+        launch {
+            observe("item_head", key, 1) { values ->
+                detail = values.firstOrNull()?.optJSONObject("value")
+                more = nextPage(key, detail?.optJSONObject("more")?.text("url"))
+            }
+        }
+        val loaded = mutableMapOf<Int, List<JSONObject>>()
+        var requested = 0
+        snapshotFlow { parts }.collect { count ->
+            while (requested < count.coerceAtMost(12)) {
+                val index = requested++
+                launch {
+                    observe("item_thread", if (index == 0) key else "$key#$index", 200) { comments ->
+                        loaded[index] = comments
+                        rows = (0 until requested).takeWhile { it in loaded }
+                            .flatMap { loaded.getValue(it) }.distinctBy { it.text("id") }
+                        failure = ""
+                    }
+                }
+            }
         }
     }
 

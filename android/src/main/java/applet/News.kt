@@ -16,13 +16,13 @@ import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 
-private val paper = Color(0xfff8f6f2)
-private val card = Color.White
-private val ink = Color(0xff1c1b18)
-private val muted = Color(0xff656159)
-private val surface = Color(0xffefece6)
-private val line = Color(0xffe8e2d7)
-private val accent = Color(0xffc53f05)
+internal val paper = Color(0xfff8f6f2)
+internal val card = Color.White
+internal val ink = Color(0xff1c1b18)
+internal val muted = Color(0xff656159)
+internal val surface = Color(0xffefece6)
+internal val line = Color(0xffe8e2d7)
+internal val accent = Color(0xffc53f05)
 
 @Composable
 fun Label(text: String, modifier: Modifier = Modifier, size: Int = 15, color: Color = ink, weight: FontWeight = FontWeight.Normal) {
@@ -48,7 +48,7 @@ fun News(reader: Reader) {
             if (reader.pushed) Control("‹", "Back") { reader.back() }
             else Box(Modifier.size(30.dp).background(Color(0xffc2410c), RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.Center) { Label("Y", size = 18, color = Color.White, weight = FontWeight.Bold) }
-            Label(reader.chosen?.title ?: "Hacker News", size = 22, weight = FontWeight.Bold,
+            Label(reader.screenTitle(), size = 22, weight = FontWeight.Bold,
                 modifier = Modifier.weight(1f).padding(start = 10.dp).semantics { heading() })
             Control("+", "Post") { reader.site("/submit") }
             Control("⋯", "Feed options") { reader.options = true }
@@ -68,8 +68,17 @@ fun News(reader: Reader) {
         }
         Divider()
         key(reader.path) {
-            LazyColumn(Modifier.weight(1f).fillMaxWidth().background(card)) {
-                val rows = reader.rows
+            val scroll = reader.scroll
+            val displayRows by remember(reader) {
+                derivedStateOf {
+                    reader.rows?.let { visibleThread(it, reader.collapsed) }
+                }
+            }
+            LazyColumn(Modifier.weight(1f).fillMaxWidth().background(card),
+                state = if (reader.rows == null) rememberLazyListState() else scroll) {
+                reader.profile?.let { item { Profile(it, reader) } }
+                reader.detail?.let { item { Detail(it, reader) } }
+                val rows = displayRows
                 if (reader.failure.isNotEmpty()) item {
                     Column(Modifier.padding(16.dp)) {
                         Label(reader.failure)
@@ -77,8 +86,17 @@ fun News(reader: Reader) {
                         Control("View website ↗") { reader.site() }
                     }
                 } else if (rows == null) item { Loading() }
-                else if (rows.isEmpty()) item { Label("Nothing here yet", modifier = Modifier.padding(20.dp)) }
-                else items(rows, key = { it.getString("id") }) { Story(it, reader) }
+                else if (rows.isEmpty()) {
+                    val empty = when (reader.route) {
+                        "/item" -> if (reader.detail?.optJSONObject("head") == null) "No such item" else "No comments yet"
+                        "/user" -> "No such user"
+                        else -> if (reader.detail == null) "Nothing here yet" else ""
+                    }
+                    if (empty.isNotEmpty()) item { Label(empty, modifier = Modifier.padding(20.dp)) }
+                } else items(rows, key = { it.getString("id") }) {
+                    if (it.has("parts")) Comment(it, reader) else Story(it, reader)
+                }
+                if (reader.route == "/item") item { ThreadFooter(reader) }
                 if (reader.more.isNotEmpty()) item { Control("More") { reader.open(reader.more) } }
             }
         }
@@ -93,7 +111,7 @@ fun News(reader: Reader) {
 }
 
 @Composable
-private fun Divider() = Spacer(Modifier.fillMaxWidth().height(1.dp).background(line))
+internal fun Divider() = Spacer(Modifier.fillMaxWidth().height(1.dp).background(line))
 
 @Composable
 private fun Loading() {
@@ -110,21 +128,27 @@ private fun Loading() {
 }
 
 @Composable
-private fun Story(row: JSONObject, reader: Reader) {
+internal fun Story(row: JSONObject, reader: Reader) {
     val id = row.text("id")
-    val open = { if (id.matches(Regex("[0-9]+"))) reader.site("/item?id=" + id) }
+    val open = { reader.item(id) }
     Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = open).height(IntrinsicSize.Min)) {
         Box(Modifier.width(44.dp).padding(top = 10.dp, end = 10.dp), contentAlignment = Alignment.TopEnd) {
             Label(row.text("rank"), size = 13, color = muted)
         }
         Column(Modifier.weight(1f).padding(top = 10.dp, end = 10.dp, bottom = 6.dp)) {
-            val parts = row.optJSONArray("parts")
-            val title = if (parts == null) row.text("title") else
-                (0 until parts.length()).joinToString("") { parts.getJSONObject(it).text("text") }
-            Label(title, size = 15, color = ink, weight = FontWeight.Medium)
-            val facts = listOf("score", "submitter", "author", "age", "domain")
-                .map(row::text).filter(String::isNotBlank).joinToString("  ·  ")
-            Label(facts, size = 13, color = muted, modifier = Modifier.padding(vertical = 8.dp))
+            StoryTitle(row, reader)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(vertical = 7.dp)) {
+                val score = row.text("score").substringBefore(' ')
+                if (score.isNotBlank()) Label("▲ " + score, size = 13, color = muted, weight = FontWeight.Bold)
+                val author = row.text("submitter")
+                if (author.isNotBlank()) Label(author, Modifier.clickable { reader.user(author) }, 13, muted)
+                Label(row.text("age"), size = 13, color = muted)
+                val domain = row.text("domain")
+                if (domain.isNotBlank()) Label(domain, Modifier.clickable {
+                    if (domain.matches(Regex("[a-zA-Z0-9.-]{1,253}"))) reader.open("/from?site=" + domain)
+                }, 13, muted)
+            }
         }
         if (row.text("comments").isNotBlank()) {
             Spacer(Modifier.padding(vertical = 9.dp).fillMaxHeight().width(1.dp).background(line))
@@ -137,4 +161,14 @@ private fun Story(row: JSONObject, reader: Reader) {
         }
     }
     Divider()
+}
+
+@Composable
+fun Recovery(reason: String, retry: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(paper).safeDrawingPadding().padding(20.dp),
+        verticalArrangement = Arrangement.Center) {
+        Label("Connection interrupted", size = 20, weight = FontWeight.Bold)
+        Label("Couldn’t keep the page open ($reason).", color = muted)
+        Control("Reopen Hacker News", action = retry)
+    }
 }

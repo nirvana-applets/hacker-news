@@ -1,0 +1,170 @@
+package applet
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.font.*
+import androidx.compose.ui.unit.*
+import org.json.JSONArray
+import org.json.JSONObject
+
+fun Reader.screenTitle() = chosen?.title ?: when {
+    profile != null || route == "/user" -> "Profile"
+    route == "/item" -> "Discussion"
+    route == "/from" -> path.substringAfter("site=")
+    else -> detail?.text("title") ?: "Hacker News"
+}
+
+private fun Reader.link(context: Context, value: String) {
+    if (value.length > 2048) return
+    val url = runCatching { java.net.URI(value) }.getOrNull() ?: return
+    if (url.scheme !in listOf("https", "http") || url.host == null || url.rawUserInfo != null) return
+    if (url.rawAuthority == "news.ycombinator.com") {
+        val id = url.rawQuery?.substringAfter("id=", "")?.substringBefore('&') ?: ""
+        when (url.rawPath) {
+            "/item" -> item(id)
+            "/user" -> user(id)
+            "/newsguidelines.html", "/newsfaq.html", "/formatdoc", "/lists", "/leaders" -> open(url.rawPath)
+            else -> site()
+        }
+    } else {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https:" + url.rawSchemeSpecificPart +
+            (url.rawFragment?.let { "#" + it } ?: ""))).addCategory(Intent.CATEGORY_BROWSABLE)
+        try { context.startActivity(intent) }
+        catch (_: android.content.ActivityNotFoundException) { failure = "No browser available" }
+    }
+}
+
+@Composable
+fun StoryTitle(row: JSONObject, reader: Reader) {
+    val context = LocalContext.current
+    val url = row.text("articleUrl")
+    Label(row.text("title") + if (url.isEmpty()) "" else " ↗", Modifier.clickable {
+        if (url.isEmpty()) reader.item(row.text("id")) else reader.link(context, url)
+    }, weight = FontWeight.Medium)
+}
+
+@Composable
+private fun Rich(parts: JSONArray?, reader: Reader) {
+    if (parts == null || parts.length() == 0) return
+    val context = LocalContext.current
+    val content = remember(parts, context) {
+        buildAnnotatedString {
+            for (i in 0 until parts.length()) {
+                val part = parts.getJSONObject(i)
+                val url = part.text("href")
+                if (url.isNotEmpty()) pushLink(LinkAnnotation.Clickable(url) { reader.link(context, url) })
+                withStyle(SpanStyle(
+                    color = if (url.isEmpty()) ink else accent,
+                    fontFamily = if (part.optBoolean("code")) FontFamily.Monospace else FontFamily.Default,
+                    fontWeight = if (part.optBoolean("strong")) FontWeight.Bold else FontWeight.Normal,
+                    fontStyle = if (part.optBoolean("em")) FontStyle.Italic else FontStyle.Normal
+                )) { append(part.text("text")) }
+                if (url.isNotEmpty()) pop()
+            }
+        }
+    }
+    SelectionContainer {
+        BasicText(content, Modifier.padding(vertical = 8.dp), style = TextStyle(fontSize = 16.sp, lineHeight = 24.sp))
+    }
+}
+
+internal fun visibleThread(rows: List<JSONObject>, collapsed: Map<String, Boolean>): List<JSONObject> {
+    if (collapsed.isEmpty()) return rows
+    var skipBelow = Int.MAX_VALUE
+    return rows.filter { row ->
+        val depth = row.optInt("depth")
+        if (depth > skipBelow) false else {
+            skipBelow = if (collapsed.containsKey(row.text("id"))) depth else Int.MAX_VALUE
+            true
+        }
+    }
+}
+
+@Composable
+fun Comment(row: JSONObject, reader: Reader) {
+    val author = row.text("author")
+    val depth = row.optInt("depth").coerceIn(0, 7)
+    val id = row.text("id")
+    val rails = listOf(accent, Color(0xff194dff), Color(0xff087e76), Color(0xff99670d))
+    Column(Modifier.fillMaxWidth().padding(start = (16 + depth * 14).dp, end = 16.dp, top = 8.dp)
+        .drawBehind {
+            if (depth > 0) {
+                val x = -10.dp.toPx()
+                drawLine(rails[(depth - 1) % rails.size], Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
+            }
+        }) {
+        if (reader.collapsed.containsKey(id)) {
+            Control("[+] " + author + " · Comment collapsed") { reader.collapsed.remove(id) }
+            return@Column
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Label(author.ifEmpty { "Deleted" }, Modifier.clickable(enabled = author.isNotBlank()) {
+                reader.user(author)
+            }, 14, accent, FontWeight.Bold)
+            Label(row.text("age"), Modifier.clickable { reader.item(row.text("id")) }, 14, muted)
+        }
+        Rich(row.optJSONArray("parts"), reader)
+        Row {
+            if (row.text("parent").isNotBlank()) Control("Parent") { reader.item(row.text("parent")) }
+            Control("Thread") { reader.item(id) }
+            if (reader.route == "/item") Control("Collapse") { reader.collapsed[id] = true }
+            if (row.optBoolean("canReply")) Control("Reply ↗") { reader.site("/item?id=" + row.text("id")) }
+        }
+    }
+    Divider()
+}
+
+@Composable
+fun Profile(user: JSONObject, reader: Reader) {
+    val name = user.text("name")
+    Column(Modifier.fillMaxWidth().background(paper).padding(16.dp)) {
+        Label(name, size = 22, weight = FontWeight.Bold)
+        Label(user.text("karma") + " karma  ·  " + user.text("created"), color = muted)
+        Rich(user.optJSONArray("about"), reader)
+        FlowRow {
+            for ((route, title) in listOf("/submitted" to "Posts", "/threads" to "Comments", "/favorites" to "Favorites")) {
+                Control(if (reader.route == route) "• $title" else title) { reader.open("$route?id=$name", false) }
+            }
+        }
+    }
+}
+
+@Composable
+fun Detail(value: JSONObject, reader: Reader) {
+    val head = value.optJSONObject("head")
+    if (head != null) {
+        head.optJSONObject("story")?.let { Story(it, reader) }
+        head.optJSONObject("comment")?.let { Comment(it, reader) }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Rich(head.optJSONArray("text"), reader)
+            Control(if (head.optBoolean("canComment")) "Add a comment ↗" else "Sign in to comment ↗") {
+                reader.site(if (head.optBoolean("canComment")) null else "/login?goto=" + Uri.encode(reader.path.drop(1)))
+            }
+            Label(value.optInt("total").toString() + " comments", color = muted, weight = FontWeight.Medium)
+            Spacer(Modifier.height(12.dp))
+        }
+        Divider()
+    } else Column(Modifier.padding(16.dp)) { Rich(value.optJSONArray("parts"), reader) }
+}
+
+@Composable
+fun ThreadFooter(reader: Reader) {
+    val detail = reader.detail ?: return
+    if (reader.parts < detail.optInt("parts").coerceAtMost(12)) {
+        Control("Load more comments") { reader.parts++ }
+    } else detail.optJSONObject("rest")?.let { rest ->
+        Control("Open the other " + rest.optInt("count") + " comments on the website ↗") { reader.site() }
+    }
+}
