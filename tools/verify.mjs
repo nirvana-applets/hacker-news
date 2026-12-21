@@ -36,7 +36,7 @@ function inspect(flavor, id, buildType, artifact) {
   const checked = hash(readFileSync('android/build/generated/services/moksha-services/library.wasm'));
   const folder = resolve('android/build/outputs/apk', flavor, buildType);
   const metadata = JSON.parse(readFileSync(resolve(folder, 'output-metadata.json')));
-  if (metadata.applicationId !== id + (buildType === 'developer' ? '.dev' : '') || metadata.elements.length !== 1 ||
+  if (metadata.applicationId !== id + ({ developer: '.dev', fixture: '.fixture.dev', release: '' })[buildType] || metadata.elements.length !== 1 ||
       metadata.elements[0].versionName !== '0.7.0') throw Error('Unexpected applet identity or version');
   const apk = resolve(folder, metadata.elements[0].outputFile);
   const asset = name => execFileSync('unzip', ['-p', apk, 'assets/moksha-services/' + name], { maxBuffer: 32 * 1024 * 1024 });
@@ -68,6 +68,7 @@ for (const mode of modes) {
     const start = Date.now();
     run(resolve(home, 'android/gradlew'), ['-p', 'android', '--max-workers=2',
       'connected' + (shared ? 'Lite' : 'Standalone') + 'FixtureAndroidTest']);
+    inspect(flavor, id, 'fixture');
     const results = 'android/build/outputs/androidTest-results/connected';
     const files = readdirSync(results, { recursive: true }).filter(name => name.endsWith('.xml') &&
       name.includes('TEST-') && statSync(resolve(results, name)).mtimeMs >= start);

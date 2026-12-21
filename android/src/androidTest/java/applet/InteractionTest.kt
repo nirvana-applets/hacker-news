@@ -30,7 +30,7 @@ class InteractionTest {
                 while (android.os.SystemClock.elapsedRealtime() < limit) {
                     val root = ui.rootInActiveWindow
                     if (root?.packageName?.toString() == "computer.nirvana.moksha.runtime.dev" &&
-                        find(root) { it.text?.toString()?.contains(id) == true } != null) {
+                        find(root) { it.text?.toString()?.substringBefore(' ') == id } != null) {
                         val button = find(root) { it.text?.toString().equals("Allow", true) && it.isClickable }
                         if (button?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) {
                             approved = true
@@ -40,12 +40,13 @@ class InteractionTest {
                     Thread.sleep(100)
                 }
                 check(approved) { "Expected consent for the Lite fixture" }
+                var ready = false
                 while (android.os.SystemClock.elapsedRealtime() < limit) {
-                    var ready = false
                     scenario.onActivity { ready = it.hasWindowFocus() }
                     if (ready) break
                     Thread.sleep(100)
                 }
+                check(ready) { "Fixture did not regain focus after consent" }
                 instrumentation.waitForIdleSync()
             }
         }
@@ -201,6 +202,13 @@ class InteractionTest {
                 if (!visible) android.os.SystemClock.sleep(50)
             }
             check(visible) { "Profile link did not resume the stopped reader" }
+            val profileRoutes = setOf("/user?id=sample", "/submitted?id=sample")
+            scenario.onActivity {
+                it.reader.open("/submit")
+                check(it.reader.back() && it.reader.path in profileRoutes)
+            }
+            scenario.recreate()
+            scenario.onActivity { check(it.reader.path in profileRoutes) }
         }
     }
 

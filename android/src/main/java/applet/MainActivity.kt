@@ -785,6 +785,9 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
                             failure = "Couldn’t check the current account"
                             return@launch
                         }
+                    }
+                    if (load && key in listOf("@me", "@post") && account.isEmpty() && !signedOut) {
+                        // Restart the fallback on re-entry if navigating away cancelled it.
                         // A quiet page may never send a second update after a failed proof.
                         // Replace only the account subscription, never reload a form or retry a write.
                         delay(2500)
