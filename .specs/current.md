@@ -396,3 +396,13 @@ A missing fixture or unreachable path remains a gap. Never infer a live pass.
   native cache is empty. Record legacy behavior independently of the new rule.
 - L10. Open through the launcher and shortcut, switch through Recents, reveal
   the site and return. Check the correct applet, session and Back destination.
+
+## Kotlin migration in progress
+
+The tables above describe the 0.6.1 behavior to preserve. Build 0.7.0 under android. Start with a bounded list from the primary context and select the feed by path and query. Bind discussions to the item and part key. The search origin needs a separate mounted context. Confirm account proof for private views and invalidate both pending and accepted proof on document replacement. The comparison ledger remains pending until each Android journey is observed.
+
+### Factory feedback
+
+- The clean Kotlin starter built, but screen navigation alone could not open another website path. The native SDK now exposes loadPath for validated same-origin reads. Keep approved routes in this project.
+- The embedded bridge lost keyed feeds and assumed every snapshot contained a list. DATA-04 describes feedKey and single-value rows after the bridge change.
+- Consulted the kit entry, safety, applet entry, Kotlin, create-applet, adapt-website, discovery, adapter, navigation and data. Keep the page module as the sole source for extraction and command guards.

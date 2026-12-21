@@ -307,3 +307,7 @@ Load comment bodies around the measured viewport while keeping the ordered comme
 ## decision-0049 · Compact rows and four palettes
 
 2026-12-16, user request and inspection on an Android phone. Revision 29 showed six complete stories. Use the phone's Roboto Medium for story titles, reduce the title size and combine metadata where it fits. Keep the larger reading scale separate. Replace Paper and White with Light and Dimmed, keep Solarized's modes and make Lights out backgrounds black. Preserve existing white, black and solarized storage keys. Map an earlier Paper choice to Light or Dimmed according to its resolved appearance. Supersedes the palette and story type in 0039.
+
+## decision-0050 · Embedded Kotlin applet
+
+2026-12-21. Move the foreground to Compose in a standalone Android app. Keep the website readers and command guards in TypeScript so they run in the document that owns the controls. The hosted release at 589d188 remains the comparison source. The old 0.0.5 kit targets a different protocol. Use the local 0.8.0 Kotlin Factory kit, index SHA-256 61f323a87328d2e0c6e7b1c174e5afa97fbadb6cee5d8354e10fce60d509d512. The index contains the per-file digests.
