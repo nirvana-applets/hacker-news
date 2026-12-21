@@ -311,7 +311,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | I14 | Open the other N comments on the website | Pending | Website handoff implemented. Signed-out readers open the thread without an exact offset. Live check pending. |
 | I15 | Comment `[–]` and `[+n]` toggle | Pending | Collapse hid nested comments. Reopening exposed the author link |
 | I16 | Same-page comment link | Pending | Emulator test expanded linked ancestors while preserving an unrelated collapsed root |
-| I17 | Reply or add a comment | Pending | Reply fields prepared in emulator fixture, review handoff pending |
+| I17 | Reply or add a comment | Pending | Reply fields prepared in emulator fixture, review handoff pending Added parent context, formatting, form reveal and explicit clipboard fallback. Emulator checks cover selection boundaries and changed text after preparation. Manual handoff still needs visual verification. |
 | I18 | Long press, swipe | Pending | Pending |
 | I19 | Profile Submissions, Comments, Favorites | Pending | Posts populated. Other tabs pending |
 | I20 | Post | Pending | Local preparation, unidentified form handoff, review return and changed fields covered on emulator. Submission outcome pending Signed-out users can draft locally with a title count and guidelines. The account-switch fixture verified separate guest storage and no pending submission. |

@@ -42,6 +42,15 @@ class InteractionTest {
         </td></tr></table>
     """.trimIndent()
 
+    @Test fun formatSelectedReply() {
+        val selected = androidx.compose.ui.text.input.TextFieldValue("a word",
+            androidx.compose.ui.text.TextRange(6, 2))
+        val changed = formatDraft(selected, "*", "*")
+        check(changed.text == "a *word*" && changed.selection == androidx.compose.ui.text.TextRange(3, 7))
+        val full = androidx.compose.ui.text.input.TextFieldValue("a".repeat(10000))
+        check(formatDraft(full, "https://") == full)
+    }
+
     @Test fun nativeListLinksStayOnHackerNews() {
         fun route(link: String) = nativeList(java.net.URI(link))
         check(route("https://news.ycombinator.com/news") == "/")
@@ -431,6 +440,10 @@ class InteractionTest {
                 }
                 waitFor("prepare $target") { !it.reader.actions.busy }
                 scenario.onActivity {
+                    if (command == "prepareReply") {
+                        check(it.reader.actions.matchesReply(target, args.getString("text")))
+                        check(!it.reader.actions.matchesReply(target, "Changed draft"))
+                    }
                     check(it.reader.actions.prepared == target) { "$target " + it.reader.actions.message }
                 }
             }

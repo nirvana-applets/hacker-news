@@ -558,7 +558,7 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
         profile = if (next.substringBefore('?') in listOf("/submitted", "/threads", "/favorites"))
             profiles[next.substringAfter("id=", "").substringBefore('&')] else null
         if (!push && history.isEmpty() && feeds.any { it.path == next }) home = next
-        val leftInfo = route == "/newsfaq.html" || route == "/newsguidelines.html"
+        val leftInfo = route in listOf("/newsfaq.html", "/newsguidelines.html", "/formatdoc")
         path = next
         options = false
         read(true, leftInfo = leftInfo)
@@ -567,6 +567,10 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
     fun fullComment(id: String) {
         if (!id.matches(Regex("[1-9][0-9]{0,19}"))) return
         revealOnSite("showComment", JSONObject().put("id", id), "/item?id=$id")
+    }
+
+    fun showCommentForm() {
+        if (path.startsWith("@reply:")) revealOnSite("showCommentForm", JSONObject(), null)
     }
 
     fun showRest(after: String) {
@@ -632,7 +636,12 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
                 when (state) {
                     is FeedState.Rows -> {
                         currentCoroutineContext().ensureActive()
-                        val current = if (context == "search") searching && key == search.key else key.substringBefore('#') == path
+                        val current = when {
+                            context == "search" -> searching && key == search.key
+                            name == "item_head" && path.startsWith("@reply:") ->
+                                key == "/item?id=" + path.substringAfter(':')
+                            else -> key.substringBefore('#') == path
+                        }
                         if (current) {
                             if (state.cached && (rows != null || account.isNotEmpty())) return@collect
                             update(state.items.map { it.value })
@@ -686,7 +695,11 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
                         revoke()
                         if (!session.loadPath("primary", target)) failure = "Couldn’t reach the form"
                     }
-                    if (key == "/submit" && failure.isEmpty()) {
+                    if (key.startsWith("@reply:") && failure.isEmpty()) {
+                        observe("item_head", target, 1) { records ->
+                            detail = records.firstOrNull()?.optJSONObject("value")
+                        }
+                    } else if (key == "/submit" && failure.isEmpty()) {
                         observe("submit_form", key, 1) { records ->
                             form = records.firstOrNull()?.optJSONObject("value")
                         }

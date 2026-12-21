@@ -21,6 +21,8 @@ class Actions(private val reader: Reader) {
     lateinit var client: Session
     var decision by mutableStateOf<Decision?>(null)
     var prepared by mutableStateOf("")
+    private var preparedDigest = ""
+    fun matchesReply(target: String, text: String) = prepared == target && preparedDigest == key(text)
     fun draftKey(owner: String, target: String) = key("$owner/$target")
     var busy by mutableStateOf(false)
     var message by mutableStateOf("")
@@ -151,6 +153,7 @@ class Actions(private val reader: Reader) {
                 if (result.status in listOf("rejected", "cancelled") && operation == logout) logout = null
                 if (result.status == "confirmed") {
                     if (choice.command == "preparePost" || choice.command == "prepareReply") {
+                        preparedDigest = key(choice.args.text("text"))
                         prepared = choice.target
                         message = "Draft copied. Nothing submitted."
                     }

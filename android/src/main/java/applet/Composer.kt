@@ -9,6 +9,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
 import org.json.JSONObject
@@ -79,10 +81,9 @@ fun Composer(reader: Reader) {
                     Label("${title.trim().length} of 80", color = muted)
                     Input(url, "URL", Modifier.fillMaxWidth()) { editor.edit("url", it.take(2048)) }
                 }
+                if (!post) ReplyContext(reader.detail?.optJSONObject("head"), parent)
                 Label(if (post) "Text" else "Reply")
-                BasicTextField(text, { editor.edit("text", it.take(10000)) }, Modifier.fillMaxWidth().heightIn(min = 160.dp)
-                    .background(surface).padding(12.dp).semantics { contentDescription = "Draft text" },
-                    textStyle = TextStyle(color = ink, fontSize = 16.sp), cursorBrush = SolidColor(accent))
+                DraftBody(text, !post) { editor.edit("text", it) }
                 if (post) Label("Leave the URL blank to ask a question. With a URL, the text becomes the first comment.", color = muted)
                 if (saved == encoded) Label("Draft saved", color = muted)
                 val validUrl = url.isBlank() || runCatching {
@@ -100,9 +101,11 @@ fun Composer(reader: Reader) {
                 } else if (post && live == null) {
                     if (saved == encoded && title.isNotBlank() && validUrl)
                         Control("Check Hacker News form") { reader.open("/submit", false) }
-                } else if (post && identical || !post && actions.prepared == target) {
+                } else if (post && identical || !post && actions.matchesReply(target, text)) {
                     Label("Review the copy on Hacker News. Your local draft is still here.")
-                    Control("Review on Hacker News") { reader.site() }
+                    Control("Review on Hacker News") {
+                        if (post) reader.site() else reader.showCommentForm()
+                    }
                     if (post && saved == encoded) Control("Submit post") {
                         actions.ask("Submit post", "submit", "submit", JSONObject(encoded))
                     }
@@ -121,6 +124,22 @@ fun Composer(reader: Reader) {
                             if (post) JSONObject(encoded) else JSONObject().put("parent", parent).put("text", text))
                     }
                 }
+                if (!post && text.isNotBlank() && !actions.busy &&
+                    actions.review?.target == target && actions.review?.command == "prepareReply") {
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    Label("Check the account and the form before pasting. Copying puts your draft on the device clipboard.")
+                    Control("Copy and open on Hacker News") {
+                        if (reader.account == owner && reader.path == "@reply:$parent") {
+                            val clip = android.content.ClipData.newPlainText("Reply", text)
+                            clip.description.extras = android.os.PersistableBundle().apply {
+                                putBoolean("android.content.extra.IS_SENSITIVE", true)
+                            }
+                            context.getSystemService(android.content.ClipboardManager::class.java)
+                                ?.setPrimaryClip(clip)
+                            reader.site()
+                        }
+                    }
+                }
                 if (post) Control("Read the guidelines") { reader.open("/newsguidelines.html") }
                 Control("Formatting help") { reader.open("/formatdoc") }
                 Control("Open website") { reader.site() }
@@ -136,4 +155,55 @@ fun Composer(reader: Reader) {
             }
         }
     }
+}
+
+@Composable
+private fun ReplyContext(head: JSONObject?, parent: String) {
+    val comment = head?.optJSONObject("comment")?.takeIf { it.text("id") == parent }
+    val story = head?.optJSONObject("story")?.takeIf { it.text("id") == parent }
+        ?: comment?.optJSONObject("onStory")
+    story?.text("title")?.takeIf { it.isNotBlank() }?.let { Label(it, color = muted) }
+    if (comment != null) {
+        Label("Replying to " + comment.text("author"), color = accent)
+        val parts = comment.optJSONArray("parts") ?: return
+        val quote = buildString {
+            for (i in 0 until parts.length()) {
+                append(parts.optJSONObject(i)?.text("text").orEmpty())
+                if (length > 320) break
+            }
+        }
+        Label(if (quote.length > 320 || comment.optBoolean("tooLong")) quote.take(320) + "…" else quote,
+            Modifier.fillMaxWidth().background(surface).padding(12.dp), color = muted)
+    }
+}
+
+internal fun formatDraft(value: TextFieldValue, prefix: String, suffix: String = ""): TextFieldValue {
+    val start = value.selection.min
+    val end = value.selection.max
+    if (value.text.length + prefix.length + suffix.length > 10000) return value
+    val next = value.text.substring(0, start) + prefix + value.text.substring(start, end) +
+        suffix + value.text.substring(end)
+    return TextFieldValue(next, TextRange(start + prefix.length, end + prefix.length))
+}
+
+@Composable
+private fun DraftBody(text: String, reply: Boolean, onEdit: (String) -> Unit) {
+    var field by remember { mutableStateOf(TextFieldValue(text)) }
+    val current = if (field.text == text) field else TextFieldValue(text)
+    fun update(next: TextFieldValue) {
+        if (next.text.length > 10000) return
+        field = next
+        if (next.text != text) onEdit(next.text)
+    }
+    if (reply) {
+        FlowRow {
+            Control("Italic") { update(formatDraft(current, "*", "*")) }
+            Control("Code") { update(formatDraft(current, "\n\n  ")) }
+            Control("Link") { update(formatDraft(current, "https://")) }
+            Control("Paragraph") { update(formatDraft(current, "\n\n")) }
+        }
+    }
+    BasicTextField(current, ::update, Modifier.fillMaxWidth().heightIn(min = 160.dp)
+        .background(surface).padding(12.dp).semantics { contentDescription = "Draft text" },
+        textStyle = TextStyle(color = ink, fontSize = 16.sp), cursorBrush = SolidColor(accent))
 }
