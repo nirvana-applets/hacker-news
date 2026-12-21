@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@moksha/page": "file:../../../packages/page",
-    "@moksha/web": "file:../../../packages/web",
+    "@moksha/core": "file:../../../packages/core",
     "@moksha/contracts": "file:../../../contracts"
   },
   "devDependencies": {

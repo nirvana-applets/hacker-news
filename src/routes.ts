@@ -1,5 +1,10 @@
 import type { UrlGuard } from "@moksha/page";
-import type { RouterRoute } from "@moksha/web/router";
+import type { Route } from "@moksha/contracts";
+
+type RouterRoute = Route & {
+  ready: { reader: string };
+  requiresAccount?: boolean;
+};
 
 const HN = { reader: "ready.hn" };
 /** An item or profile: HN's layout, or HN's bare "No such item." or "No such user." answer. */
