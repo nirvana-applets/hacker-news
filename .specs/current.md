@@ -290,7 +290,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | R06 | hidden, upvoted | Pending | Both lists displayed for the matching fixture owner and refused the wrong owner |
 | R07 | item | Comment rail opened discussion, Back restored Home | Live large thread scrolled. Back restored Top. Small branch folded and expanded |
 | R08 | user | Pending | Live author profile opened Posts. Back restored discussion |
-| R09 | formatdoc, faq, guidelines, lists, leaders | Pending | Pending |
+| R09 | formatdoc, faq, guidelines, lists, leaders | Pending | Live Guidelines and FAQ displayed. Other information routes pending |
 | R10 | submit | Pending | Pending |
 | R11 | submit-result | Pending | Pending |
 | R12 | Other HN URLs | Pending | Pending |
@@ -301,28 +301,28 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | I04 | Results: eight types, Popularity or Date and six periods including custom dates | Pending | Stories and Comments at Popularity and All time. Remaining filters pending |
 | I05 | Results: numbered pages and arrows | Pending | Pending |
 | I06 | Results: story or comment links | Pending | Pending |
-| I07 | Feed chips (Top, New, Best, Ask, Show, Jobs, Past, Comments) | Pending | Pending |
+| I07 | Feed chips (Top, New, Best, Ask, Show, Jobs, Past, Comments) | Pending | Visited all eight chips. Verified public story lists and Comments navigation |
 | I08 | Story title, comments, user | Pending | Pending |
-| I09 | Save (swipe left, long press, or tap the saved label) | Pending | Story actions and saved marker verified. Swipe pending |
+| I09 | Save (swipe left, long press, or tap the saved label) | Pending | Left swipe opened Save. Cancel restored the feed. Story actions and saved marker verified |
 | I10 | Upvote and unvote (stories and comments, signed in only) | Pending | Emulator fixture confirmed upvote and kept ineffective unvote uncertain |
 | I11 | More (feed) | Pending | Pending |
 | I12 | Load more comments | Pending | Pending |
 | I13 | Next page of comments | Pending | Pending |
 | I14 | Open the other N comments on the website | Pending | Pending |
 | I15 | Comment `[–]` and `[+n]` toggle | Pending | Pending |
-| I16 | Same-page comment link | Pending | Pending |
+| I16 | Same-page comment link | Pending | Emulator test expanded linked ancestors while preserving an unrelated collapsed root |
 | I17 | Reply or add a comment | Pending | Reply fields prepared in emulator fixture, review handoff pending |
 | I18 | Long press, swipe | Pending | Pending |
 | I19 | Profile Submissions, Comments, Favorites | Pending | Posts populated. Other tabs pending |
 | I20 | Post | Pending | Local preparation, unidentified form handoff, review return and changed fields covered on emulator. Submission outcome pending |
-| I21 | Me: Profile, lists, Guidelines, FAQ | Pending | Pending |
+| I21 | Me: Profile, lists, Guidelines, FAQ | Pending | Read live Guidelines and FAQ, Back returned to Me. Account lists covered separately |
 | I22 | Me: Settings (signed in or out) | Four palettes and three sizes listed, Back restored Me | Settings, Solarized Dark and Large survived restart |
 | I23 | Me: Sign in (signed out) | Pending | Website login and return verified without credentials |
 | I24 | Post: Sign in | Pending | Login, return and Back to Home verified |
 | I25 | Me: Sign out | Pending | Pending |
 | I26 | Saved: folder chips with counts (All, Unfiled, each folder), search in the store, the filled bookmark (Edit) | Pending | Counts, folder filter and edit verified. Search pending |
 | I27 | Saved: Manage folders (folder button in the header) | Pending | Pending |
-| I28 | Refresh button and pull to refresh (every routed screen; Saved and Categories reread the service) | Pending | Pending |
+| I28 | Refresh button and pull to refresh (every routed screen; Saved and Categories reread the service) | Pending | Pull gesture exercised. Exact reload, offline behavior and Saved refresh pending |
 | I29 | Save editor: Save, Save changes, Remove from Saved | Pending | Save, remove and undo with note verified |
 | U01 | Theme tokens per theme (`solarized-light`, `solarized-dark`, `white`, `black`), applied before the first paint; HN's density and orange kept (decisions 0002, 0034) | Pending | Pending |
 | U02 | Screen motion through the SDK `ScreenStack` (decision-0033): screens under the front one stay mounted, so Back shows them at their scroll position; each screen reads its own route and status | Pending | Pending |

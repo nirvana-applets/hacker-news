@@ -39,6 +39,20 @@ class InteractionTest {
         </td></tr></table>
     """.trimIndent()
 
+    @Test fun revealOnlyAncestorsOfLinkedComment() {
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val reader = Reader()
+            reader.item("12")
+            reader.rows = listOf(0, 1, 2, 0, 1).mapIndexed { id, depth ->
+                JSONObject().put("id", id.toString()).put("depth", depth)
+            }
+            reader.collapsed.putAll(mapOf("0" to true, "1" to true, "3" to true))
+            check(reader.revealComment("2"))
+            check(reader.collapsed.keys.toSet() == setOf("3"))
+            check(!reader.revealComment("500"))
+        }
+    }
+
     @Test fun restoreNavigationWithoutAccountOrForm() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity {

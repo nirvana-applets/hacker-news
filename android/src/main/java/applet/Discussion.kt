@@ -41,6 +41,7 @@ private fun Reader.link(context: Context, value: String) {
     if (url.rawAuthority == "news.ycombinator.com" && url.scheme == "https") {
         val id = Uri.parse(value).getQueryParameter("id").orEmpty()
         when {
+            url.rawPath == "/item" && revealComment(url.rawFragment ?: id) -> return
             url.rawPath == "/item" && id.matches(Regex("[1-9][0-9]{0,19}")) -> item(id)
             url.rawPath == "/user" && id.matches(Regex("[A-Za-z0-9_-]{1,64}")) -> user(id)
             url.rawPath in listOf("/newsguidelines.html", "/newsfaq.html", "/formatdoc", "/lists", "/leaders") -> open(url.rawPath)
@@ -59,7 +60,7 @@ private fun Reader.link(context: Context, value: String) {
 fun StoryTitle(row: JSONObject, reader: Reader) {
     val context = LocalContext.current
     val url = row.text("articleUrl")
-    Label(row.text("title") + if (url.isEmpty()) "" else " ↗", Modifier.clickable {
+    Label(row.text("title"), Modifier.clickable {
         if (url.isEmpty()) reader.item(row.text("id")) else reader.link(context, url)
     }, weight = FontWeight.Medium)
 }
@@ -125,12 +126,17 @@ fun Comment(row: JSONObject, reader: Reader) {
             Label(author.ifEmpty { "Deleted" }, Modifier.clickable(enabled = author.isNotBlank()) {
                 reader.user(author)
             }, 14, accent, FontWeight.Bold)
-            Label(row.text("age"), Modifier.clickable { reader.item(row.text("id")) }, 14, muted)
+            if (author.isNotEmpty() && author == reader.detail?.optJSONObject("head")?.optJSONObject("story")?.text("submitter"))
+                Label("OP", size = 13, color = accent, weight = FontWeight.Bold)
+            Label(compactAge(row.text("age")), Modifier.clickable { reader.item(row.text("id")) }, 14, muted)
         }
         Rich(row.optJSONArray("parts"), reader)
         FlowRow {
             Vote(row, reader)
-            if (row.text("parent").isNotBlank()) Control("Parent") { reader.item(row.text("parent")) }
+            if (row.text("parent").isNotBlank()) Control("Parent") {
+                val parent = row.text("parent")
+                if (!reader.revealComment(parent)) reader.item(parent)
+            }
             Control("Thread") { reader.item(id) }
             if (reader.route == "/item") Control("Collapse") { reader.collapsed[id] = true }
             if (row.optBoolean("canReply")) Control("Reply") { reader.open("@reply:$id") }

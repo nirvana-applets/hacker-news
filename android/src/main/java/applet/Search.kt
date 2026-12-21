@@ -54,14 +54,18 @@ data class Search(val query: String = "", val type: String = "story", val sort: 
 @Composable
 fun Tabs(reader: Reader) {
     Divider()
-    Row(Modifier.fillMaxWidth().background(card).padding(vertical = 6.dp),
+    Row(Modifier.fillMaxWidth().background(card),
         horizontalArrangement = Arrangement.SpaceEvenly) {
         for ((title, target) in listOf("Home" to reader.home, "Search" to "@search", "Saved" to "@saved", "Me" to "@me")) {
             val chosen = reader.path == target
-            Box(Modifier.heightIn(min = 48.dp).weight(1f).semantics { selected = chosen }
-                .clickable(role = Role.Tab) { reader.tab(target) }, contentAlignment = Alignment.Center) {
-                Label(title, Modifier.background(if (chosen) surface else card, RoundedCornerShape(20.dp))
-                    .padding(horizontal = 10.dp, vertical = 8.dp), 14, if (chosen) accent else muted)
+            val tint = if (chosen) accent else muted
+            Column(Modifier.heightIn(min = 64.dp).weight(1f).semantics { selected = chosen }
+                .clickable(role = Role.Tab) { reader.tab(target) },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Symbol(title, tint)
+                Spacer(Modifier.height(4.dp))
+                Label(title, size = 11, color = tint, weight = if (chosen) androidx.compose.ui.text.font.FontWeight.Bold
+                    else androidx.compose.ui.text.font.FontWeight.Normal)
             }
         }
     }

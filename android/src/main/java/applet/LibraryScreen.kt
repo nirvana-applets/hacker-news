@@ -154,6 +154,7 @@ fun LibraryScreen(reader: Reader) = key(reader.path) {
             Input(library.query, "Search saved stories", Modifier.fillMaxWidth()) { library.query = it }
             LazyRow {
                 item { Control("Folders") { reader.open("@folders") } }
+                item { Control("Refresh") { retry++ } }
                 val choices = listOf("all" to "All", "unfiled" to "Unfiled") +
                     library.folders.map { it.text("id") to it.text("name") }
                 items(choices) { (id, title) ->
@@ -162,7 +163,7 @@ fun LibraryScreen(reader: Reader) = key(reader.path) {
                 }
             }
             if (library.removed != null) Control("Undo removal") { change { library.undo(); library.list() } }
-            LazyColumn(state = reader.scroll) {
+            LazyColumn(Modifier.pullReload { retry++ }, state = reader.scroll) {
                 if (listing) item { Label("Loading bookmarks…", color = muted) }
                 else if (library.entries.isEmpty() && error.isEmpty()) item { Label("No saved stories here", color = muted) }
                 items(library.entries, key = { it.getString("itemId") }) { record ->

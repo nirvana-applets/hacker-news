@@ -208,9 +208,21 @@ class Reader {
         LazyListState()
     }
     var options by mutableStateOf(false)
-    var rows by mutableStateOf<List<JSONObject>?>(null)
+    private var currentRows by mutableStateOf<List<JSONObject>?>(null)
+    var rows: List<JSONObject>?
+        get() = currentRows
+        set(value) {
+            currentRows = value
+            refreshing = false
+        }
     var more by mutableStateOf("")
-    var failure by mutableStateOf("")
+    private var problem by mutableStateOf("")
+    var failure: String
+        get() = problem
+        set(value) {
+            problem = value
+            if (value.isNotEmpty()) refreshing = false
+        }
     val chosen get() = feeds.firstOrNull { it.path == path.substringBefore('?') }
     val pushed get() = history.isNotEmpty()
 
@@ -407,12 +419,24 @@ class Reader {
         }
     }
 
-    private fun read(load: Boolean) {
+    var refreshing by mutableStateOf(false)
+        private set
+
+    fun refresh() {
+        if (refreshing) return
+        options = false
+        read(true, retain = route !in listOf("/hidden", "/upvoted") && rows != null)
+    }
+
+    private fun read(load: Boolean, retain: Boolean = false) {
         watch?.cancel()
         val key = path
-        detail = null
-        rows = null
-        more = ""
+        refreshing = retain
+        if (!retain) {
+            detail = null
+            rows = null
+            more = ""
+        }
         failure = ""
         watch = active?.launch {
             try {
@@ -441,7 +465,7 @@ class Reader {
                     coroutineScope {
                         launch {
                             delay(15000)
-                            if (rows == null) failure = "Search is taking longer than usual"
+                            if (rows == null || refreshing) failure = "Search is taking longer than usual"
                         }
                         launch {
                             observe("search_meta", request.key, 1) {
@@ -464,7 +488,7 @@ class Reader {
                 coroutineScope {
                     launch {
                         delay(15000)
-                        if (rows == null) failure = "Hacker News is taking longer than usual"
+                        if (rows == null || refreshing) failure = "Hacker News is taking longer than usual"
                     }
                     when (route) {
                         "/item" -> {
@@ -536,6 +560,28 @@ class Reader {
     }
 
     private fun validUser(name: String) = name.matches(Regex("[A-Za-z0-9_-]{1,64}"))
+
+    fun revealComment(id: String): Boolean {
+        if (route != "/item" || id.isBlank()) return false
+        val comments = rows ?: return false
+        val target = comments.indexOfFirst { it.text("id") == id }
+        if (target == -1) return false
+        var depth = comments[target].optInt("depth")
+        collapsed.remove(id)
+        for (index in target - 1 downTo 0) {
+            if (depth == 0) break
+            val row = comments[index]
+            if (row.optInt("depth") < depth) {
+                depth = row.optInt("depth")
+                collapsed.remove(row.text("id"))
+            }
+        }
+        val index = visibleThread(comments, collapsed).indexOfFirst { it.text("id") == id }
+        if (index < 0) return false
+        val offset = (if (detail == null) 0 else 1) + (if (failure.isEmpty()) 0 else 1)
+        scroll.requestScrollToItem(index + offset)
+        return true
+    }
 
     fun item(id: String) {
         if (id.matches(Regex("[1-9][0-9]{0,19}"))) open("/item?id=" + id)

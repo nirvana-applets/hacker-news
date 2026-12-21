@@ -35,17 +35,22 @@ fun Control(text: String, description: String = text, action: () -> Unit) {
 @Composable
 fun News(reader: Reader, settings: Appearance) {
     Column(Modifier.fillMaxSize().background(paper).safeDrawingPadding()) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 12.dp, end = 96.dp),
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp, end = 60.dp),
             verticalAlignment = Alignment.CenterVertically) {
             if (reader.pushed) Control("‹", "Back") { reader.back() }
             else Box(Modifier.size(30.dp).background(Color(0xffc2410c), RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.Center) { Label("Y", size = 18, color = Color.White, weight = FontWeight.Bold) }
             Label(reader.screenTitle(), size = 22, weight = FontWeight.Bold,
                 modifier = Modifier.weight(1f).padding(start = 10.dp).semantics { heading() })
-            if (!reader.path.startsWith("@") && reader.path != "/submit") Control("+", "Post") { reader.open("@post") }
-            if (reader.path != "/submit" && (!reader.path.startsWith("@") || reader.searching)) Control("⋯", "Feed options") { reader.options = true }
+            if (!reader.path.startsWith("@") && reader.path != "/submit") HeaderAction("Post") { reader.open("@post") }
+            if (reader.path != "/submit" && (!reader.path.startsWith("@") || reader.searching)) HeaderAction("Feed options") { reader.options = true }
         }
         ActionStatus(reader)
+        if (reader.refreshing) {
+            var show by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) { delay(250); show = true }
+            if (show) Label("Refreshing…", Modifier.padding(horizontal = 16.dp), 13, muted)
+        }
         if (reader.path in listOf("/submit", "@post") || reader.path.startsWith("@reply:")) {
             Composer(reader)
             return@Column
@@ -63,12 +68,12 @@ fun News(reader: Reader, settings: Appearance) {
         if (reader.library.removed != null) Control("Review removed bookmark and undo") { reader.open("@saved") }
         if (reader.searching) SearchHeader(reader)
         else if (!reader.pushed) LazyRow(contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(feeds, key = { it.path }) { feed ->
                 val active = reader.chosen == feed
                 Box(Modifier.heightIn(min = 48.dp).semantics { selected = active }
                     .clickable(role = Role.Tab) { if (!active) reader.open(feed.path, false) }
-                    .padding(vertical = 6.dp).background(if (active) ink else surface, RoundedCornerShape(24.dp))
+                    .padding(vertical = 6.dp).border(1.dp, if (active) ink else line, RoundedCornerShape(24.dp)).background(if (active) ink else card, RoundedCornerShape(24.dp))
                     .padding(horizontal = 15.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                     Label(feed.label, size = 14, color = if (active) card else ink,
                         weight = if (active) FontWeight.Bold else FontWeight.Medium)
@@ -83,7 +88,7 @@ fun News(reader: Reader, settings: Appearance) {
                     reader.rows?.let { visibleThread(it, reader.collapsed) }
                 }
             }
-            LazyColumn(Modifier.weight(1f).fillMaxWidth().background(card),
+            LazyColumn(Modifier.weight(1f).fillMaxWidth().background(card).pullReload { reader.refresh() },
                 state = if (reader.rows == null) rememberLazyListState() else scroll) {
                 if (reader.searching) reader.results?.let {
                     item { Label(it.text("total"), Modifier.padding(horizontal = 16.dp, vertical = 6.dp), 13, muted) }
@@ -97,7 +102,10 @@ fun News(reader: Reader, settings: Appearance) {
                         Control("Retry") { reader.open(reader.path, false) }
                         Control("View website ↗") { reader.site() }
                     }
-                } else if (rows == null) item { Loading() }
+                }
+                if (rows == null) {
+                    if (reader.failure.isEmpty()) item { Loading() }
+                }
                 else if (rows.isEmpty()) {
                     val empty = when (reader.route) {
                         "/item" -> if (reader.detail?.optJSONObject("head") == null) "No such item" else "No comments yet"
@@ -120,14 +128,15 @@ fun News(reader: Reader, settings: Appearance) {
     if (reader.options) Dialog({ reader.options = false }) {
         Column(Modifier.fillMaxWidth().background(card, RoundedCornerShape(18.dp)).padding(16.dp)) {
             Label("Feed options", size = 18, weight = FontWeight.Bold)
-            Control("Refresh") { reader.open(reader.path, false) }
+            Control("Refresh") { reader.refresh() }
+            Control("Settings") { reader.open("@settings") }
             Control("View website ↗") { reader.options = false; reader.site() }
         }
     }
 }
 
 @Composable
-internal fun Divider() = Spacer(Modifier.fillMaxWidth().height(1.dp).background(line))
+internal fun Divider() = Spacer(Modifier.fillMaxWidth().height(with(androidx.compose.ui.platform.LocalDensity.current) { 1.toDp() }).background(line))
 
 @Composable
 private fun Loading() {
@@ -147,7 +156,7 @@ private fun Loading() {
 internal fun Story(row: JSONObject, reader: Reader) {
     val id = row.text("id")
     val open = { reader.item(id) }
-    Row(Modifier.fillMaxWidth().combinedClickable(role = Role.Button, onClick = open,
+    Row(Modifier.fillMaxWidth().storyGestures(reader, row).combinedClickable(role = Role.Button, onClick = open,
         onLongClick = { reader.storyMenu = row }).height(IntrinsicSize.Min)) {
         Box(Modifier.width(44.dp).fillMaxHeight().clickable(role = Role.Button, onClickLabel = "Story actions") {
             reader.storyMenu = row
@@ -157,18 +166,18 @@ internal fun Story(row: JSONObject, reader: Reader) {
         Column(Modifier.weight(1f).padding(top = 10.dp, end = 10.dp, bottom = 6.dp)) {
             StoryTitle(row, reader)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(vertical = 7.dp)) {
+                modifier = Modifier.padding(top = 9.dp, bottom = 8.dp)) {
+                val domain = row.text("domain")
+                if (domain.isNotBlank()) Label(domain, Modifier.clickable {
+                    if (domain.matches(Regex("[a-zA-Z0-9.-]{1,253}"))) reader.open("/from?site=" + domain)
+                }, 13, muted)
                 if (id in reader.library.ids) Label("Saved", Modifier.clickable { reader.save(row) }, 13, accent)
                 Vote(row, reader)
                 val score = row.text("score").substringBefore(' ')
                 if (score.isNotBlank()) Label("▲ " + score, size = 13, color = muted, weight = FontWeight.Bold)
                 val author = row.text("submitter")
                 if (author.isNotBlank()) Label(author, Modifier.clickable { reader.user(author) }, 13, muted)
-                Label(row.text("age"), size = 13, color = muted)
-                val domain = row.text("domain")
-                if (domain.isNotBlank()) Label(domain, Modifier.clickable {
-                    if (domain.matches(Regex("[a-zA-Z0-9.-]{1,253}"))) reader.open("/from?site=" + domain)
-                }, 13, muted)
+                Label(compactAge(row.text("age")), size = 13, color = muted)
             }
         }
         if (row.text("comments").isNotBlank()) {
@@ -176,8 +185,8 @@ internal fun Story(row: JSONObject, reader: Reader) {
             Column(Modifier.width(54.dp).fillMaxHeight().clickable(role = Role.Button, onClick = open)
                 .semantics { contentDescription = row.text("comments") },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Label("▢", size = 18, color = muted)
-                Label(row.text("comments").substringBefore(" ").toIntOrNull()?.toString() ?: "0", size = 12, color = muted, weight = FontWeight.Bold)
+                Symbol("Discussion", muted, 18)
+                Label(row.text("comments").substringBefore(" ").toIntOrNull()?.toString() ?: "0", size = 12, color = muted)
             }
         }
     }
