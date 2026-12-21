@@ -315,3 +315,7 @@ Load comment bodies around the measured viewport while keeping the ordered comme
 ## decision-0051 · Explicit Standalone runtime
 
 2026-12-21. The app build selects provider-embedded alongside sdk-kotlin. The SDK no longer brings in an implementation. Keep the existing Standalone package name and session storage. The application still owns the browser and the bookmarks service. A Lite distribution needs independent verification before it is available.
+
+## decision-0052 · Public link entry
+
+2026-12-21. Accept HTTPS VIEW intents for public item and profile paths with one validated identifier. Do not send arbitrary inbound URLs to the signed-in browser. Ignore numeric comment fragments when opening the parent discussion. Restored navigation takes precedence over the launch intent. Android may continue to use the default browser unless the user chooses this app.

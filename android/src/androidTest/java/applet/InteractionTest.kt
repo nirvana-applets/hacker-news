@@ -92,6 +92,28 @@ class InteractionTest {
         check(limited.selection.start == 9996)
     }
 
+    @Test fun publicLinksOnlyOpenReadScreens() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        fun link(value: String) = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(value))
+            .setClass(context, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        val origin = "https://news.ycombinator.com"
+        check(publicDestination(link("$origin/user?id=sample")) == "/user?id=sample")
+        check(publicDestination(link("$origin/item?id=123#456")) == "/item?id=123")
+        for (bad in listOf("/vote?id=123", "/item?id=1&goto=/vote", "/item?id=1%26auth", "/user?id=../a",
+            "/item?id=123&id=2", ".invalid/item?id=1", "@example.invalid/item?id=1")) {
+            check(publicDestination(link(origin + bad)) == null)
+        }
+        check(publicDestination(link("$origin/item?id=1").setAction(android.content.Intent.ACTION_SEND)) == null)
+        ActivityScenario.launch<MainActivity>(link("$origin/item?id=123")).use { scenario ->
+            scenario.onActivity {
+                check(it.reader.path == "/item?id=123")
+                it.reader.user("sample")
+            }
+            scenario.recreate()
+            scenario.onActivity { check(it.reader.path == "/user?id=sample") }
+        }
+    }
+
     @Test fun nativeListLinksStayOnHackerNews() {
         fun route(link: String) = nativeList(java.net.URI(link))
         check(route("https://news.ycombinator.com/news") == "/")

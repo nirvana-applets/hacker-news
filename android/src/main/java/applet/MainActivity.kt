@@ -1,6 +1,7 @@
 package applet
 
 import android.os.Bundle
+import android.content.Intent
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.ScrollState
 import android.widget.FrameLayout
@@ -26,6 +27,21 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collectLatest
 import org.json.JSONObject
 
+// Treat incoming links as public navigation only. Never pass through unknown paths or query parameters.
+internal fun publicDestination(intent: Intent): String? {
+    if (intent.action != Intent.ACTION_VIEW) return null
+    val value = intent.dataString ?: return null
+    if (value.length > 256) return null
+    val origin = "https://news.ycombinator.com"
+    if (!value.startsWith(origin)) return null
+    val path = value.removePrefix(origin)
+    return when {
+        path.matches(Regex("/item[?]id=[1-9][0-9]{0,19}(#[1-9][0-9]{0,19})?")) -> path.substringBefore('#')
+        path.matches(Regex("/user[?]id=[A-Za-z0-9_-]{1,64}")) -> path
+        else -> null
+    }
+}
+
 open class MainActivity : ComponentActivity() {
     protected open val configurationHash: String get() = Bindings.CONFIG
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -37,7 +53,9 @@ open class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        savedInstanceState?.getBundle("reader")?.let(reader::restore)
+        val restored = savedInstanceState?.getBundle("reader")
+        if (restored != null) reader.restore(restored)
+        else publicDestination(intent)?.let { reader.startAt(it) }
         val settings = Appearance(getSharedPreferences("appearance", MODE_PRIVATE))
         val nightMode = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
         val palette = settings.palette(nightMode == android.content.res.Configuration.UI_MODE_NIGHT_YES)
@@ -384,6 +402,12 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
         for ((key, position) in positions) if (key == restorable(key)) {
             putIntArray("scroll:$key", intArrayOf(position.firstVisibleItemIndex, position.firstVisibleItemScrollOffset))
         }
+    }
+
+    internal fun startAt(destination: String) {
+        check(active == null && history.isEmpty())
+        path = destination
+        reloadAfterRestore = true
     }
 
     fun restore(state: Bundle) {
