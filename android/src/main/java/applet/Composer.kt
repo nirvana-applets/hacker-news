@@ -98,13 +98,20 @@ fun Composer(reader: Reader) {
                 val scope = rememberCoroutineScope()
                 var checkPrevious by remember { mutableStateOf(false) }
                 val reviewed = !post && editor.value.optBoolean("reviewed")
+                var marking by remember { mutableStateOf(false) }
                 fun handoff(show: () -> Unit) {
-                    if (post) show()
-                    else scope.launch {
-                        val marked = editor.markReviewed()
-                        if (reader.account != owner || reader.path != "@reply:$parent") return@launch
-                        if (marked && editor.value.text("text") == text) show()
-                        else reader.notice = "Wait for your draft to save before opening Hacker News."
+                    if (marking) return
+                    if (post) return show()
+                    marking = true
+                    scope.launch {
+                        try {
+                            val marked = editor.markReviewed()
+                            if (reader.account != owner || reader.path != "@reply:$parent") return@launch
+                            if (marked && editor.value.text("text") == text) show()
+                            else reader.notice = "Wait for your draft to save before opening Hacker News."
+                        } finally {
+                            marking = false
+                        }
                     }
                 }
                 if (!guest && post && title.isBlank()) Label("Enter a title to check the form.", color = muted)
@@ -159,7 +166,10 @@ fun Composer(reader: Reader) {
                 if (post && reader.path == "@post") Control("Read the guidelines") { reader.open("/newsguidelines.html") }
                 Label("*text* for italics · Blank line for a paragraph · Indent code by two spaces · URLs become links", color = muted)
                 Control("Open website") {
-                    if (post || reviewed || text.isBlank()) reader.site() else handoff { reader.site() }
+                    val copied = actions.prepared == target || actions.failedReply == target ||
+                        actions.review?.target == target && actions.review?.command == "prepareReply"
+                    if (marking) return@Control
+                    if (post || reviewed || !copied) reader.site() else handoff { reader.site() }
                 }
                 if (title.isNotEmpty() || text.isNotEmpty() || url.isNotEmpty()) {
                     var discard by remember { mutableStateOf(false) }

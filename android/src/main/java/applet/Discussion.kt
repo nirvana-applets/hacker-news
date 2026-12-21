@@ -85,25 +85,30 @@ fun StoryTitle(row: JSONObject, reader: Reader) {
 }
 
 internal fun AnnotatedString.Builder.highlightMatches(query: String, color: Color) {
-    val term = query.trim()
-    if (term.isEmpty()) return
+    if (query.isBlank()) return
+    val terms = query.split(Regex("[\\s\"“”]+")).filter { it.isNotBlank() }.distinctBy { it.lowercase() }
     val source = toAnnotatedString().text
-    var offset = 0
-    while (offset < source.length) {
-        val index = source.indexOf(term, offset, ignoreCase = true)
-        if (index < 0) break
-        offset = index + term.length
-        addStyle(SpanStyle(color = color, fontWeight = FontWeight.Bold), index, offset)
+    for (term in terms) {
+        var offset = 0
+        while (offset < source.length) {
+            val index = source.indexOf(term, offset, ignoreCase = true)
+            if (index < 0) break
+            offset = index + term.length
+            addStyle(SpanStyle(background = color.copy(alpha = 0.18f), fontWeight = FontWeight.Bold), index, offset)
+        }
     }
 }
 
 @Composable
-internal fun SearchMatch(text: String, query: String, modifier: Modifier) {
+internal fun SearchMatch(text: String, query: String, modifier: Modifier, excerpt: Boolean = false) {
     val color = accent
     val value = remember(text, query, color) {
         buildAnnotatedString { append(text); highlightMatches(query, color) }
     }
-    BasicText(value, modifier, style = TextStyle(color = ink, fontSize = 15.sp, lineHeight = 20.sp))
+    BasicText(value, modifier, maxLines = if (excerpt) 2 else Int.MAX_VALUE,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        style = if (excerpt) TextStyle(color = muted, fontSize = 14.sp, lineHeight = 18.sp)
+        else TextStyle(color = ink, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium))
 }
 
 @Composable

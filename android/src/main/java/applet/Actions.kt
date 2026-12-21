@@ -271,7 +271,7 @@ fun ActionStatus(reader: Reader) {
                         Control("Check story") { reader.item(target.substringAfter(':')) }
                     }
                     // The reply editor records the review warning before revealing this form.
-                    if (actions.review?.command != "prepareReply" || reader.path != "@$target")
+                    if (actions.review?.command != "prepareReply")
                         Control("Check website ↗") { reader.site() }
                     Control("I’ve reviewed this") { actions.acknowledge() }
                 } else Control("Dismiss") { actions.message = "" }

@@ -2,12 +2,35 @@ package applet
 
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.test.platform.app.InstrumentationRegistry
 import android.webkit.*
 import androidx.test.core.app.ActivityScenario
 import org.json.JSONObject
 import org.junit.Test
 
 class InteractionTest {
+    private fun pressControl(name: String) {
+        val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
+        fun find(node: AccessibilityNodeInfo?, match: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+            if (node == null) return null
+            if (match(node)) return node
+            return (0 until node.childCount).firstNotNullOfOrNull { find(node.getChild(it), match) }
+        }
+        repeat(60) { attempt ->
+            val root = ui.rootInActiveWindow
+            val node = find(root) {
+                it.contentDescription?.toString().equals(name, true) || it.text?.toString().equals(name, true)
+            }
+            var button = node
+            while (button != null && !button.isClickable) button = button.parent
+            if (button?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return
+            if (attempt % 5 == 4) find(root) { it.isScrollable }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+            Thread.sleep(100)
+        }
+        error("Missing composer control $name")
+    }
+
     private fun browser(view: View): WebView? = when (view) {
         is WebView -> view
         is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { browser(view.getChildAt(it)) }
@@ -48,6 +71,11 @@ class InteractionTest {
             highlightMatches("a+b", androidx.compose.ui.graphics.Color.Red)
         }
         check(value.spanStyles.map { it.start } == listOf(0, 9))
+        val multi = androidx.compose.ui.text.buildAnnotatedString {
+            append("Linux on a phone")
+            highlightMatches("\"phone\" linux LINUX", androidx.compose.ui.graphics.Color.Red)
+        }
+        check(multi.spanStyles.map { it.start }.sorted() == listOf(0, 11))
     }
 
     @Test fun formatSelectedReply() {
@@ -452,7 +480,7 @@ class InteractionTest {
             waitFor("owner invalidation") { it.reader.account == "other" && it.reader.actions.review == null }
             fun prepare(path: String, command: String, target: String, args: JSONObject) {
                 val previousLoads = loads.get()
-                scenario.onActivity { it.reader.open(path) }
+                scenario.onActivity { it.reader.open(path, push = it.reader.path != path) }
                 waitFor("writer proof $target") { loads.get() > previousLoads && it.reader.account == "writer" && !it.reader.actions.busy }
                 scenario.onActivity {
                     val actions = it.reader.actions
@@ -507,8 +535,26 @@ class InteractionTest {
                 check(it.reader.actions.matchesReply("reply:123", "Reply"))
                 check(it.reader.actions.message == "Check the existing reply before replacing it.")
             }
-            prepare("@reply:123", "prepareReply", "reply:123", JSONObject().put("parent", "123").put("text", "Reply 2"))
-            scenario.onActivity { check(it.reader.actions.failedReply.isEmpty()) }
+            lateinit var reply: Draft
+            scenario.onActivity {
+                reply = it.reader.draft(it.reader.actions.draftKey("writer", "reply:123"))
+            }
+            waitFor("reply draft") { reply.ready }
+            scenario.onActivity { reply.edit("text", "Reply 2") }
+            waitFor("reply saved") { !reply.pending }
+            val previousLoads = loads.get()
+            pressControl("Reload blank form")
+            pressControl("Discard website changes")
+            waitFor("confirmed reload") { loads.get() > previousLoads && it.reader.account == "writer" && !it.reader.actions.busy }
+            pressControl("Prepare for review")
+            pressControl("Copy to Hacker News")
+            waitFor("replacement reply") { !it.reader.actions.busy && it.reader.actions.matchesReply("reply:123", "Reply 2") }
+            pressControl("Review on Hacker News")
+            waitFor("review marker") { reply.value.optBoolean("reviewed") && !reply.pending && !primaryCovered() }
+            pressControl("Return to applet")
+            waitFor("writer returns") { it.reader.account == "writer" && !it.reader.actions.busy }
+            pressControl("Keep editing")
+            waitFor("edit again") { !reply.value.optBoolean("reviewed") && !reply.pending }
             scenario.onActivity {
                 val actions = it.reader.actions
                 actions.ask("Sign out", "signOut", "session")
