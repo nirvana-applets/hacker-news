@@ -3,6 +3,7 @@ package applet
 import android.os.Bundle
 import androidx.compose.foundation.lazy.LazyListState
 import android.widget.FrameLayout
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
@@ -29,7 +30,14 @@ class MainActivity : ComponentActivity() {
         DebugControls.install(this)
         val root = FrameLayout(this)
         setContentView(root)
-        val view = ComposeView(this).apply { setContent { News(reader) } }
+        val primary = FrameLayout(this)
+        val search = FrameLayout(this).apply { visibility = View.INVISIBLE }
+        root.addView(primary)
+        root.addView(search)
+        fun screen(searching: Boolean) = ComposeView(this).apply {
+            setContent { if (reader.searching == searching) News(reader) }
+        }
+        val view = screen(false)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (!reader.back()) finish()
@@ -39,8 +47,17 @@ class MainActivity : ComponentActivity() {
             try {
                 val opened = Session.open(this@MainActivity, Bindings.CONFIG, Bindings.MODULE)
                 session = opened
-                opened.mount("primary", root, view, 0xfff8f6f2.toInt()) {
-                    reader.failure = "Couldn’t read the website"
+                opened.mount("primary", primary, view, 0xfff8f6f2.toInt()) {
+                    if (!reader.searching) reader.failure = "Couldn’t read the website"
+                }
+                reader.surface = { searching ->
+                    if (searching && search.childCount == 0) {
+                        opened.mount("search", search, screen(true), 0xfff8f6f2.toInt()) {
+                            if (reader.searching) reader.failure = "Couldn’t read search results"
+                        }
+                    }
+                    primary.visibility = if (searching) View.INVISIBLE else View.VISIBLE
+                    search.visibility = if (searching) View.VISIBLE else View.INVISIBLE
                 }
                 resumeReader()
                 opened.failure.collect { error ->
@@ -115,6 +132,28 @@ class Reader {
     private val history = mutableStateListOf<String>()
     var path by mutableStateOf("/")
         private set
+    var surface: suspend (Boolean) -> Unit = {}
+    val searching get() = path == "@search"
+    var search by mutableStateOf(Search())
+    var results by mutableStateOf<JSONObject?>(null)
+    var home = "/"
+    private val pages = mutableListOf<Search>()
+
+    fun searchFor(next: Search, push: Boolean = false) {
+        if (!searching || next == search) return
+        if (push) pages.add(search) else pages.clear()
+        search = next
+        read(true)
+    }
+
+    fun tab(destination: String) {
+        history.clear()
+        pages.clear()
+        if (destination == home && path == home) {
+            active?.launch { scroll.animateScrollToItem(0) }
+        } else open(destination, false)
+    }
+
     val route get() = path.substringBefore('?')
     var detail by mutableStateOf<JSONObject?>(null)
     var profile by mutableStateOf<JSONObject?>(null)
@@ -146,7 +185,10 @@ class Reader {
 
     fun back(): Boolean {
         if (options) options = false
-        else if (pushed) open(history.removeAt(history.lastIndex), false)
+        else if (searching && pages.isNotEmpty()) {
+            search = pages.removeAt(pages.lastIndex)
+            read(true)
+        } else if (pushed) open(history.removeAt(history.lastIndex), false)
         else return false
         return true
     }
@@ -162,6 +204,7 @@ class Reader {
         }
         if (next.substringBefore('?') !in listOf("/submitted", "/threads", "/favorites") ||
             next.substringAfter("id=", "").substringBefore('&') != profile?.text("name")) profile = null
+        if (!push && history.isEmpty() && feeds.any { it.path == next }) home = next
         path = next
         options = false
         read(true)
@@ -170,20 +213,21 @@ class Reader {
     fun site(target: String? = null) {
         active?.launch {
             try {
-                if (target == null || session.loadPath("primary", target)) session.showWebsite("primary")
+                if (target == null || session.loadPath("primary", target)) session.showWebsite(if (searching && target == null) "search" else "primary")
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { failure = "Website unavailable" }
         }
     }
 
     private suspend fun observe(name: String, key: String, limit: Int, update: (List<JSONObject>) -> Unit) {
-        val query = Query("primary", name, mapOf("feedKey" to key), "memory", emptyList(), "memory")
+        val context = if (name.startsWith("search_")) "search" else "primary"
+        val query = Query(context, name, mapOf("feedKey" to key), "memory", emptyList(), "memory")
         session.observe(query, Bounds(0, limit)) { JSONObject(it) }.use { sub ->
             sub.states.collect { state ->
                 when (state) {
                     is FeedState.Rows -> {
                         currentCoroutineContext().ensureActive()
-                        if (key.substringBefore('#') == path) update(state.items.map { it.value })
+                        if (if (context == "search") searching && key == search.key else key.substringBefore('#') == path) update(state.items.map { it.value })
                     }
                     is FeedState.Failed -> failure = "Couldn’t read this page"
                     else -> Unit
@@ -201,6 +245,31 @@ class Reader {
         failure = ""
         watch = active?.launch {
             try {
+                surface(searching)
+                if (searching) {
+                    val request = search
+                    results = null
+                    if (!session.loadPath("search", request.path)) {
+                        failure = "Couldn’t open search"
+                        return@launch
+                    }
+                    coroutineScope {
+                        launch {
+                            delay(15000)
+                            if (rows == null) failure = "Search is taking longer than usual"
+                        }
+                        launch {
+                            observe("search_meta", request.key, 1) {
+                                results = it.firstOrNull()?.optJSONObject("value")
+                            }
+                        }
+                        observe("search_hits", request.key, 60) { hits ->
+                            rows = hits.mapNotNull { it.optJSONObject("story") ?: it.optJSONObject("comment") }
+                            failure = ""
+                        }
+                    }
+                    return@launch
+                }
                 if (load && !session.loadPath("primary", key)) {
                     failure = "This page can’t be opened"
                     return@launch

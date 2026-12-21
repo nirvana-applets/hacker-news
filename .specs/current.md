@@ -278,7 +278,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 
 | ID | Case | Web reference | Kotlin embedded |
 | --- | --- | --- | --- |
-| R01 | search | Live Stories / Popularity / All time results | Pending |
+| R01 | search | Live Stories / Popularity / All time results | Live query, Stories and Comments populated |
 | R02 | account | Pending | Pending |
 | R03 | home, news | Top stories opened in Dev | Live Top rows in Compose. Direct /news pending |
 | R04 | newest, front, newcomments, ask, show, shownew, asknew, jobs, best, active, from | Pending | Live New rows and refresh passed. Other paths pending |
@@ -293,8 +293,8 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | R13 | Other origins | Pending | Pending |
 | I01 | Home tab | Pending | Pending |
 | I02 | Saved and Me tabs | Empty Saved and signed-out Me opened | Pending |
-| I03 | Search field (Search tab or results) | Pending | Pending |
-| I04 | Results: eight types, Popularity or Date and six periods including custom dates | Pending | Pending |
+| I03 | Search field (Search tab or results) | Pending | Typed query settled and retained focus |
+| I04 | Results: eight types, Popularity or Date and six periods including custom dates | Pending | Stories and Comments at Popularity and All time. Remaining filters pending |
 | I05 | Results: numbered pages and arrows | Pending | Pending |
 | I06 | Results: story or comment links | Pending | Pending |
 | I07 | Feed chips (Top, New, Best, Ask, Show, Jobs, Past, Comments) | Pending | Pending |

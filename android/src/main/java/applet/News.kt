@@ -50,10 +50,11 @@ fun News(reader: Reader) {
                 contentAlignment = Alignment.Center) { Label("Y", size = 18, color = Color.White, weight = FontWeight.Bold) }
             Label(reader.screenTitle(), size = 22, weight = FontWeight.Bold,
                 modifier = Modifier.weight(1f).padding(start = 10.dp).semantics { heading() })
-            Control("+", "Post") { reader.site("/submit") }
+            if (!reader.searching) Control("+", "Post") { reader.site("/submit") }
             Control("⋯", "Feed options") { reader.options = true }
         }
-        if (!reader.pushed) LazyRow(contentPadding = PaddingValues(horizontal = 16.dp),
+        if (reader.searching) SearchHeader(reader)
+        else if (!reader.pushed) LazyRow(contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             items(feeds, key = { it.path }) { feed ->
                 val active = reader.chosen == feed
@@ -67,7 +68,7 @@ fun News(reader: Reader) {
             }
         }
         Divider()
-        key(reader.path) {
+        key(reader.path, reader.search) {
             val scroll = reader.scroll
             val displayRows by remember(reader) {
                 derivedStateOf {
@@ -76,6 +77,9 @@ fun News(reader: Reader) {
             }
             LazyColumn(Modifier.weight(1f).fillMaxWidth().background(card),
                 state = if (reader.rows == null) rememberLazyListState() else scroll) {
+                if (reader.searching) reader.results?.let {
+                    item { Label(it.text("total"), Modifier.padding(horizontal = 16.dp, vertical = 6.dp), 13, muted) }
+                }
                 reader.profile?.let { item { Profile(it, reader) } }
                 reader.detail?.let { item { Detail(it, reader) } }
                 val rows = displayRows
@@ -90,16 +94,19 @@ fun News(reader: Reader) {
                     val empty = when (reader.route) {
                         "/item" -> if (reader.detail?.optJSONObject("head") == null) "No such item" else "No comments yet"
                         "/user" -> "No such user"
+                        "@search" -> "No results"
                         else -> if (reader.detail == null) "Nothing here yet" else ""
                     }
                     if (empty.isNotEmpty()) item { Label(empty, modifier = Modifier.padding(20.dp)) }
                 } else items(rows, key = { it.getString("id") }) {
                     if (it.has("parts")) Comment(it, reader) else Story(it, reader)
                 }
+                if (reader.searching) item { SearchPages(reader) }
                 if (reader.route == "/item") item { ThreadFooter(reader) }
                 if (reader.more.isNotEmpty()) item { Control("More") { reader.open(reader.more) } }
             }
         }
+        if (!reader.pushed) Tabs(reader)
     }
     if (reader.options) Dialog({ reader.options = false }) {
         Column(Modifier.fillMaxWidth().background(card, RoundedCornerShape(18.dp)).padding(16.dp)) {

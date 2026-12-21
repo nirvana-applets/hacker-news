@@ -20,6 +20,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 fun Reader.screenTitle() = chosen?.title ?: when {
+    searching -> "Search"
     profile != null || route == "/user" -> "Profile"
     route == "/item" -> "Discussion"
     route == "/from" -> path.substringAfter("site=")
