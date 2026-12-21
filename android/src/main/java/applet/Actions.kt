@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import computer.nirvana.moksha.runtime.Submission
@@ -92,6 +93,8 @@ class Actions(private val reader: Reader) {
         fun ensureCurrent() {
             if (stamp != generation || owner != reader.account) throw CancellationException()
         }
+        // Automatic receipt lookup should never hold the UI open.
+        val showUntil = if (choice != null || acknowledge) android.os.SystemClock.elapsedRealtime() + 800 else 0L
         busy = true
         message = ""
         job = scope.launch {
@@ -162,7 +165,11 @@ class Actions(private val reader: Reader) {
             } catch (_: Exception) {
                 if (stamp == generation) message = "Couldn’t verify this action. Check Hacker News before trying again."
             } finally {
-                if (stamp == generation) busy = false
+                try {
+                    if (stamp == generation) delay(showUntil - android.os.SystemClock.elapsedRealtime())
+                } finally {
+                    if (stamp == generation) busy = false
+                }
             }
         }
     }
@@ -202,7 +209,7 @@ fun ActionStatus(reader: Reader) {
         Dialog({ actions.decision = null }) {
             Column(Modifier.background(card).padding(18.dp)) {
                 Label(choice.label + " as " + choice.owner + "?")
-                Row {
+                FlowRow {
                     Control("Cancel") { actions.decision = null }
                     Control(choice.label) { actions.confirm(choice) }
                 }
@@ -210,7 +217,8 @@ fun ActionStatus(reader: Reader) {
         }
     }
     if (actions.message.isNotEmpty() || actions.busy) {
-        Column(Modifier.fillMaxWidth().background(surface).padding(horizontal = 16.dp)) {
+        Column(Modifier.fillMaxWidth().background(surface).padding(horizontal = 16.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite }) {
             Label(when {
                 actions.busy -> "Checking Hacker News…"
                 actions.verifiedUnhidden() -> "The story now offers Hide. It is no longer hidden."

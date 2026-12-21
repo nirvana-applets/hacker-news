@@ -91,7 +91,10 @@ fun SearchHeader(reader: Reader) {
     LaunchedEffect(draft) {
         if (draft.trim() != reader.search.query) {
             delay(320)
-            reader.searchFor(reader.search.copy(query = draft.trim(), page = 0, prefix = true))
+            // IME Search may already have submitted this exact query during the delay.
+            if (draft.trim() != reader.search.query) {
+                reader.searchFor(reader.search.copy(query = draft.trim(), page = 0, prefix = true))
+            }
         }
     }
     Column(Modifier.padding(horizontal = 16.dp)) {

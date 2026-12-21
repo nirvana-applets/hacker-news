@@ -297,7 +297,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | R13 | Other origins | Pending | Pending |
 | I01 | Home tab | Pending | Pending |
 | I02 | Saved and Me tabs | Empty Saved and signed-out Me opened | Signed-out Me and populated Saved verified |
-| I03 | Search field (Search tab or results) | Pending | Typed query settled and retained focus |
+| I03 | Search field (Search tab or results) | Pending | Typed query settled and retained focus. Delayed prefix work now checks whether the IME already submitted the query. |
 | I04 | Results: eight types, Popularity or Date and six periods including custom dates | Pending | Stories and Comments at Popularity and All time. Remaining filters pending |
 | I05 | Results: numbered pages and arrows | Pending | Samsung custom range, Next, scroll to footer, Back restored page one footer, Next reopened page two at the top. Emulator also restored duplicate visits after recreation. |
 | I06 | Results: story or comment links | Pending | Primary website target opened over Search and returned with renewed proof in the emulator fixture. Live comment links pending |
@@ -330,18 +330,18 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | U04 | Tab bar on tab roots only; Back on details; reselect returns to start or scrolls to top | Pending | Pending |
 | U05 | Menu corner clear on every screen | Pending | Pending |
 | U06 | One skeleton per destination, delayed fade, then one opacity breath | Pending | Pending |
-| U07 | Content wins over loading; a failed refresh keeps content with "Couldn't refresh" | Pending | Pending |
+| U07 | Content wins over loading; a failed refresh keeps content with "Couldn't refresh" | Pending | Retry now uses refresh so public rows remain visible. Restricted lists still require fresh proof. Visual comparison pending. |
 | U08 | Stale first: kept data shows at once with the progress bar, never a skeleton; Home's feed and the account are kept on the phone for the next start (decision-0017) | Pending | Saved public headlines on offline emulator and phone Back. Only signed-out views qualify for storage |
 | U09 | Empty and "not found" states only after the screen's feeds delivered on a settled page | Pending | Pending |
 | U10 | Errors with Try again and View website | Pending | Fixture startup configuration failure recovered via the accessible Retry control |
 | U11 | Progress bar for work on shown content (after 250 ms) | Pending | Pending |
 | U12 | Pull to refresh and a labeled Refresh button | Pending | Pending |
-| U13 | Busy feedback of at least 800 ms and an outcome on every command | Pending | Pending |
+| U13 | Busy feedback of at least 800 ms and an outcome on every command | Pending | API 37 fixture checks the 800 ms minimum on Flag and Hide. Automatic receipt recovery skips the delay. Other command durations not individually measured. |
 | U14 | Removals offer Undo | Pending | Pending |
 | U15 | Website cue on every control that shows the website | Pending | Pending |
 | U16 | Toast region raised above the tab bar | Pending | Pending |
 | U17 | Reduced motion covers `*`, `*::before` and `*::after` | Pending | Pending |
-| U18 | Pressed states, compact metadata targets, no tap flash or text selection on controls | Pending | Pending |
+| U18 | Pressed states, compact metadata targets, no tap flash or text selection on controls | Pending | Story actions now have a 48 dp wide target. Press and focus checks pending. |
 | D01 | `library` service, `/v1/namespaces/hn/bookmarks/{itemId}` | Pending | Cold reopen and undo verified |
 | D02 | `library` service, `/v1/namespaces/hn/folders/{id}` | Pending | Create and filter verified. Rename and delete pending |
 | D03 | Local storage `hn:saved-ids:v1` | Pending | Restored from service on cold Home |

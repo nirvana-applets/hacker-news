@@ -112,8 +112,9 @@ fun News(reader: Reader, settings: Appearance) {
                 val rows = displayRows
                 if (reader.failure.isNotEmpty()) item {
                     Column(Modifier.padding(16.dp)) {
-                        Label(reader.failure)
-                        Control("Retry") { reader.open(reader.path, false) }
+                        val error = if (reader.rows != null) "Couldn’t refresh. " + reader.failure else reader.failure
+                        Label(error, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                        Control("Try again") { reader.refresh() }
                         Control("View website ↗") { reader.site() }
                     }
                 }
@@ -193,7 +194,7 @@ private fun Loading() {
 private fun PreviewStory(row: JSONObject, open: (() -> Unit)? = null) {
     val target = if (open == null) Modifier else Modifier.clickable(role = Role.Button, onClick = open)
     Row(target.fillMaxWidth().padding(vertical = 10.dp)) {
-        Box(Modifier.width(44.dp).padding(end = 10.dp), contentAlignment = Alignment.TopEnd) {
+        Box(Modifier.width(48.dp).padding(end = 10.dp), contentAlignment = Alignment.TopEnd) {
             Label(row.text("rank"), size = 13, color = muted)
         }
         Column(Modifier.weight(1f).padding(end = 10.dp)) {
@@ -212,7 +213,7 @@ internal fun Story(row: JSONObject, reader: Reader) {
     val open = { reader.item(id) }
     Row(Modifier.fillMaxWidth().storyGestures(reader, row).combinedClickable(role = Role.Button, onClick = open,
         onLongClick = { reader.storyMenu = row }).height(IntrinsicSize.Min)) {
-        Box(Modifier.width(44.dp).fillMaxHeight().clickable(role = Role.Button, onClickLabel = "Story actions") {
+        Box(Modifier.width(48.dp).fillMaxHeight().clickable(role = Role.Button, onClickLabel = "Story actions") {
             reader.storyMenu = row
         }.semantics { contentDescription = "Story actions" }.padding(top = 10.dp, end = 10.dp), contentAlignment = Alignment.TopEnd) {
             Label(row.text("rank"), size = 13, color = muted)

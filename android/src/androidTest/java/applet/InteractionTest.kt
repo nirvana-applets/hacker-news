@@ -190,6 +190,7 @@ class InteractionTest {
 
     @Test fun voteAndSwitchAccount() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            val loads = java.util.concurrent.atomic.AtomicInteger()
             fun waitFor(stage: String, ready: (MainActivity) -> Boolean) {
                 repeat(200) {
                     var found = false
@@ -197,11 +198,19 @@ class InteractionTest {
                     if (found) return
                     Thread.sleep(100)
                 }
-                error("Timed out at $stage")
+                var status = ""
+                scenario.onActivity {
+                    val reader = it.reader
+                    status = "verified=${reader.account.isNotEmpty()}, busy=${reader.actions.busy}, " +
+                        "signedOut=${reader.signedOut}, loaded=${reader.rows != null}, home=${reader.path == "/"}, loads=${loads.get()}, " +
+                        "attached=${reader.foreground() != null}, failed=${reader.failure.isNotEmpty()}, " +
+                        "cause=${listOf("longer", "open this feed", "read this page", "read the website", "can’t be opened").indexOfFirst(reader.failure::contains)}, " +
+                        "session=${runCatching { reader.actions.client.failure.value?.code?.name }.getOrNull()}"
+                }
+                error("Timed out at $stage ($status)")
             }
             val anonymous = java.util.concurrent.atomic.AtomicBoolean(false)
             val checkStory = java.util.concurrent.atomic.AtomicBoolean(false)
-            val loads = java.util.concurrent.atomic.AtomicInteger()
             lateinit var page: WebView
             waitFor("mount") { activity ->
                 page = browser(activity.window.decorView) ?: return@waitFor false
@@ -210,9 +219,21 @@ class InteractionTest {
             scenario.onActivity {
                 val navigation = page.webViewClient
                 page.stopLoading()
+                // Drain the initial navigation before starting the synthetic home page.
+                // An intercepted same-origin page keeps the normal navigation callbacks.
+                val bootstrap = "https://news.ycombinator.com/fixture-start"
+                var started = false
                 page.webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView, url: String) {
+                        if (url == bootstrap && !started) {
+                            started = true
+                            view.loadUrl("https://news.ycombinator.com/")
+                        }
+                    }
                     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
-                        if (request.isForMainFrame && request.url.path == "/logout")
+                        if (request.url.toString() == bootstrap)
+                            WebResourceResponse("text/html", "UTF-8", "<!doctype html><title>Setup</title>".byteInputStream())
+                        else if (request.isForMainFrame && request.url.path == "/logout")
                             WebResourceResponse("text/html", "UTF-8",
                                 html.replace("""<a id="me" href="user?id=fixture">fixture</a>""", "<a href=login>login</a>").byteInputStream())
                         else if (request.isForMainFrame && request.url.path == "/r")
@@ -232,7 +253,7 @@ class InteractionTest {
                     override fun onPageStarted(view: WebView, address: String, icon: android.graphics.Bitmap?) =
                         navigation.onPageStarted(view, address, icon).also { loads.incrementAndGet() }
                 }
-                page.loadUrl("https://news.ycombinator.com/")
+                page.loadUrl(bootstrap)
             }
             waitFor("fixture feed") { it.reader.rows?.firstOrNull()?.text("title") == "Fixture story" }
             waitFor("proof") { it.reader.account == "fixture" && !it.reader.actions.busy }
@@ -300,12 +321,14 @@ class InteractionTest {
             scenario.onActivity { it.reader.open("/") }
             waitFor("home again") { it.reader.account == "fixture" && !it.reader.actions.busy && !it.reader.rows.isNullOrEmpty() }
             fun moderate(label: String, command: String) {
+                val start = android.os.SystemClock.elapsedRealtime()
                 scenario.onActivity {
                     val actions = it.reader.actions
                     actions.ask(label, command, label.lowercase() + ":123", JSONObject().put("id", "123").put("undo", false))
                     actions.confirm(requireNotNull(actions.decision))
                 }
                 waitFor(label) { !it.reader.actions.busy }
+                check(android.os.SystemClock.elapsedRealtime() - start >= 800)
             }
             moderate("Flag", "setFlagged")
             scenario.onActivity { check(it.reader.actions.message == "Confirmed by Hacker News") { it.reader.actions.message } }

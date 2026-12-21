@@ -153,7 +153,7 @@ fun LibraryScreen(reader: Reader) = key(reader.path) {
                     }
                 }
                 Divider()
-                Row {
+                FlowRow {
                     Control("Save") { change { library.save(story, entry, note, selected); reader.back() } }
                     if (entry != null) Control("Remove") { change { library.remove(requireNotNull(entry)); reader.back() } }
                     Control("Cancel") { reader.back() }
@@ -186,7 +186,7 @@ fun LibraryScreen(reader: Reader) = key(reader.path) {
             }
         } else {
             Input(name, "Folder name", Modifier.fillMaxWidth()) { name = it }
-            Row {
+            FlowRow {
                 if (name.isNotBlank()) Control(if (folder == null) "Create" else "Rename") {
                     change { library.folder(folder, name.trim()); folder = null; name = ""; deleting = false }
                 }
