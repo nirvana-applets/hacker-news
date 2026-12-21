@@ -53,6 +53,11 @@ class InteractionTest {
             check(reader.revealComment("2"))
             check(reader.collapsed.keys.toSet() == setOf("3"))
             check(!reader.revealComment("500"))
+            val original = reader.scroll
+            reader.reading = true
+            check(reader.back() && !reader.reading && reader.scroll === original)
+            reader.reading = true
+            check(reader.revealComment("2") && !reader.reading)
         }
     }
 

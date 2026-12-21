@@ -302,7 +302,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | I05 | Results: numbered pages and arrows | Pending | Custom period and Next loaded on phone. Fixed shared scroll state. Emulator checked per-page anchors and Back |
 | I06 | Results: story or comment links | Pending | Primary website target opened over Search and returned with renewed proof in the emulator fixture. Live comment links pending |
 | I07 | Feed chips (Top, New, Best, Ask, Show, Jobs, Past, Comments) | Pending | Visited all eight chips. Verified public story lists and Comments navigation |
-| I08 | Story title, comments, user | Pending | Opened discussion and author, then viewed all three profile tabs |
+| I08 | Story title, comments, user | Pending | Opened discussion and profile tabs, read a text post in Reader, returned and jumped to the next top-level comment on API 37 |
 | I09 | Save (swipe left, long press, or tap the saved label) | Pending | Left swipe opened Save. Cancel restored the feed. Story actions and saved marker verified |
 | I10 | Upvote and unvote (stories and comments, signed in only) | Pending | Emulator fixture confirmed upvote and kept ineffective unvote uncertain |
 | I11 | More (feed) | Pending | More loaded the next Posts page. Back restored the scrolled list at More |

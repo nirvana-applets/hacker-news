@@ -174,7 +174,11 @@ fun Detail(value: JSONObject, reader: Reader) {
         head.optJSONObject("story")?.let { Story(it, reader) }
         head.optJSONObject("comment")?.let { Comment(it, reader) }
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            Rich(head.optJSONArray("text"), reader)
+            val text = head.optJSONArray("text")
+            head.optJSONObject("story")?.let { story ->
+                ReadingActions(reader, story, (text?.length() ?: 0) > 0)
+            }
+            Rich(text, reader)
             Control(if (reader.account.isNotBlank() && head.optBoolean("canComment")) "Add a comment ↗" else "Sign in to comment ↗") {
                 if (reader.account.isNotBlank() && head.optBoolean("canComment")) {
                     reader.open("@reply:" + reader.path.substringAfter("id=").substringBefore('&'))
@@ -200,5 +204,56 @@ fun ThreadFooter(reader: Reader) {
         Control("Load more comments") { reader.parts++ }
     } else detail.optJSONObject("rest")?.let { rest ->
         Control("Open the other " + rest.optInt("count") + " comments on the website ↗") { reader.site() }
+    }
+}
+@Composable
+private fun ReadingActions(reader: Reader, story: JSONObject, textPost: Boolean) {
+    val context = LocalContext.current
+    val id = story.text("id")
+    val article = story.text("articleUrl")
+    FlowRow {
+        if (reader.signedOut) Control("Upvote ↗") { reader.site("/login?goto=" + Uri.encode("item?id=$id")) }
+        else if (reader.reading) Vote(story, reader)
+        Control(if (id in reader.library.ids) "Saved" else "Save") { reader.save(story) }
+        Control("Share") {
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, "https://news.ycombinator.com/item?id=$id")
+            context.startActivity(Intent.createChooser(send, null))
+        }
+        if (reader.reading) Control("View on HN ↗") { reader.site() }
+        else if (textPost) Control("Read") { reader.reading = true }
+        else if (article.isNotBlank()) Control("Read ↗") { reader.link(context, article) }
+    }
+}
+
+@Composable
+fun PostReader(reader: Reader, settings: Appearance) {
+    val head = reader.detail?.optJSONObject("head")
+    val story = head?.optJSONObject("story")
+    val text = head?.optJSONArray("text")
+    if (story == null || text == null || text.length() == 0) {
+        Label("Post text unavailable. Return to the discussion and refresh the post.", Modifier.padding(16.dp))
+        Control("Back to discussion") { reader.reading = false }
+        return
+    }
+    Column(Modifier.fillMaxSize().background(card)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Label("news.ycombinator.com", size = 13, color = accent)
+            Label(story.text("title"), size = 24, weight = FontWeight.Bold)
+            val author = story.text("submitter")
+            if (author.isNotEmpty()) Label(author, Modifier.clickable { reader.user(author) }, color = accent)
+            Label(story.text("age"), size = 13, color = muted)
+            Rich(text, reader)
+        }
+        Divider()
+        Row(Modifier.horizontalScroll(rememberScrollState())) {
+            Control(story.text("comments").ifBlank { "Comments" }) { reader.reading = false }
+            ReadingActions(reader, story, true)
+            Control("Text · " + settings.size) {
+                settings.size = when (settings.size) { "Small" -> "Default"; "Default" -> "Large"; else -> "Small" }
+                settings.persist()
+            }
+        }
     }
 }

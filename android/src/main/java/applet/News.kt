@@ -40,15 +40,19 @@ fun News(reader: Reader, settings: Appearance) {
     Column(Modifier.fillMaxSize().background(paper).safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp, end = 60.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            if (reader.pushed) Control("‹", "Back") { reader.back() }
+            if (reader.pushed || reader.reading) Control("‹", "Back") { reader.back() }
             else Box(Modifier.size(30.dp).background(Color(0xffc2410c), RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.Center) { Label("Y", size = 18, color = Color.White, weight = FontWeight.Bold) }
-            Label(reader.screenTitle(), size = 22, weight = FontWeight.Bold,
+            Label(if (reader.reading) "Reader" else reader.screenTitle(), size = 22, weight = FontWeight.Bold,
                 modifier = Modifier.weight(1f).padding(start = 10.dp).semantics { heading() })
             if (!reader.path.startsWith("@") && reader.path != "/submit") HeaderAction("Post") { reader.open("@post") }
-            if (reader.path != "/submit" && (!reader.path.startsWith("@") || reader.searching)) HeaderAction("Feed options") { reader.options = true }
+            if (!reader.reading && reader.path != "/submit" && (!reader.path.startsWith("@") || reader.searching)) HeaderAction("Feed options") { reader.options = true }
         }
         ActionStatus(reader)
+        if (reader.reading) {
+            PostReader(reader, settings)
+            return@Column
+        }
         val savedAge = reader.previewAge
         if (savedAge != null) {
             val minutes = savedAge / 60000
@@ -130,8 +134,13 @@ fun News(reader: Reader, settings: Appearance) {
                 }
                 if (reader.searching) item { SearchPages(reader) }
                 if (reader.route == "/item") item { ThreadFooter(reader) }
-                if (reader.more.isNotEmpty()) item { Control("More") { reader.open(reader.more) } }
+                if (reader.more.isNotEmpty()) item { Control(if (reader.route == "/item") "Next page of comments" else "More") { reader.open(reader.more) } }
             }
+        }
+        if (reader.route == "/item") {
+            val scrolled by remember(reader.scroll) { derivedStateOf { reader.scroll.firstVisibleItemIndex > 0 } }
+            if (scrolled && reader.rows.orEmpty().count { it.optInt("depth") == 0 } > 1)
+                Control("Next top-level comment") { reader.nextRoot() }
         }
         if (!reader.pushed) Tabs(reader)
     }

@@ -240,6 +240,7 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
     var detail by mutableStateOf<JSONObject?>(null)
     private val profiles = linkedMapOf<String, JSONObject>()
     var profile by mutableStateOf<JSONObject?>(null)
+    var reading by mutableStateOf(false)
     var parts by mutableIntStateOf(1)
     val collapsed = mutableStateMapOf<String, Boolean>()
     private val positions = linkedMapOf<String, LazyListState>()
@@ -420,6 +421,7 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
         if (actions.decision != null) actions.decision = null
         else if (storyMenu != null) storyMenu = null
         else if (options) options = false
+        else if (reading) reading = false
         else if (searching && pages.isNotEmpty()) {
             search = pages.removeAt(pages.lastIndex)
             read(true)
@@ -429,6 +431,7 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
     }
 
     fun open(next: String, push: Boolean = true) {
+        reading = false
         if (push) {
             if (history.size == 48) history.removeAt(0)
             history.add(path)
@@ -651,11 +654,22 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
 
     private fun validUser(name: String) = name.matches(Regex("[A-Za-z0-9_-]{1,64}"))
 
+    fun nextRoot() {
+        val comments = visibleThread(rows ?: return, collapsed)
+        val roots = comments.indices.filter { comments[it].optInt("depth") == 0 }
+        if (roots.isEmpty()) return
+        val offset = (if (detail == null) 0 else 1) + (if (failure.isEmpty()) 0 else 1)
+        val current = scroll.firstVisibleItemIndex - offset
+        val next = if (scroll.canScrollForward) roots.firstOrNull { it > current } else null
+        scroll.requestScrollToItem((next ?: roots.first()) + offset)
+    }
+
     fun revealComment(id: String): Boolean {
         if (route != "/item" || id.isBlank()) return false
         val comments = rows ?: return false
         val target = comments.indexOfFirst { it.text("id") == id }
         if (target == -1) return false
+        reading = false
         var depth = comments[target].optInt("depth")
         collapsed.remove(id)
         for (index in target - 1 downTo 0) {
