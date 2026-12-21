@@ -30,6 +30,15 @@ class InteractionTest {
         <style>.nosee{display:none}a{display:inline-block;padding:16px}</style>
     """.trimIndent()
 
+    private val forms = """
+        <table id="hnmain"><tr><td><a id="me">writer</a>
+        <form action="/r" method="post"><input name="title"><input name="url" type="url">
+        <textarea name="text"></textarea></form>
+        <table class="fatitem"><tr class="athing" id="123"><td>
+        <form method="post" action="/comment"><textarea name="text"></textarea></form></td></tr></table>
+        </td></tr></table>
+    """.trimIndent()
+
     @Test fun voteAndSwitchAccount() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             fun waitFor(stage: String, ready: (MainActivity) -> Boolean) {
@@ -53,6 +62,8 @@ class InteractionTest {
                     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
                         if (request.isForMainFrame && request.url.toString() == "https://news.ycombinator.com/")
                             WebResourceResponse("text/html", "UTF-8", html.byteInputStream())
+                        else if (request.isForMainFrame && request.url.path in listOf("/submit", "/item"))
+                            WebResourceResponse("text/html", "UTF-8", forms.byteInputStream())
                         else WebResourceResponse("text/plain", "UTF-8", "".byteInputStream())
                     override fun onPageStarted(view: WebView, address: String, icon: android.graphics.Bitmap?) =
                         navigation.onPageStarted(view, address, icon)
@@ -84,7 +95,22 @@ class InteractionTest {
                 check(it.reader.actions.review != null)
                 page.evaluateJavascript("document.querySelector('#me').textContent='other'", null)
             }
-            waitFor("owner invalidation") { it.reader.account != "fixture" && it.reader.actions.review == null }
+            waitFor("owner invalidation") { it.reader.account == "other" && it.reader.actions.review == null }
+            fun prepare(path: String, command: String, target: String, args: JSONObject) {
+                scenario.onActivity { it.reader.open(path) }
+                waitFor("writer proof $target") { it.reader.account == "writer" && !it.reader.actions.busy }
+                scenario.onActivity {
+                    val actions = it.reader.actions
+                    actions.ask("Prepare", command, target, args)
+                    actions.confirm(requireNotNull(actions.decision))
+                }
+                waitFor("prepare $target") { !it.reader.actions.busy }
+                scenario.onActivity {
+                    check(it.reader.actions.prepared == target) { "$target " + it.reader.actions.message }
+                }
+            }
+            prepare("/submit", "preparePost", "post", JSONObject().put("title", "Draft").put("url", "").put("text", "Body"))
+            prepare("@reply:123", "prepareReply", "reply:123", JSONObject().put("parent", "123").put("text", "Reply"))
         }
     }
 }

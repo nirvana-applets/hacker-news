@@ -19,6 +19,9 @@ data class Decision(val label: String, val command: String, val target: String, 
 class Actions(private val reader: Reader) {
     lateinit var client: Session
     var decision by mutableStateOf<Decision?>(null)
+    var prepared by mutableStateOf("")
+    var preparedDraft by mutableStateOf("")
+    fun draftKey(owner: String, target: String) = key("$owner/$target")
     var busy by mutableStateOf(false)
     var message by mutableStateOf("")
     var review by mutableStateOf<Submission?>(null)
@@ -27,6 +30,8 @@ class Actions(private val reader: Reader) {
 
     fun invalidate() {
         generation++
+        prepared = ""
+        preparedDraft = ""
         job?.cancel()
         decision = null
         review = null
@@ -88,7 +93,7 @@ class Actions(private val reader: Reader) {
                 if (choice == null) return@launch
                 if (!client.verifyAccount("primary")) error("Account changed")
                 ensureCurrent()
-                val baseline = if (choice.command in listOf("setVoted", "setHidden", "setFlagged"))
+                val baseline = if (choice.command in listOf("setVoted", "setHidden", "setFlagged", "preparePost", "prepareReply"))
                     client.actionRevision("primary", choice.command, choice.target) else "0"
                 ensureCurrent()
                 if (baseline != "0") {
@@ -102,10 +107,15 @@ class Actions(private val reader: Reader) {
                 val revision = client.put("operations", address, record, stored?.revision, Json)
                 ensureCurrent()
                 review = operation
-                val result = client.perform(operation, choice.args.put("account", owner), Json).await()
+                val result = client.perform(operation, JSONObject(choice.args.toString()).put("account", owner), Json).await()
                 ensureCurrent()
                 message = outcome(result.status)
                 if (result.status == "confirmed") {
+                    if (choice.command == "preparePost" || choice.command == "prepareReply") {
+                        prepared = choice.target
+                        preparedDraft = choice.args.toString()
+                        message = "Draft copied. Nothing submitted."
+                    }
                     client.markReviewed(operation)
                     ensureCurrent()
                     client.put("operations", address, JSONObject(), revision, Json)

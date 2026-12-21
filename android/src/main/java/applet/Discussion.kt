@@ -20,6 +20,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 fun Reader.screenTitle() = chosen?.title ?: when {
+    path == "/submit" -> "Post"
+    path.startsWith("@reply:") -> "Reply"
     path == "@me" -> "Me"
     path == "@settings" -> "Settings"
     path == "@save" -> "Save story"
@@ -130,7 +132,7 @@ fun Comment(row: JSONObject, reader: Reader) {
             if (row.text("parent").isNotBlank()) Control("Parent") { reader.item(row.text("parent")) }
             Control("Thread") { reader.item(id) }
             if (reader.route == "/item") Control("Collapse") { reader.collapsed[id] = true }
-            if (row.optBoolean("canReply")) Control("Reply ↗") { reader.site("/item?id=" + row.text("id")) }
+            if (row.optBoolean("canReply")) Control("Reply") { reader.open("@reply:$id") }
         }
     }
     Divider()
@@ -160,7 +162,9 @@ fun Detail(value: JSONObject, reader: Reader) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Rich(head.optJSONArray("text"), reader)
             Control(if (reader.account.isNotBlank() && head.optBoolean("canComment")) "Add a comment ↗" else "Sign in to comment ↗") {
-                reader.site(if (reader.account.isNotBlank() && head.optBoolean("canComment")) null else "/login?goto=" + Uri.encode(reader.path.drop(1)))
+                if (reader.account.isNotBlank() && head.optBoolean("canComment")) {
+                    reader.open("@reply:" + reader.path.substringAfter("id=").substringBefore('&'))
+                } else reader.site("/login?goto=" + Uri.encode(reader.path.drop(1)))
             }
             Label(value.optInt("total").toString() + " comments", color = muted, weight = FontWeight.Medium)
             Spacer(Modifier.height(12.dp))

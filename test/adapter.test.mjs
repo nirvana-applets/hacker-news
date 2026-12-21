@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseHTML } from "linkedom";
+import { submit } from "../src/adapter/submit.ts";
 import module from "../src/page.ts";
 import { ROUTES, signInUrl, whenScreen } from "../src/routes.ts";
 import { showComment, threadParts } from "../src/adapter/item.ts";
@@ -322,8 +323,9 @@ test("setField fills one of HN's fields and submit posts HN's form", () => {
   assert.deepEqual(fill.steps, [{ op: "fill", target: { css: "form[action='/r'] [name='url']" }, value: "https://example.com" }]);
   assert.throws(() => call("setField", doc, { name: "fnid", value: "x" }));
   assert.throws(() => call("setField", doc, { name: "title", value: "x".repeat(81) }));
-  assert.deepEqual(call("submit", doc), { steps: [{ op: "submit", target: { css: "form[action='/r']" } }], navigates: true });
-  assert.throws(() => call("submit", parse(submitPage({ form: false }))), /no submit form/);
+  assert.throws(() => call("submit", doc), /Confirmation required/);
+  assert.deepEqual(submit(doc), { steps: [{ op: "submit", target: { css: "form[action='/r']" } }], navigates: true });
+  assert.throws(() => submit(parse(submitPage({ form: false }))), /no submit form/);
 });
 
 test("the account page reads the name and karma, and signOut follows HN's logout link", () => {

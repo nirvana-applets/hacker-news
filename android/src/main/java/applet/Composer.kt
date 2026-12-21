@@ -1,0 +1,105 @@
+package applet
+
+import android.net.Uri
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.*
+import kotlinx.coroutines.*
+import org.json.JSONObject
+
+@Composable
+fun Composer(reader: Reader) {
+    val post = reader.path == "/submit"
+    val parent = reader.path.substringAfter(":", "")
+    val owner = reader.account
+    val target = if (post) "post" else "reply:$parent"
+    val actions = reader.actions
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (reader.failure.isNotEmpty()) {
+            Label(reader.failure)
+            Control("Retry") { reader.open(reader.path, false) }
+            return@Column
+        }
+        if (owner.isEmpty()) {
+            Label(if (reader.signedOut) "Sign in to continue" else "Waiting for Hacker News to verify your account.")
+            Control("Sign in") { reader.site("/login?goto=" + Uri.encode(if (post) "submit" else "item?id=$parent")) }
+            Control("View website") { reader.site() }
+            return@Column
+        }
+        key(owner, target) {
+            val address = actions.draftKey(owner, target)
+            var ready by remember { mutableStateOf(false) }
+            var revision by remember { mutableStateOf<String?>(null) }
+            var title by remember { mutableStateOf("") }
+            var url by remember { mutableStateOf("") }
+            var text by remember { mutableStateOf("") }
+            var error by remember { mutableStateOf("") }
+            var saved by remember { mutableStateOf("") }
+            val draft = JSONObject().put("title", title).put("url", url).put("text", text)
+            LaunchedEffect(address) {
+                try {
+                    val record = actions.client.get("drafts", address, Json)
+                    if (reader.account != owner) return@LaunchedEffect
+                    revision = record?.revision
+                    title = record?.value?.text("title").orEmpty()
+                    url = record?.value?.text("url").orEmpty()
+                    text = record?.value?.text("text").orEmpty()
+                    saved = record?.value?.toString().orEmpty()
+                    ready = true
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { error = "Couldn’t read the draft. Reopen to try again." }
+            }
+            if (error.isNotEmpty()) Label(error, color = accent)
+            if (ready) {
+                val encoded = draft.toString()
+                LaunchedEffect(address) {
+                    snapshotFlow { Triple(title, url, text) }.collect { (heading, link, body) ->
+                        val value = JSONObject().put("title", heading).put("url", link).put("text", body)
+                        if (value.toString() == saved) return@collect
+                        try {
+                            if (reader.account != owner) return@collect
+                            revision = actions.client.put("drafts", address, value, revision, Json)
+                            saved = value.toString()
+                        } catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { error = "Draft not saved. Copy it before leaving." }
+                    }
+                }
+                Label("Writing as $owner", color = muted)
+                if (post) {
+                    Input(title, "Title", Modifier.fillMaxWidth()) { title = it.take(80) }
+                    Input(url, "URL", Modifier.fillMaxWidth()) { url = it.take(2048) }
+                }
+                Label(if (post) "Text" else "Reply")
+                BasicTextField(text, { text = it.take(10000) }, Modifier.fillMaxWidth().heightIn(min = 160.dp)
+                    .background(surface).padding(12.dp).semantics { contentDescription = "Draft text" },
+                    textStyle = TextStyle(color = ink, fontSize = 16.sp), cursorBrush = SolidColor(accent))
+                if (saved == encoded) Label("Draft saved", color = muted)
+                val validUrl = url.isBlank() || runCatching {
+                    val uri = java.net.URI(url.trim())
+                    uri.scheme in listOf("https", "http") && uri.host != null && uri.userInfo == null
+                }.getOrDefault(false)
+                if (!validUrl) Label("Enter an http or https URL.", color = accent)
+                if (actions.prepared == target) {
+                    Label("Review the copy on Hacker News. Your local draft is still here.")
+                    Control("Review on Hacker News") { reader.site() }
+                    if (post && actions.preparedDraft == encoded) Control("Submit post") {
+                        actions.ask("Submit post", "submit", "submit", JSONObject(encoded))
+                    }
+                } else if (saved == encoded && if (post) title.isNotBlank() && validUrl else text.isNotBlank()) {
+                    Control("Prepare for review") {
+                        actions.ask("Copy to Hacker News", if (post) "preparePost" else "prepareReply", target,
+                            if (post) JSONObject(encoded) else JSONObject().put("parent", parent).put("text", text))
+                    }
+                }
+                Control("Open website") { reader.site() }
+            }
+        }
+    }
+}

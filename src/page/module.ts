@@ -1,4 +1,5 @@
 import { toggleEvidence } from "./evidence.ts";
+import { preparePost, formEvidence } from "./forms.ts";
 import { moderate } from "../adapter/moderation.ts";
 import { definePageModule, value } from "@moksha/page";
 import { ORIGIN } from "../model.ts";
@@ -45,16 +46,18 @@ export default definePageModule({
     "ready.search": value(searchReady),
     account: value(accountEvidence),
     toggleEvidence: value(toggleEvidence),
+    formEvidence: value(formEvidence),
     signedOut: value(doc => accountEvidence(doc) === false),
   },
   allowCommand(doc, name, args) {
-    if (!["setHidden", "setFlagged", "prepareReply", "setField", "setVoted", "submit", "signOut"].includes(name)) return true;
+    if (!["setHidden", "setFlagged", "prepareReply", "preparePost", "setField", "setVoted", "submit", "signOut"].includes(name)) return true;
     const owner = (args as { account?: unknown } | null)?.account;
     return typeof owner === "string" && owner.length > 0 && accountEvidence(doc) === owner;
   },
   commands: {
     setHidden: ({ document }, args) => moderate(document, args, "hide"),
     setFlagged: ({ document }, args) => moderate(document, args, "flag"),
+    preparePost: ({ document }, args) => preparePost(document, args),
     prepareReply: ({ document }, args) => prepareReply(document, args),
     setVoted: ({ document }, args) => {
       const account = args?.account;
@@ -84,9 +87,11 @@ export default definePageModule({
     },
     submit: ({ document }, args) => {
       const form = document.querySelector<HTMLFormElement>("form[action='/r']");
-      if (args === undefined) return submit(document);
+      if (args === undefined) throw Error("Confirmation required");
       if (!form || !args?.title) throw new Error("No pending submission");
       const matches = () => typeof args.account === "string" && accountEvidence(document) === args.account && form.isConnected && document.location.origin === ORIGIN &&
+        form.method === "post" && form.action === ORIGIN + "/r" && document.location.pathname === "/submit" &&
+        document.querySelectorAll("form[action='/r']").length === 1 &&
         (["title", "url", "text"] as const).every(name =>
           (form.elements.namedItem(name) as HTMLInputElement | null)?.value === args[name]);
       if (!matches()) throw new Error("The form changed");

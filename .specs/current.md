@@ -307,14 +307,14 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | I14 | Open the other N comments on the website | Pending | Pending |
 | I15 | Comment `[–]` and `[+n]` toggle | Pending | Pending |
 | I16 | Same-page comment link | Pending | Pending |
-| I17 | Reply or add a comment | Pending | Pending |
+| I17 | Reply or add a comment | Pending | Reply fields prepared in emulator fixture, review handoff pending |
 | I18 | Long press, swipe | Pending | Pending |
 | I19 | Profile Submissions, Comments, Favorites | Pending | Posts populated. Other tabs pending |
-| I20 | Post | Pending | Pending |
+| I20 | Post | Pending | Fixture post preparation passed. Final submission outcome pending |
 | I21 | Me: Profile, lists, Guidelines, FAQ | Pending | Pending |
 | I22 | Me: Settings (signed in or out) | Four palettes and three sizes listed, Back restored Me | Settings, Solarized Dark and Large survived restart |
 | I23 | Me: Sign in (signed out) | Pending | Website login and return verified without credentials |
-| I24 | Post: Sign in | Pending | Pending |
+| I24 | Post: Sign in | Pending | Login, return and Back to Home verified |
 | I25 | Me: Sign out | Pending | Pending |
 | I26 | Saved: folder chips with counts (All, Unfiled, each folder), search in the store, the filled bookmark (Edit) | Pending | Counts, folder filter and edit verified. Search pending |
 | I27 | Saved: Manage folders (folder button in the header) | Pending | Pending |

@@ -93,7 +93,8 @@
     "prepareReply": {
       "context": "primary",
       "actionClass": "once",
-      "accountReader": "account"
+      "accountReader": "account",
+      "evidenceReader": "formEvidence"
     },
     "setVoted": {
       "context": "primary",
@@ -135,6 +136,12 @@
       "context": "primary",
       "actionClass": "once",
       "accountReader": "account"
+    },
+    "preparePost": {
+      "context": "primary",
+      "actionClass": "once",
+      "accountReader": "account",
+      "evidenceReader": "formEvidence"
     }
   },
   "services": [

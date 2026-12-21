@@ -223,14 +223,27 @@ class Reader {
                             signedOut = value == false
                             val name = (value as? JSONObject)?.text("name").orEmpty()
                             if (account.isNotEmpty() && account != name) revoke()
-                            val stamp = generation
-                            if (validUser(name) && session.verifyAccount("primary")) {
+                            if (!validUser(name)) {
+                                revoke()
+                                return@collect
+                            }
+                            // Switching users revokes the previous proof during verification.
+                            // Discard that answer and challenge again only for the same publication.
+                            repeat(2) {
+                                val stamp = generation
+                                val verified = session.verifyAccount("primary")
                                 currentCoroutineContext().ensureActive()
-                                if (stamp == generation && account != name) {
-                                    account = name
-                                    actions.recover()
+                                if (subscription.states.value !== state) return@collect
+                                if (stamp == generation) {
+                                    if (!verified) revoke()
+                                    else if (account != name) {
+                                        account = name
+                                        actions.recover()
+                                    }
+                                    return@collect
                                 }
-                            } else revoke()
+                            }
+                            revoke()
                         } else revoke()
                     }
                 }
@@ -328,6 +341,14 @@ class Reader {
         watch = active?.launch {
             try {
                 surface(searching)
+                if (key.startsWith("@reply:") || key == "/submit") {
+                    val target = if (key == "/submit") key else "/item?id=" + key.substringAfter(':')
+                    if (load) {
+                        revoke()
+                        if (!session.loadPath("primary", target)) failure = "Couldn’t reach the form"
+                    }
+                    return@launch
+                }
                 if (key.startsWith("@") && !searching) return@launch
                 if (searching) {
                     val request = search

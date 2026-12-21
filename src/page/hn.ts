@@ -34,7 +34,7 @@ function sessionOf(doc: Document): SessionValue | null {
   if (loginForm(doc)) return false;
   const path = doc.location.pathname;
   const main = doc.querySelector("#hnmain");
-  if (!main || path === "/submit" || path === "/r") return null;
+  if (!main || ((path === "/submit" || path === "/r") && !main.querySelector("#me"))) return null;
   return accountProfile.read(main) ?? false;
 }
 
