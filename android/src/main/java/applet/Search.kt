@@ -39,12 +39,12 @@ fun Tabs(reader: Reader) {
     Divider()
     Row(Modifier.fillMaxWidth().background(card).padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceEvenly) {
-        for ((title, target) in listOf("Home" to reader.home, "Search" to "@search", "Saved" to "@saved")) {
+        for ((title, target) in listOf("Home" to reader.home, "Search" to "@search", "Saved" to "@saved", "Me" to "@me")) {
             val chosen = reader.path == target
             Box(Modifier.heightIn(min = 48.dp).weight(1f).semantics { selected = chosen }
                 .clickable(role = Role.Tab) { reader.tab(target) }, contentAlignment = Alignment.Center) {
                 Label(title, Modifier.background(if (chosen) surface else card, RoundedCornerShape(20.dp))
-                    .padding(horizontal = 18.dp, vertical = 8.dp), 14, if (chosen) accent else muted)
+                    .padding(horizontal = 10.dp, vertical = 8.dp), 14, if (chosen) accent else muted)
             }
         }
     }

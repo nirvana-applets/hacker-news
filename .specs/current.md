@@ -292,7 +292,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | R12 | Other HN URLs | Pending | Pending |
 | R13 | Other origins | Pending | Pending |
 | I01 | Home tab | Pending | Pending |
-| I02 | Saved and Me tabs | Empty Saved and signed-out Me opened | Pending |
+| I02 | Saved and Me tabs | Empty Saved and signed-out Me opened | Signed-out Me and populated Saved verified |
 | I03 | Search field (Search tab or results) | Pending | Typed query settled and retained focus |
 | I04 | Results: eight types, Popularity or Date and six periods including custom dates | Pending | Stories and Comments at Popularity and All time. Remaining filters pending |
 | I05 | Results: numbered pages and arrows | Pending | Pending |
@@ -312,8 +312,8 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | I19 | Profile Submissions, Comments, Favorites | Pending | Posts populated. Other tabs pending |
 | I20 | Post | Pending | Pending |
 | I21 | Me: Profile, lists, Guidelines, FAQ | Pending | Pending |
-| I22 | Me: Settings (signed in or out) | Four palettes and three sizes listed, Back restored Me | Pending |
-| I23 | Me: Sign in (signed out) | Pending | Pending |
+| I22 | Me: Settings (signed in or out) | Four palettes and three sizes listed, Back restored Me | Settings, Solarized Dark and Large survived restart |
+| I23 | Me: Sign in (signed out) | Pending | Website login and return verified without credentials |
 | I24 | Post: Sign in | Pending | Pending |
 | I25 | Me: Sign out | Pending | Pending |
 | I26 | Saved: folder chips with counts (All, Unfiled, each folder), search in the store, the filled bookmark (Edit) | Pending | Counts, folder filter and edit verified. Search pending |

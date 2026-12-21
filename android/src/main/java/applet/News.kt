@@ -16,14 +16,6 @@ import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 
-internal val paper = Color(0xfff8f6f2)
-internal val card = Color.White
-internal val ink = Color(0xff1c1b18)
-internal val muted = Color(0xff656159)
-internal val surface = Color(0xffefece6)
-internal val line = Color(0xffe8e2d7)
-internal val accent = Color(0xffc53f05)
-
 @Composable
 fun Label(text: String, modifier: Modifier = Modifier, size: Int = 15, color: Color = ink, weight: FontWeight = FontWeight.Normal) {
     BasicText(text, modifier, style = TextStyle(color = color, fontSize = size.sp,
@@ -41,7 +33,7 @@ fun Control(text: String, description: String = text, action: () -> Unit) {
 }
 
 @Composable
-fun News(reader: Reader) {
+fun News(reader: Reader, settings: Appearance) {
     Column(Modifier.fillMaxSize().background(paper).safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 12.dp, end = 96.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -52,6 +44,11 @@ fun News(reader: Reader) {
                 modifier = Modifier.weight(1f).padding(start = 10.dp).semantics { heading() })
             if (!reader.path.startsWith("@")) Control("+", "Post") { reader.site("/submit") }
             if (!reader.path.startsWith("@") || reader.searching) Control("⋯", "Feed options") { reader.options = true }
+        }
+        if (reader.path == "@me" || reader.path == "@settings") {
+            Box(Modifier.weight(1f)) { Personal(reader, settings) }
+            if (!reader.pushed) Tabs(reader)
+            return@Column
         }
         if (reader.path in listOf("@save", "@saved", "@folders")) {
             Box(Modifier.weight(1f)) { LibraryScreen(reader) }

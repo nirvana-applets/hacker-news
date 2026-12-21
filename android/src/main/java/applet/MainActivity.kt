@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.light(0, 0))
+        val settings = Appearance(getSharedPreferences("appearance", MODE_PRIVATE))
         DebugControls.install(this)
         val root = FrameLayout(this)
         setContentView(root)
@@ -36,7 +37,7 @@ class MainActivity : ComponentActivity() {
         root.addView(primary)
         root.addView(search)
         fun screen(searching: Boolean) = ComposeView(this).apply {
-            setContent { if (reader.searching == searching) News(reader) }
+            setContent { if (reader.searching == searching) ThemedNews(reader, settings) }
         }
         val view = screen(false)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -137,6 +138,10 @@ class Reader {
     val searching get() = path == "@search"
     var search by mutableStateOf(Search())
     var results by mutableStateOf<JSONObject?>(null)
+    var account by mutableStateOf("")
+        private set
+    var signedOut by mutableStateOf(false)
+        private set
     val library = Library()
     var storyMenu by mutableStateOf<JSONObject?>(null)
     var editing by mutableStateOf<JSONObject?>(null)
@@ -184,6 +189,30 @@ class Reader {
         session = client
         library.session = client
         active = scope
+        scope.launch {
+            val query = Query("primary", "session", emptyMap(), "memory", emptyList(), "memory")
+            try {
+                session.observe(query, Bounds(0, 1)) { JSONObject(it) }.use { subscription ->
+                    subscription.states.collect { state ->
+                        account = ""
+                        signedOut = false
+                        if (state is FeedState.Rows) {
+                            val value = state.items.singleOrNull()?.value?.opt("value")
+                            signedOut = value == false
+                            val name = (value as? JSONObject)?.text("name").orEmpty()
+                            if (validUser(name) && session.verifyAccount("primary")) {
+                                currentCoroutineContext().ensureActive()
+                                account = name
+                            }
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                account = ""
+            }
+        }
         read(false)
         scope.launch {
             snapshotFlow { rows != null }.first { it }
@@ -199,6 +228,8 @@ class Reader {
 
     fun detach() {
         active = null
+        account = ""
+        signedOut = false
         rows = null
         more = ""
     }

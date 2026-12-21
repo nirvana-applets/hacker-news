@@ -20,6 +20,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 fun Reader.screenTitle() = chosen?.title ?: when {
+    path == "@me" -> "Me"
+    path == "@settings" -> "Settings"
     path == "@save" -> "Save story"
     path == "@saved" -> "Saved"
     path == "@folders" -> "Folders"
@@ -63,14 +65,17 @@ fun StoryTitle(row: JSONObject, reader: Reader) {
 private fun Rich(parts: JSONArray?, reader: Reader) {
     if (parts == null || parts.length() == 0) return
     val context = LocalContext.current
-    val content = remember(parts, context) {
+    val foreground = ink
+    val link = accent
+    val scale = readingScale.current
+    val content = remember(parts, context, foreground, link) {
         buildAnnotatedString {
             for (i in 0 until parts.length()) {
                 val part = parts.getJSONObject(i)
                 val url = part.text("href")
                 if (url.isNotEmpty()) pushLink(LinkAnnotation.Clickable(url) { reader.link(context, url) })
                 withStyle(SpanStyle(
-                    color = if (url.isEmpty()) ink else accent,
+                    color = if (url.isEmpty()) foreground else link,
                     fontFamily = if (part.optBoolean("code")) FontFamily.Monospace else FontFamily.Default,
                     fontWeight = if (part.optBoolean("strong")) FontWeight.Bold else FontWeight.Normal,
                     fontStyle = if (part.optBoolean("em")) FontStyle.Italic else FontStyle.Normal
@@ -80,7 +85,7 @@ private fun Rich(parts: JSONArray?, reader: Reader) {
         }
     }
     SelectionContainer {
-        BasicText(content, Modifier.padding(vertical = 8.dp), style = TextStyle(fontSize = 16.sp, lineHeight = 24.sp))
+        BasicText(content, Modifier.padding(vertical = 8.dp), style = TextStyle(fontSize = (16 * scale).sp, lineHeight = (24 * scale).sp))
     }
 }
 
@@ -153,8 +158,8 @@ fun Detail(value: JSONObject, reader: Reader) {
         head.optJSONObject("comment")?.let { Comment(it, reader) }
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Rich(head.optJSONArray("text"), reader)
-            Control(if (head.optBoolean("canComment")) "Add a comment ↗" else "Sign in to comment ↗") {
-                reader.site(if (head.optBoolean("canComment")) null else "/login?goto=" + Uri.encode(reader.path.drop(1)))
+            Control(if (reader.account.isNotBlank() && head.optBoolean("canComment")) "Add a comment ↗" else "Sign in to comment ↗") {
+                reader.site(if (reader.account.isNotBlank() && head.optBoolean("canComment")) null else "/login?goto=" + Uri.encode(reader.path.drop(1)))
             }
             Label(value.optInt("total").toString() + " comments", color = muted, weight = FontWeight.Medium)
             Spacer(Modifier.height(12.dp))
