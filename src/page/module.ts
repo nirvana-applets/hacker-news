@@ -101,7 +101,13 @@ export default definePageModule({
       const result = signOut(document);
       if (!("steps" in result) || args === undefined) return result;
       const link = document.querySelector("a#logout");
+      const href = link?.getAttribute("href");
+      if (!href) throw Error("No logout destination");
+      const url = new URL(href, document.location.href);
+      if (url.origin !== ORIGIN || url.pathname !== "/logout" || !url.searchParams.get("auth") ||
+          url.searchParams.getAll("auth").length !== 1 || url.username || url.password) throw Error("Invalid logout destination");
       return { ...result, guard: (target: Element | null) => !!link && target === link && link.isConnected &&
+        link.getAttribute("href") === href && new URL(href, document.baseURI).href === url.href &&
         document.querySelectorAll("a#logout").length === 1 && typeof args.account === "string" &&
         accountEvidence(document) === args.account };
     },

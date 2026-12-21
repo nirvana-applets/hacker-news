@@ -27,6 +27,26 @@ class Actions(private val reader: Reader) {
     private var generation = 0L
     private var job: Job? = null
 
+    private var logout: Submission? = null
+    private var logoutDeadline = 0L
+    private var observedLogout: String? = null
+
+    fun signedOutObserved() {
+        val operation = logout ?: return
+        logout = null
+        if (android.os.SystemClock.elapsedRealtime() > logoutDeadline) return
+        observedLogout = operation.submissionId
+        message = "Signed out of Hacker News"
+    }
+
+    fun verifiedHidden(): Boolean {
+        val operation = review ?: return false
+        if (operation.command != "setHidden" || !operation.target.startsWith("hide:") ||
+            reader.account.isEmpty() || reader.path != "/hidden?id=" + reader.account) return false
+        val id = operation.target.substringAfter(':')
+        return reader.rows?.singleOrNull { it.text("id") == id }?.optBoolean("canUnhide") == true
+    }
+
     fun invalidate() {
         generation++
         prepared = ""
@@ -75,16 +95,19 @@ class Actions(private val reader: Reader) {
                         old.getString("submission"), old.getString("attempt"), old.getString("revision"))
                     val receipt = client.lookup(previous)
                     ensureCurrent()
+                    val observed = previous.command == "signOut" && previous.submissionId == observedLogout
                     if (acknowledge && previous == review) {
                         if (receipt != null) client.markReviewed(previous)
                         ensureCurrent()
                         client.put("operations", address, JSONObject(), stored.revision, Json)
                         ensureCurrent()
                         review = null
-                        message = "Reviewed"
+                        if (observed) observedLogout = null
+                        message = if (observed) "" else "Reviewed"
                     } else {
                         review = previous
-                        message = outcome(receipt?.status)
+                        message = if (observed) "You signed out earlier. Review that session change."
+                            else outcome(receipt?.status, previous.command)
                     }
                     return@launch
                 }
@@ -105,9 +128,14 @@ class Actions(private val reader: Reader) {
                 val revision = client.put("operations", address, record, stored?.revision, Json)
                 ensureCurrent()
                 review = operation
+                if (operation.command == "signOut") {
+                    logout = operation
+                    logoutDeadline = android.os.SystemClock.elapsedRealtime() + 5000
+                }
                 val result = client.perform(operation, JSONObject(choice.args.toString()).put("account", owner), Json).await()
                 ensureCurrent()
-                message = outcome(result.status)
+                message = outcome(result.status, operation.command)
+                if (result.status in listOf("rejected", "cancelled") && operation == logout) logout = null
                 if (result.status == "confirmed") {
                     if (choice.command == "preparePost" || choice.command == "prepareReply") {
                         prepared = choice.target
@@ -129,11 +157,16 @@ class Actions(private val reader: Reader) {
         }
     }
 
-    private fun outcome(status: String?) = when (status) {
+    private fun outcome(status: String?, command: String) = when (status) {
         "confirmed" -> "Confirmed by Hacker News"
         "cancelled" -> "Cancelled before sending"
         "rejected" -> "Hacker News rejected the action."
-        else -> "Outcome unknown. Check Hacker News before trying again."
+        else -> when (command) {
+            "submit" -> "Posting isn’t confirmed. A redirect can lead to an existing story. Your draft is saved."
+            "signOut" -> "Sign-out isn’t confirmed. Check your account before trying again."
+            "setHidden" -> "Check Hidden to verify this story. A missing row alone cannot confirm a change."
+            else -> "Outcome unknown. Check Hacker News before trying again."
+        }
     }
 }
 
@@ -166,9 +199,18 @@ fun ActionStatus(reader: Reader) {
     }
     if (actions.message.isNotEmpty() || actions.busy) {
         Column(Modifier.fillMaxWidth().background(surface).padding(horizontal = 16.dp)) {
-            Label(if (actions.busy) "Checking Hacker News…" else actions.message)
+            Label(when {
+                actions.busy -> "Checking Hacker News…"
+                actions.verifiedHidden() -> "This story is in your Hidden list."
+                reader.form?.optBoolean("rejected") == true && actions.review?.command == "submit" ->
+                    "Hacker News returned the form. Review the website message."
+                else -> actions.message
+            })
             if (!actions.busy) FlowRow {
                 if (actions.review != null) {
+                    if (actions.review?.target?.startsWith("hide:") == true && !actions.verifiedHidden()) {
+                        Control("Check Hidden") { reader.open("/hidden?id=" + reader.account) }
+                    }
                     Control("Check website") { reader.site() }
                     Control("I’ve reviewed this") { actions.acknowledge() }
                 } else Control("Dismiss") { actions.message = "" }

@@ -379,3 +379,17 @@ test("vote evidence needs the opposite signed link for this item", async () => {
   doc.querySelector("#me").remove();
   assert.equal(toggleEvidence(doc, input), null);
 });
+
+test("a rejected post exposes no form values to the original editor", () => {
+  const doc = parse(submitPage({ message: "Try again" }), "https://news.ycombinator.com/r");
+  const data = new Map();
+  publishHn({ feed: (name, key) => ({ set: value => data.set(key, value) }) }, doc, "/r");
+  assert.deepEqual(data.get("/submit"), { rejected: true });
+  assert.deepEqual(data.get("/r"), { unidentified: true });
+});
+
+test("refuse a substituted sign-out link", () => {
+  const doc = parse(layout("").replace("logout?auth=", "https://example.org/logout?auth="),
+    "https://news.ycombinator.com/");
+  assert.throws(() => call("signOut", doc, { account: "alice" }), /Invalid logout destination/);
+});

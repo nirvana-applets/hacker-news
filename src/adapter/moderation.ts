@@ -25,6 +25,7 @@ function linkFor(row: Element, operation: Operation, undo = false) {
 export function moderationControls(row: Element) {
   return {
     ...(linkFor(row, "hide") && { canHide: true }),
+    ...(linkFor(row, "hide", true) && { canUnhide: true }),
     ...(linkFor(row, "flag") && { canFlag: true }),
   };
 }

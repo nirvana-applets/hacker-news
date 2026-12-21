@@ -13,6 +13,7 @@ export interface TextPart {
 
 export interface Story {
   canHide?: boolean;
+  canUnhide?: boolean;
   canFlag?: boolean;
   excerpt?: string;
   id: string;

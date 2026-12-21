@@ -35,7 +35,10 @@ function sessionOf(doc: Document): SessionValue | null {
   const path = doc.location.pathname;
   const main = doc.querySelector("#hnmain");
   if (!main || ((path === "/submit" || path === "/r") && !main.querySelector("#me"))) return null;
-  return accountProfile.read(main) ?? false;
+  const owner = accountProfile.read(main);
+  if (owner) return owner;
+  // A partially rendered header or a missing account label does not prove logout.
+  return main.querySelector(".pagetop a[href^='login'], .pagetop a[href^='/login']") ? false : null;
 }
 
 /**
@@ -78,7 +81,11 @@ export function publishHn(page: PageRuntime, doc: Document, key: string) {
   if (path === "/submit" || path === "/r") {
     const element = doc.querySelector(FORM);
     const owner = mainAccount(doc);
-    page.feed(FEEDS.form, key).set(element ? (owner ? { ...form.read(element), owner } : { unidentified: true }) : null);
+    const result = element ? (owner ? { ...form.read(element), owner } : { unidentified: true }) : null;
+    page.feed(FEEDS.form, key).set(result);
+    // The original editor can remain mounted across navigation to the rejection
+    // page. Never send a different account's field values to that editor.
+    if (path === "/r" && element) page.feed(FEEDS.form, "/submit").set({ rejected: true });
     return;
   }
   if (["/formatdoc", "/newsfaq.html", "/newsguidelines.html", "/lists", "/leaders"].includes(path)) {

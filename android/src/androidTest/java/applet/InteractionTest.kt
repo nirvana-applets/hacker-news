@@ -25,6 +25,8 @@ class InteractionTest {
         <td class="title"><span class="titleline"><a href="item?id=123">Fixture story</a></span></td></tr>
         <tr><td></td><td></td><td class="subtext"><span class="subline">
         <span class="score" id="score_123">3 points</span> by <a class="hnuser" href="user?id=test">test</a>
+        <a href="hide?id=123&amp;auth=fake" onclick="event.preventDefault();document.getElementById('123').remove()">hide</a>
+        <a href="flag?id=123&amp;auth=fake" onclick="event.preventDefault();this.href='unflag?id=123&amp;auth=fake';this.textContent='unflag'">flag</a>
         <a id="un_123" class="nosee" onclick="event.preventDefault()" href="vote?id=123&amp;how=un&amp;auth=fake">unvote</a>
         <a href="item?id=123">2 comments</a></span></td></tr></table></td></tr></table>
         <style>.nosee{display:none}a{display:inline-block;padding:16px}</style>
@@ -32,6 +34,7 @@ class InteractionTest {
 
     private val forms = """
         <table id="hnmain"><tr><td><a id="me">writer</a>
+        <a id="logout" href="/logout?auth=fake" onclick="event.preventDefault();document.getElementById('me').outerHTML='<span class=pagetop><a href=login>login</a></span>'">logout</a>
         <form action="/r" method="post"><input name="title"><input name="url" type="url">
         <textarea name="text"></textarea></form>
         <table class="fatitem"><tr class="athing" id="123"><td>
@@ -98,7 +101,10 @@ class InteractionTest {
                 page.stopLoading()
                 page.webViewClient = object : WebViewClient() {
                     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
-                        if (request.isForMainFrame && request.url.path in listOf("/", "/hidden", "/upvoted"))
+                        if (request.isForMainFrame && request.url.path == "/hidden")
+                            WebResourceResponse("text/html", "UTF-8", html.replace("hide?id=", "unhide?id=")
+                                .replace(">hide</a>", ">unhide</a>").byteInputStream())
+                        else if (request.isForMainFrame && request.url.path in listOf("/", "/upvoted"))
                             WebResourceResponse("text/html", "UTF-8", html.byteInputStream())
                         else if (request.isForMainFrame && request.url.path in listOf("/submit", "/item"))
                             WebResourceResponse("text/html", "UTF-8",
@@ -174,6 +180,26 @@ class InteractionTest {
             waitFor("wrong owner") { it.reader.failure.contains("another account") && it.reader.rows == null }
             scenario.onActivity { it.reader.open("/") }
             waitFor("home again") { it.reader.account == "fixture" && !it.reader.actions.busy && !it.reader.rows.isNullOrEmpty() }
+            fun moderate(label: String, command: String) {
+                scenario.onActivity {
+                    val actions = it.reader.actions
+                    actions.ask(label, command, label.lowercase() + ":123", JSONObject().put("id", "123").put("undo", false))
+                    actions.confirm(requireNotNull(actions.decision))
+                }
+                waitFor(label) { !it.reader.actions.busy }
+            }
+            moderate("Flag", "setFlagged")
+            scenario.onActivity { check(it.reader.actions.message == "Confirmed by Hacker News") { it.reader.actions.message } }
+            moderate("Hide", "setHidden")
+            scenario.onActivity {
+                check(it.reader.actions.review != null && !it.reader.actions.verifiedHidden())
+                it.reader.open("/hidden?id=fixture")
+            }
+            waitFor("verified hidden") { it.reader.actions.verifiedHidden() && !it.reader.actions.busy }
+            scenario.onActivity { it.reader.actions.acknowledge() }
+            waitFor("review hide") { !it.reader.actions.busy && it.reader.actions.review == null }
+            scenario.onActivity { it.reader.open("/") }
+            waitFor("returned from hidden") { it.reader.account == "fixture" && !it.reader.actions.busy && !it.reader.rows.isNullOrEmpty() }
             scenario.onActivity {
                 check(it.reader.rows?.firstOrNull()?.optBoolean("voted") == false)
                 val actions = it.reader.actions
@@ -225,6 +251,13 @@ class InteractionTest {
             }
             waitFor("changed website draft") { it.reader.form?.text("title") == "Edited" }
             prepare("@reply:123", "prepareReply", "reply:123", JSONObject().put("parent", "123").put("text", "Reply"))
+            scenario.onActivity {
+                val actions = it.reader.actions
+                actions.ask("Sign out", "signOut", "session")
+                actions.confirm(requireNotNull(actions.decision))
+            }
+            waitFor("signed out evidence") { it.reader.signedOut && it.reader.account.isEmpty() }
+            scenario.onActivity { check(it.reader.actions.message == "Signed out of Hacker News") }
         }
     }
 }

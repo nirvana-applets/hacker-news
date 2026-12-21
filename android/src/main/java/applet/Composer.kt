@@ -27,6 +27,12 @@ fun Composer(reader: Reader) {
             Control("Retry") { reader.open(reader.path, false) }
             return@Column
         }
+        if (reader.path == "/submit" && reader.form?.optBoolean("rejected") == true) {
+            Label("Hacker News returned the form. Check its message before trying again. Your draft is still saved.")
+            Control("Read Hacker News message") { reader.site() }
+            Control("Return to draft") { reader.open("@post", false) }
+            return@Column
+        }
         if (reader.path == "/submit" && reader.form?.optBoolean("unidentified") == true) {
             Label("Hacker News doesn’t show the account on this form. Your draft is saved. Check the account and post on the website.")
             Control("Open Hacker News") { reader.site() }

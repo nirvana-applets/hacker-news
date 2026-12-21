@@ -292,7 +292,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | R08 | user | Pending | Live author profile opened Posts. Back restored discussion |
 | R09 | formatdoc, faq, guidelines, lists, leaders | Pending | Live Guidelines and FAQ displayed. Other information routes pending |
 | R10 | submit | Pending | Pending |
-| R11 | submit-result | Pending | Pending |
+| R11 | submit-result | Pending | Adapter rejection tested without leaking fields. Live submission not exercised |
 | R12 | Other HN URLs | Pending | Pending |
 | R13 | Other origins | Pending | Pending |
 | I01 | Home tab | Pending | Pending |
@@ -319,7 +319,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | I22 | Me: Settings (signed in or out) | Four palettes and three sizes listed, Back restored Me | Settings, Solarized Dark and Large survived restart |
 | I23 | Me: Sign in (signed out) | Pending | Website login and return verified without credentials |
 | I24 | Post: Sign in | Pending | Login, return and Back to Home verified |
-| I25 | Me: Sign out | Pending | Pending |
+| I25 | Me: Sign out | Pending | Controlled sign-out showed loss of account and a signed-out notice. Substituted link refused in source test |
 | I26 | Saved: folder chips with counts (All, Unfiled, each folder), search in the store, the filled bookmark (Edit) | Pending | Counts, folder filter and edit verified. Search pending |
 | I27 | Saved: Manage folders (folder button in the header) | Pending | Pending |
 | I28 | Refresh button and pull to refresh (every routed screen; Saved and Categories reread the service) | Pending | Pull gesture exercised. Exact reload, offline behavior and Saved refresh pending |
@@ -359,8 +359,8 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | L08 | Unknown outcome after process death | Pending | Pending |
 | L09 | Private cache expiry without a live owner | Pending | Pending |
 | L10 | Drawer, Recents, website return and shortcuts | Pending | Fixture covered the website while stopped and restored proof on resume. Launcher and shortcut checks pending |
-| I30 | setHidden | Pending | Pending |
-| I31 | setFlagged | Pending | Pending |
+| I30 | setHidden | Pending | A disappearing row stayed uncertain. A verified Hidden row and inverse control resolved current visibility for review |
+| I31 | setFlagged | Pending | Fixture confirmed the inverse Flag control |
 
 ### Comparison sources and procedures
 

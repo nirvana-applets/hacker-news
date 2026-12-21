@@ -32,6 +32,9 @@ fun StoryMenu(row: JSONObject, reader: Reader) {
                 if (row.optBoolean("canHide")) Control("Hide") {
                     reader.actions.ask("Hide", "setHidden", "hide:$id", JSONObject().put("id", id).put("undo", false))
                 }
+                if (row.optBoolean("canUnhide")) Control("Unhide") {
+                    reader.actions.ask("Unhide", "setHidden", "unhide:$id", JSONObject().put("id", id).put("undo", true))
+                }
                 if (row.optBoolean("canFlag")) Control("Flag") {
                     reader.actions.ask("Flag", "setFlagged", "flag:$id", JSONObject().put("id", id).put("undo", false))
                 }

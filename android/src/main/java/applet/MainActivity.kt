@@ -335,6 +335,7 @@ class Reader(private val lifetime: CoroutineScope? = null) {
                             if (account.isNotEmpty() && account != name) revoke()
                             if (!validUser(name)) {
                                 revoke()
+                                if (signedOut) actions.signedOutObserved()
                                 return@collect
                             }
                             // Switching users revokes the previous proof during verification.
