@@ -15,6 +15,15 @@ android {
         targetSdk = 37
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    flavorDimensions += "runtime"
+    productFlavors {
+        create("standalone") { dimension = "runtime" }
+        create("lite") { dimension = "runtime"; applicationIdSuffix = ".lite" }
+    }
+    for (variant in listOf("liteDeveloper", "liteFixture", "liteRelease")) {
+        val channel = if (variant == "liteRelease") "Release" else "Developer"
+        sourceSets.maybeCreate(variant).assets.srcDir("build/generated/moksha/lite${channel}Assets")
+    }
     testBuildType = "fixture"
     buildTypes {
         create("fixture") {
@@ -44,7 +53,8 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     implementation("computer.nirvana.moksha:sdk-kotlin:0.8.0")
     implementation("computer.nirvana.moksha:diagnostics:0.8.0")
-    runtimeOnly("computer.nirvana.moksha:provider-embedded:0.8.0")
+    add("standaloneRuntimeOnly", "computer.nirvana.moksha:provider-embedded:0.8.0")
+    add("liteRuntimeOnly", "computer.nirvana.moksha:provider-shared:0.8.0")
     implementation(libs.androidx.activity)
     implementation(libs.compose.foundation)
 }

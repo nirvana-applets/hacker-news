@@ -323,3 +323,7 @@ Load comment bodies around the measured viewport while keeping the ordered comme
 ## decision-0053 · Reuse the active window for incoming links
 
 2026-12-21. Use a single task for public links so opening a second story or profile reuses the app session. Validate new intents with the cold-start parser. Preserve an active website, editor or unresolved action and refuse a new link if unsaved changes cannot flush. A link that arrives before the session is ready reloads on attachment.
+
+## decision-0054 · Keep runtime choice out of product code
+
+2026-12-21. Build Standalone and Lite from one source tree. A separate Lite application ID prevents an upgrade from silently changing the runtime or transferring account state. This means a second sign-in and separate local data. Keep Standalone as the normal development check, select Lite for service changes and require both for release verification.

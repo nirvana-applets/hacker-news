@@ -10,6 +10,47 @@ import org.json.JSONObject
 import org.junit.Test
 
 class InteractionTest {
+    companion object {
+        @org.junit.BeforeClass @JvmStatic fun enrollDisposableLiteFixture() {
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            val id = instrumentation.targetContext.packageName
+            if (id == "app.moksha.a0c2ab77babcbf67947cc.fixture.dev") return
+            check(id == "app.moksha.a0c2ab77babcbf67947cc.lite.fixture.dev")
+            val ui = instrumentation.uiAutomation
+            fun find(node: AccessibilityNodeInfo, predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+                if (predicate(node)) return node
+                return (0 until node.childCount).firstNotNullOfOrNull { index ->
+                    node.getChild(index)?.let { find(it, predicate) }
+                }
+            }
+            // Approval belongs to the disposable test identity. Never approve a different caller.
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                val limit = android.os.SystemClock.elapsedRealtime() + 30000
+                var approved = false
+                while (android.os.SystemClock.elapsedRealtime() < limit) {
+                    val root = ui.rootInActiveWindow
+                    if (root?.packageName?.toString() == "computer.nirvana.moksha.runtime.dev" &&
+                        find(root) { it.text?.toString()?.contains(id) == true } != null) {
+                        val button = find(root) { it.text?.toString().equals("Allow", true) && it.isClickable }
+                        if (button?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) {
+                            approved = true
+                            break
+                        }
+                    }
+                    Thread.sleep(100)
+                }
+                check(approved) { "Expected consent for the Lite fixture" }
+                while (android.os.SystemClock.elapsedRealtime() < limit) {
+                    var ready = false
+                    scenario.onActivity { ready = it.hasWindowFocus() }
+                    if (ready) break
+                    Thread.sleep(100)
+                }
+                instrumentation.waitForIdleSync()
+            }
+        }
+    }
+
     private fun pressControl(name: String) {
         val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
         fun find(node: AccessibilityNodeInfo?, match: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {

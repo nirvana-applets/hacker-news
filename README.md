@@ -1,6 +1,6 @@
 # Hacker News for Android
 
-The Kotlin applet runs independently with an embedded Moksha runtime. Home and Me use the primary Hacker News context. Search opens a separate context for Algolia when needed. Saved uses a local SQLite database through the bundled bookmarks module. Each installation owns its session and saved data.
+Standalone runs independently. Experimental Lite uses Moksha Runtime after you approve access. Both builds use the same Kotlin screens. Home and Me use the primary Hacker News context. Search opens a separate context for Algolia when needed. Saved uses a local SQLite database through the bundled bookmarks module. Each installation owns its session and saved data.
 
 ## Local build
 
@@ -16,7 +16,7 @@ npm run verify:source
 npm run build
 ```
 
-The build checks and packages the service, generates the local Kotlin SDK and bindings, and builds the developer APK in android/build/outputs/apk/developer. Do not assemble directly against stale generated files. MOKSHA_SERVELETS_DIR can point to another parent directory containing bookmarks.
+The build checks and packages the service, generates the local Kotlin SDK and bindings, and builds the developer APK in android/build/outputs/apk/standalone/developer. Use `npm run build -- --runtime shared` for android/build/outputs/apk/lite/developer. Each variant has its own sign-in, drafts, bookmarks and settings. Do not assemble directly against stale generated files. MOKSHA_SERVELETS_DIR can point to another parent directory containing bookmarks.
 
 ## Verify an emulator
 
@@ -25,6 +25,8 @@ Set ANDROID_SERIAL to an assigned emulator with empty fixture slots. Run
 ```sh
 npm run verify:android -- --suite hn --device "$ANDROID_SERIAL" --application computer.nirvana.moksha.dev
 ```
+
+Ordinary feature checks run Standalone. Append `--runtime shared` for Lite or `--runtime all` for integration. Lite tests require an empty Moksha Runtime Dev slot. The verifier installs the runtime for the fixture and removes it afterwards. For release verification append `--release` with MOKSHA_RUNTIME_RELEASE_SHA256 set to the public runtime certificate digest. This runs both fixtures and builds unsigned release APKs. Signing and publication are separate.
 
 The fixture uses a separate application ID. Its WebView serves synthetic account and form pages for write tests. No login or real site mutation is required. The source workflow checks the adapter, manifest, kit and tests without access to the private companion checkout. The APK and emulator gate runs locally before release.
 
