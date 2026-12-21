@@ -58,6 +58,7 @@ fun News(reader: Reader, settings: Appearance) {
                 }
                 if (reader.notice.isNotEmpty()) {
                     Label(reader.notice)
+                    if (reader.offerReload) Control("Refresh") { reader.refresh() }
                     Control("Dismiss") { reader.notice = "" }
                 }
             }

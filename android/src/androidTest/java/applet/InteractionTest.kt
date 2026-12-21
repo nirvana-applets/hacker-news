@@ -72,6 +72,14 @@ class InteractionTest {
             reader.articleScroll.dispatchRawDelta(180f)
             reader.rows = discussion
             check(reader.revealComment("2") && !reader.reading && reader.articleScroll.value == 0)
+            reader.refresh()
+            reader.failure = "First feed"
+            check(!reader.refreshing && reader.failure == "Couldn’t refresh. First feed")
+            reader.failure = "Second feed"
+            check(reader.failure == "Couldn’t refresh. Second feed")
+            reader.open("/")
+            reader.failure = "Initial load"
+            check(reader.failure == "Initial load")
         }
     }
 

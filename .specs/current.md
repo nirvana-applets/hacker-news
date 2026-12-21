@@ -302,7 +302,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | I05 | Results: numbered pages and arrows | Pending | Samsung custom range, Next, scroll to footer, Back restored page one footer, Next reopened page two at the top. Emulator also restored duplicate visits after recreation. |
 | I06 | Results: story or comment links | Pending | Primary website target opened over Search and returned with renewed proof in the emulator fixture. Live comment links pending |
 | I07 | Feed chips (Top, New, Best, Ask, Show, Jobs, Past, Comments) | Pending | Visited all eight chips. Verified public story lists and Comments navigation |
-| I08 | Story title, comments, user | Pending | Emulator verified discussion, profile, Reader and next root. Samsung kept a scrolled Reader after Home and reopen. API 37 fixture checks fresh Read after explicit close and offset reset on a comment jump. |
+| I08 | Story title, comments, user | Pending | Emulator verified discussion, profile, Reader and next root. Samsung preserved the Reader position on resume, and Comments then Read returned to the top. API 37 checked comment jumps. |
 | I09 | Save (swipe left, long press, or tap the saved label) | Pending | Left swipe opened Save. Cancel restored the feed. Story actions and saved marker verified |
 | I10 | Upvote and unvote (stories and comments, signed in only) | Pending | Emulator fixture confirmed upvote and kept ineffective unvote uncertain |
 | I11 | More (feed) | Pending | More loaded the next Posts page. Back restored the scrolled list at More |
@@ -322,7 +322,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | I25 | Me: Sign out | Pending | The fixture followed logout to a signed-out page and cleared the account |
 | I26 | Saved: folder chips with counts (All, Unfiled, each folder), search in the store, the filled bookmark (Edit) | Pending | Counts, folder filter and edit verified. Search pending |
 | I27 | Saved: Manage folders (folder button in the header) | Pending | Pending |
-| I28 | Refresh button and pull to refresh (every routed screen; Saved and Categories reread the service) | Pending | Pull gesture exercised. Exact reload, offline behavior and Saved refresh pending |
+| I28 | Refresh button and pull to refresh (every routed screen; Saved and Categories reread the service) | Pending | Pull gesture exercised. Samsung Feed options → Refresh returned live rows. Saved and folder refresh still pending. |
 | I29 | Save editor: Save, Save changes, Remove from Saved | Pending | Save, remove and undo with note verified |
 | U01 | Theme tokens per theme (`solarized-light`, `solarized-dark`, `white`, `black`), applied before the first paint; HN's density and orange kept (decisions 0002, 0034) | Pending | Pending |
 | U02 | Screen motion through the SDK `ScreenStack` (decision-0033): screens under the front one stay mounted, so Back shows them at their scroll position; each screen reads its own route and status | Pending | Pending |
@@ -330,7 +330,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | U04 | Tab bar on tab roots only; Back on details; reselect returns to start or scrolls to top | Pending | Pending |
 | U05 | Menu corner clear on every screen | Pending | Pending |
 | U06 | One skeleton per destination, delayed fade, then one opacity breath | Pending | Pending |
-| U07 | Content wins over loading; a failed refresh keeps content with "Couldn't refresh" | Pending | Refresh retains public content. Browser notices now dismiss independently. Only an active refresh adds a refresh prefix. |
+| U07 | Content wins over loading; a failed refresh keeps content with "Couldn't refresh" | Pending | API 37 checked consecutive refresh errors and a new ordinary read. Only errors from a refresh get the prefix. Browser notices dismiss independently. |
 | U08 | Stale first: kept data shows at once with the progress bar, never a skeleton; Home's feed and the account are kept on the phone for the next start (decision-0017) | Pending | Saved public headlines on offline emulator and phone Back. Only signed-out views qualify for storage |
 | U09 | Empty and "not found" states only after the screen's feeds delivered on a settled page | Pending | Pending |
 | U10 | Errors with Try again and View website | Pending | Startup retry recovered via the accessibility control. The controlled draft-return flow passed twice with the updated SDK. Terminal account subscription injection remains open. |

@@ -16,6 +16,10 @@ import computer.nirvana.moksha.client.SessionSignal
 import computer.nirvana.moksha.contracts.Bounds
 import computer.nirvana.moksha.contracts.Query
 import computer.nirvana.moksha.runtime.DebugControls
+import computer.nirvana.moksha.runtime.DebugLayer
+import computer.nirvana.moksha.runtime.DebugRuns
+import computer.nirvana.moksha.runtime.DebugStage
+import computer.nirvana.moksha.client.ClientFailure
 import computer.nirvana.moksha.sdk.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
@@ -27,7 +31,7 @@ open class MainActivity : ComponentActivity() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var session: Session? = null
     private val drafts by lazy { androidx.lifecycle.ViewModelProvider(this)[DraftStore::class.java] }
-    internal val reader by lazy { Reader(drafts) }
+    internal val reader by lazy { Reader(drafts, packageName) }
     private var started = false
     private var foreground: Job? = null
 
@@ -172,7 +176,12 @@ val feeds = listOf(
 
 fun JSONObject.text(name: String): String = if (isNull(name)) "" else optString(name)
 
-class Reader(private val drafts: DraftStore = DraftStore()) {
+class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwner: String? = null) {
+    private fun recordFailure(error: Exception) {
+        val code = (error as? ClientFailure)?.code ?: return
+        DebugRuns.current(debugOwner ?: return)?.event(DebugLayer.UI, DebugStage.ERROR, code = code)
+    }
+
     fun draft(address: String): Draft = drafts.editor(address)
 
     private lateinit var session: Session
@@ -277,14 +286,23 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
             refreshing = false
         }
     var more by mutableStateOf("")
-    var notice by mutableStateOf("")
+    private var noticeText by mutableStateOf("")
+    var notice: String
+        get() = noticeText
+        set(value) {
+            noticeText = value
+            offerReload = false
+        }
+    var offerReload by mutableStateOf(false)
+        private set
+    private var refreshRead = false
     var accountUnavailable by mutableStateOf(false)
         private set
     private var problem by mutableStateOf("")
     var failure: String
         get() = problem
         set(value) {
-            problem = if (refreshing && value.isNotEmpty()) "Couldn’t refresh. $value" else value
+            problem = if (refreshRead && value.isNotEmpty()) "Couldn’t refresh. $value" else value
             if (value.isNotEmpty()) refreshing = false
         }
     val chosen get() = feeds.firstOrNull { it.path == path.substringBefore('?') }
@@ -431,8 +449,9 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (error: Exception) {
                 currentCoroutineContext().ensureActive()
+                recordFailure(error)
                 revoke()
                 accountUnavailable = true
             }
@@ -501,22 +520,30 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
     }
 
     fun site(target: String? = null) {
+        val source = path
         active?.launch {
+            var loaded = false
+            fun unavailable() {
+                if (path != source) return
+                notice = "Website unavailable"
+                offerReload = loaded
+            }
             try {
                 val context = if (searching && target == null) "search" else "primary"
                 if (target != null && !session.loadPath("primary", target)) {
-                    notice = "Website unavailable"
+                    unavailable()
                     return@launch
                 }
+                loaded = target != null
                 val fromSearch = searching && context == "primary"
                 if (fromSearch) surface(false)
                 try {
-                    if (!session.showWebsite(context)) notice = "Website unavailable"
+                    if (!session.showWebsite(context)) unavailable()
                 } finally {
                     if (fromSearch && !inWebsite && searching) surface(true)
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { notice = "Website unavailable" }
+            catch (error: Exception) { recordFailure(error); unavailable() }
         }
     }
 
@@ -561,6 +588,7 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
         val key = path
         openingStory = null
         notice = ""
+        refreshRead = retain
         refreshing = retain
         if (!retain) {
             // Keep the Reader offset, but reload account-dependent vote controls.
@@ -706,7 +734,7 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
                     observe(feed, key, 60) { rows = it; failure = "" }
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { failure = "Couldn’t open this feed" }
+            catch (error: Exception) { recordFailure(error); failure = "Couldn’t open this feed" }
         }
     }
 
