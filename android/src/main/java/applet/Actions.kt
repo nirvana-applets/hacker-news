@@ -1,0 +1,171 @@
+package applet
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import computer.nirvana.moksha.runtime.Submission
+import computer.nirvana.moksha.sdk.Session
+import java.security.MessageDigest
+import java.util.UUID
+import kotlinx.coroutines.*
+import org.json.JSONObject
+
+data class Decision(val label: String, val command: String, val target: String, val args: JSONObject, val owner: String)
+
+/** Persist only the identifiers for receipt lookup, never website controls or draft text. */
+class Actions(private val reader: Reader) {
+    lateinit var client: Session
+    var decision by mutableStateOf<Decision?>(null)
+    var busy by mutableStateOf(false)
+    var message by mutableStateOf("")
+    var review by mutableStateOf<Submission?>(null)
+    private var generation = 0L
+    private var job: Job? = null
+
+    fun invalidate() {
+        generation++
+        job?.cancel()
+        decision = null
+        review = null
+        message = ""
+        busy = false
+    }
+
+    fun ask(label: String, command: String, target: String, args: JSONObject = JSONObject()) {
+        if (busy || review != null || reader.account.isEmpty()) return
+        reader.storyMenu = null
+        decision = Decision(label, command, target, args, reader.account)
+    }
+
+    private fun key(name: String) = MessageDigest.getInstance("SHA-256").digest(name.toByteArray())
+        .joinToString("") { "%02x".format(it) }
+
+    fun recover() = run(null, false)
+    fun acknowledge() = run(null, true)
+    fun confirm(choice: Decision) {
+        if (choice != decision || choice.owner != reader.account) return
+        decision = null
+        run(choice, false)
+    }
+
+    private fun run(choice: Decision?, acknowledge: Boolean) {
+        if (busy) return
+        val owner = reader.account.ifEmpty { return }
+        val scope = reader.foreground() ?: return
+        val stamp = generation
+        fun ensureCurrent() {
+            if (stamp != generation || owner != reader.account) throw CancellationException()
+        }
+        busy = true
+        message = ""
+        job = scope.launch {
+            try {
+                val address = key(owner)
+                val stored = client.get("operations", address, Json)
+                ensureCurrent()
+                val old = stored?.value
+                if (old != null && old.has("submission")) {
+                    val previous = Submission("primary", old.getString("command"), old.getString("target"),
+                        old.getString("submission"), old.getString("attempt"), old.getString("revision"))
+                    val receipt = client.lookup(previous)
+                    ensureCurrent()
+                    if (acknowledge && previous == review) {
+                        if (receipt != null) client.markReviewed(previous)
+                        ensureCurrent()
+                        client.put("operations", address, JSONObject(), stored.revision, Json)
+                        ensureCurrent()
+                        review = null
+                        message = "Reviewed"
+                    } else {
+                        review = previous
+                        message = outcome(receipt?.status)
+                    }
+                    return@launch
+                }
+                if (choice == null) return@launch
+                if (!client.verifyAccount("primary")) error("Account changed")
+                ensureCurrent()
+                val baseline = if (choice.command in listOf("setVoted", "setHidden", "setFlagged"))
+                    client.actionRevision("primary", choice.command, choice.target) else "0"
+                ensureCurrent()
+                if (baseline != "0") {
+                    message = "This item changed. Refresh before trying again."
+                    return@launch
+                }
+                val operation = Submission("primary", choice.command, choice.target, UUID.randomUUID().toString(),
+                    UUID.randomUUID().toString(), baseline)
+                val record = JSONObject().put("submission", operation.submissionId).put("attempt", operation.attemptId)
+                    .put("command", operation.command).put("target", operation.target).put("revision", baseline)
+                val revision = client.put("operations", address, record, stored?.revision, Json)
+                ensureCurrent()
+                review = operation
+                val result = client.perform(operation, choice.args.put("account", owner), Json).await()
+                ensureCurrent()
+                message = outcome(result.status)
+                if (result.status == "confirmed") {
+                    client.markReviewed(operation)
+                    ensureCurrent()
+                    client.put("operations", address, JSONObject(), revision, Json)
+                    ensureCurrent()
+                    review = null
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (stamp == generation) message = "Couldn’t verify this action. Check Hacker News before trying again."
+            } finally {
+                if (stamp == generation) busy = false
+            }
+        }
+    }
+
+    private fun outcome(status: String?) = when (status) {
+        "confirmed" -> "Confirmed by Hacker News"
+        "cancelled" -> "Cancelled before sending"
+        "rejected" -> "Hacker News rejected the action."
+        else -> "Outcome unknown. Check Hacker News before trying again."
+    }
+}
+
+@Composable
+fun Vote(row: JSONObject, reader: Reader) {
+    if (reader.account.isEmpty() || reader.path.startsWith("@")) return
+    val undo = row.optBoolean("voted")
+    if (!undo && !row.optBoolean("canVote")) return
+    val id = row.text("id")
+    val label = if (undo) "Unvote" else "Upvote"
+    Control(label) {
+        reader.actions.ask(label, "setVoted", (if (undo) "unvote:" else "vote:") + id,
+            JSONObject().put("id", id).put("voted", !undo))
+    }
+}
+
+@Composable
+fun ActionStatus(reader: Reader) {
+    val actions = reader.actions
+    actions.decision?.let { choice ->
+        Dialog({ actions.decision = null }) {
+            Column(Modifier.background(card).padding(18.dp)) {
+                Label(choice.label + " as " + choice.owner + "?")
+                Row {
+                    Control("Cancel") { actions.decision = null }
+                    Control(choice.label) { actions.confirm(choice) }
+                }
+            }
+        }
+    }
+    if (actions.message.isNotEmpty() || actions.busy) {
+        Column(Modifier.fillMaxWidth().background(surface).padding(horizontal = 16.dp)) {
+            Label(if (actions.busy) "Checking Hacker News…" else actions.message)
+            if (!actions.busy) FlowRow {
+                if (actions.review != null) {
+                    Control("Check website") { reader.site() }
+                    Control("I’ve reviewed this") { actions.acknowledge() }
+                } else Control("Dismiss") { actions.message = "" }
+            }
+        }
+    }
+}

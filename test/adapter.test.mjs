@@ -350,3 +350,30 @@ be snarky.</p><p> </p><p><i>Thanks</i> <b>all</b>.</p></td></tr></table></center
     { text: "Thanks", em: true }, { text: " " }, { text: "all", strong: true }, { text: "." },
   ]);
 });
+
+test("vote evidence needs the opposite signed link for this item", async () => {
+  const { toggleEvidence } = await import("../src/page/evidence.ts");
+  const doc = parse(feedPage(), "https://news.ycombinator.com/");
+  const input = { target: "vote:1001", submissionId: "s", attemptId: "a" };
+  assert.deepEqual(toggleEvidence(doc, input), { ...input, revision: "0", accepted: false });
+  const arrow = doc.querySelector("#up_1001");
+  arrow.classList.add("nosee");
+  assert.equal(toggleEvidence(doc, input), null);
+  const undo = doc.createElement("a");
+  undo.id = "un_1001";
+  undo.setAttribute("href", "vote?id=1001&how=un&auth=fixture");
+  arrow.after(undo);
+  undo.classList.add("nosee");
+  arrow.classList.remove("nosee");
+  assert.equal(readStory(doc.querySelector("tr.athing")).voted, false);
+  undo.classList.remove("nosee");
+  arrow.classList.add("nosee");
+  assert.deepEqual(toggleEvidence(doc, input), { ...input, revision: "1", accepted: true });
+  assert.equal(toggleEvidence(doc, { target: "unvote:1001" }).revision, "0");
+  undo.setAttribute("href", "https://example.org/vote?id=1001&how=un&auth=fixture");
+  assert.equal(toggleEvidence(doc, input), null);
+  undo.setAttribute("href", "vote?id=1001&id=2001&how=un&auth=fixture");
+  assert.equal(toggleEvidence(doc, input), null);
+  doc.querySelector("#me").remove();
+  assert.equal(toggleEvidence(doc, input), null);
+});

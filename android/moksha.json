@@ -81,12 +81,14 @@
     "setHidden": {
       "context": "primary",
       "actionClass": "toggle",
-      "accountReader": "account"
+      "accountReader": "account",
+      "evidenceReader": "toggleEvidence"
     },
     "setFlagged": {
       "context": "primary",
       "actionClass": "toggle",
-      "accountReader": "account"
+      "accountReader": "account",
+      "evidenceReader": "toggleEvidence"
     },
     "prepareReply": {
       "context": "primary",
@@ -96,7 +98,8 @@
     "setVoted": {
       "context": "primary",
       "actionClass": "toggle",
-      "accountReader": "account"
+      "accountReader": "account",
+      "evidenceReader": "toggleEvidence"
     },
     "loadMore": {
       "context": "primary",

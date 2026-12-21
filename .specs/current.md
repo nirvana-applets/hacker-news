@@ -300,7 +300,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | I07 | Feed chips (Top, New, Best, Ask, Show, Jobs, Past, Comments) | Pending | Pending |
 | I08 | Story title, comments, user | Pending | Pending |
 | I09 | Save (swipe left, long press, or tap the saved label) | Pending | Story actions and saved marker verified. Swipe pending |
-| I10 | Upvote and unvote (stories and comments, signed in only) | Pending | Pending |
+| I10 | Upvote and unvote (stories and comments, signed in only) | Pending | Emulator fixture confirmed upvote and kept ineffective unvote uncertain |
 | I11 | More (feed) | Pending | Pending |
 | I12 | Load more comments | Pending | Pending |
 | I13 | Next page of comments | Pending | Pending |
@@ -351,7 +351,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | L04 | Large text, TalkBack order, motion disabled | Pending | Pending |
 | L05 | Rotation during search and reply editing | Pending | Pending |
 | L06 | Offline open and refresh retry | Pending | Pending |
-| L07 | Account switch during a pending action | Pending | Pending |
+| L07 | Account switch during a pending action | Pending | Owner change cleared review after uncertain vote. In-flight switch pending |
 | L08 | Unknown outcome after process death | Pending | Pending |
 | L09 | Private cache expiry without a live owner | Pending | Pending |
 | L10 | Drawer, Recents, website return and shortcuts | Pending | Pending |

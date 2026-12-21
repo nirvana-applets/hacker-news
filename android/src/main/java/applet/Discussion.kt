@@ -125,7 +125,8 @@ fun Comment(row: JSONObject, reader: Reader) {
             Label(row.text("age"), Modifier.clickable { reader.item(row.text("id")) }, 14, muted)
         }
         Rich(row.optJSONArray("parts"), reader)
-        Row {
+        FlowRow {
+            Vote(row, reader)
             if (row.text("parent").isNotBlank()) Control("Parent") { reader.item(row.text("parent")) }
             Control("Thread") { reader.item(id) }
             if (reader.route == "/item") Control("Collapse") { reader.collapsed[id] = true }

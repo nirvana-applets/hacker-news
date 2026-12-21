@@ -45,6 +45,7 @@ fun News(reader: Reader, settings: Appearance) {
             if (!reader.path.startsWith("@")) Control("+", "Post") { reader.site("/submit") }
             if (!reader.path.startsWith("@") || reader.searching) Control("⋯", "Feed options") { reader.options = true }
         }
+        ActionStatus(reader)
         if (reader.path == "@me" || reader.path == "@settings") {
             Box(Modifier.weight(1f)) { Personal(reader, settings) }
             if (!reader.pushed) Tabs(reader)
@@ -154,6 +155,7 @@ internal fun Story(row: JSONObject, reader: Reader) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(vertical = 7.dp)) {
                 if (id in reader.library.ids) Label("Saved", Modifier.clickable { reader.save(row) }, 13, accent)
+                Vote(row, reader)
                 val score = row.text("score").substringBefore(' ')
                 if (score.isNotBlank()) Label("▲ " + score, size = 13, color = muted, weight = FontWeight.Bold)
                 val author = row.text("submitter")

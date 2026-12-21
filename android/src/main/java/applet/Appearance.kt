@@ -113,6 +113,7 @@ fun Personal(reader: Reader, settings: Appearance) {
             Control("Sign in") { reader.site("/login?goto=news") }
         } else {
             Label(name, size = 20, weight = FontWeight.Bold)
+            Control("Sign out") { reader.actions.ask("Sign out", "signOut", "session") }
             Control("Profile") { reader.user(name) }
             for ((label, route) in listOf("My submissions" to "submitted", "My comments" to "threads",
                 "HN favorites" to "favorites", "Upvoted" to "upvoted", "Hidden" to "hidden")) {

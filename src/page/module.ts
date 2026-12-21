@@ -1,3 +1,4 @@
+import { toggleEvidence } from "./evidence.ts";
 import { moderate } from "../adapter/moderation.ts";
 import { definePageModule, value } from "@moksha/page";
 import { ORIGIN } from "../model.ts";
@@ -43,6 +44,7 @@ export default definePageModule({
     "ready.submit": value(submitReady),
     "ready.search": value(searchReady),
     account: value(accountEvidence),
+    toggleEvidence: value(toggleEvidence),
     signedOut: value(doc => accountEvidence(doc) === false),
   },
   allowCommand(doc, name, args) {

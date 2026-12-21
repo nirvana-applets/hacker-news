@@ -10,6 +10,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.OnBackPressedCallback
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.ComposeView
+import computer.nirvana.moksha.client.SessionSignal
 import computer.nirvana.moksha.contracts.Bounds
 import computer.nirvana.moksha.contracts.Query
 import computer.nirvana.moksha.runtime.DebugControls
@@ -21,7 +22,7 @@ import org.json.JSONObject
 class MainActivity : ComponentActivity() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var session: Session? = null
-    private val reader = Reader()
+    internal val reader = Reader()
     private var started = false
     private var foreground: Job? = null
 
@@ -142,6 +143,21 @@ class Reader {
         private set
     var signedOut by mutableStateOf(false)
         private set
+    val actions = Actions(this)
+    fun foreground() = active
+    private var guard: java.io.Closeable? = null
+    private var epoch = ""
+    private var generation = 0L
+    private fun revoke() {
+        generation++
+        account = ""
+        actions.invalidate()
+        if (route in listOf("/hidden", "/upvoted")) {
+            rows = null
+            more = ""
+            storyMenu = null
+        }
+    }
     val library = Library()
     var storyMenu by mutableStateOf<JSONObject?>(null)
     var editing by mutableStateOf<JSONObject?>(null)
@@ -188,29 +204,40 @@ class Reader {
     fun attach(client: Session, scope: CoroutineScope) {
         session = client
         library.session = client
+        actions.client = client
+        guard = client.onSignal { signal ->
+            if (signal is SessionSignal.Account && signal.context == "primary") {
+                if (!signal.verified || account.isNotEmpty() && epoch.isNotEmpty() && signal.epoch != epoch) revoke()
+                epoch = signal.epoch
+            }
+        }
         active = scope
         scope.launch {
             val query = Query("primary", "session", emptyMap(), "memory", emptyList(), "memory")
             try {
                 session.observe(query, Bounds(0, 1)) { JSONObject(it) }.use { subscription ->
                     subscription.states.collect { state ->
-                        account = ""
                         signedOut = false
                         if (state is FeedState.Rows) {
                             val value = state.items.singleOrNull()?.value?.opt("value")
                             signedOut = value == false
                             val name = (value as? JSONObject)?.text("name").orEmpty()
+                            if (account.isNotEmpty() && account != name) revoke()
+                            val stamp = generation
                             if (validUser(name) && session.verifyAccount("primary")) {
                                 currentCoroutineContext().ensureActive()
-                                account = name
-                            }
-                        }
+                                if (stamp == generation && account != name) {
+                                    account = name
+                                    actions.recover()
+                                }
+                            } else revoke()
+                        } else revoke()
                     }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                account = ""
+                revoke()
             }
         }
         read(false)
@@ -227,15 +254,18 @@ class Reader {
     }
 
     fun detach() {
+        guard?.close()
+        guard = null
         active = null
-        account = ""
+        revoke()
         signedOut = false
         rows = null
         more = ""
     }
 
     fun back(): Boolean {
-        if (storyMenu != null) storyMenu = null
+        if (actions.decision != null) actions.decision = null
+        else if (storyMenu != null) storyMenu = null
         else if (options) options = false
         else if (searching && pages.isNotEmpty()) {
             search = pages.removeAt(pages.lastIndex)
@@ -363,7 +393,16 @@ class Reader {
                         }
                     }
                     val feed = if (route in listOf("/newcomments", "/threads")) "list_comments" else "list_stories"
-                    observe(feed, key, 60) { rows = it; failure = "" }
+                    observe(feed, key, 60) {
+                        if (route in listOf("/hidden", "/upvoted") && (account.isBlank() ||
+                            key.substringAfter("id=", "").substringBefore('&') != account)) {
+                            rows = null
+                            failure = "Verify your account and refresh."
+                        } else {
+                            rows = it
+                            failure = ""
+                        }
+                    }
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { failure = "Couldn’t open this feed" }

@@ -13,8 +13,15 @@ android {
         versionName = "0.7.0"
         minSdk = 26
         targetSdk = 37
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    testBuildType = "fixture"
     buildTypes {
+        create("fixture") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".fixture.dev"
+            matchingFallbacks.add("release")
+        }
         create("developer") {
             initWith(getByName("debug"))
             applicationIdSuffix = ".dev"
@@ -30,9 +37,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
-androidComponents.beforeVariants { it.enable = it.buildType in setOf("developer", "release") }
+androidComponents.beforeVariants { it.enable = it.buildType in setOf("developer", "release", "fixture") }
 
 dependencies {
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.test.runner)
     implementation("computer.nirvana.moksha:sdk-kotlin:0.8.0")
     implementation(libs.androidx.activity)
     implementation(libs.compose.foundation)

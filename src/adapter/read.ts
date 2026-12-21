@@ -132,7 +132,8 @@ function voteState(id: string, ...holders: (Element | null | undefined)[]) {
     return null;
   };
   const up = find("up");
-  const voted = up?.classList.contains("nosee") === true || find("un") !== null;
+  const undo = find("un");
+  const voted = up?.classList.contains("nosee") === true || (!!undo && !undo.closest(".nosee,[hidden]"));
   return { canVote: up !== null && !voted, voted };
 }
 
