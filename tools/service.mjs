@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const home = process.env.MOKSHA_HOME;
@@ -14,4 +15,7 @@ execFileSync(process.execPath, [resolve(home, 'packages/cli/bin/moksha.mjs'), 's
   { stdio: 'inherit' });
 const assets = resolve('android/build/generated/services/moksha-services');
 mkdirSync(assets, { recursive: true });
-copyFileSync(resolve(service, 'dist/servelet.wasm'), resolve(assets, 'library.wasm'));
+const modulePath = resolve(service, 'dist/servelet.wasm');
+const digest = createHash('sha256').update(readFileSync(modulePath)).digest('hex');
+copyFileSync(modulePath, resolve(assets, 'library.wasm'));
+writeFileSync(resolve(assets, 'library.wasm.sha256'), digest);

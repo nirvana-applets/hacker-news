@@ -23,6 +23,7 @@ class Library {
     lateinit var session: Session
     private val gate = Mutex()
     private var ready = false
+    private var indexed = false
     var folders by mutableStateOf<List<JSONObject>>(emptyList())
     var ids by mutableStateOf<Set<String>>(emptySet())
     var entries by mutableStateOf<List<JSONObject>>(emptyList())
@@ -58,6 +59,8 @@ class Library {
 
     suspend fun load() = gate.withLock {
         refresh()
+        // This install is the sole writer. Save and remove update ids under the same lock.
+        if (indexed && counts.getInt("all") == ids.size) return@withLock
         val seen = mutableSetOf<String>()
         var cursor = ""
         do {
@@ -69,6 +72,7 @@ class Library {
             cursor = next
         } while (cursor.isNotEmpty() && seen.size < 50000)
         ids = seen
+        indexed = true
     }
 
     suspend fun list(append: Boolean = false) = gate.withLock {

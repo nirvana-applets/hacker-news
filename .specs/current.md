@@ -407,6 +407,8 @@ The tables above describe the 0.6.1 behavior to preserve. Build 0.7.0 under andr
 
 ### Factory feedback
 
+- GO-05 now explains how to package the service digest and check the final APK. Verified the build with kit index SHA-256 3fde4d53a431ffd9e5f2f5f1c63b4264f61e4c0a41f8f476ed70e4ef3cd493ff.
+
 - Unchanged data after website review left actions locked. The Kotlin stack now documents the Website signal and rechecking proof. Verified with the unchanged fixture and refreshed kit index SHA-256 4e9ce85b0c9652467a6912656f6b4b3bbdabf17bd3f614c7fe87868123fe53ae.
 
 - Native service binding was missing from the starter workflow. After GO-05, the Kotlin app packages the checked module in moksha-services and uses the public session call. Consulted build-servelet, service and distribution. Kit index SHA-256 90a50bbcb2e564601e786d2b2d1ef48bf9f28cc02c70b1416c996dbc0bcca1a1. The embedded module digest matched the local build and records survived a cold launch.
