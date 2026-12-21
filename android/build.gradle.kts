@@ -24,6 +24,7 @@ android {
     buildFeatures { compose = true }
     sourceSets.getByName("main").java.srcDir("build/generated/moksha/java")
     sourceSets.getByName("main").assets.srcDir("build/generated/moksha/assets")
+    sourceSets.getByName("main").assets.srcDir("build/generated/services")
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

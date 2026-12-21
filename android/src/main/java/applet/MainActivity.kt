@@ -15,6 +15,7 @@ import computer.nirvana.moksha.contracts.Query
 import computer.nirvana.moksha.runtime.DebugControls
 import computer.nirvana.moksha.sdk.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
@@ -136,6 +137,14 @@ class Reader {
     val searching get() = path == "@search"
     var search by mutableStateOf(Search())
     var results by mutableStateOf<JSONObject?>(null)
+    val library = Library()
+    var storyMenu by mutableStateOf<JSONObject?>(null)
+    var editing by mutableStateOf<JSONObject?>(null)
+    fun save(story: JSONObject) {
+        storyMenu = null
+        editing = story
+        open("@save")
+    }
     var home = "/"
     private val pages = mutableListOf<Search>()
 
@@ -173,8 +182,19 @@ class Reader {
 
     fun attach(client: Session, scope: CoroutineScope) {
         session = client
+        library.session = client
         active = scope
         read(false)
+        scope.launch {
+            snapshotFlow { rows != null }.first { it }
+            try {
+                library.load()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Saved and the editor offer explicit retries. Keep the feed readable.
+            }
+        }
     }
 
     fun detach() {
@@ -184,7 +204,8 @@ class Reader {
     }
 
     fun back(): Boolean {
-        if (options) options = false
+        if (storyMenu != null) storyMenu = null
+        else if (options) options = false
         else if (searching && pages.isNotEmpty()) {
             search = pages.removeAt(pages.lastIndex)
             read(true)
@@ -246,6 +267,7 @@ class Reader {
         watch = active?.launch {
             try {
                 surface(searching)
+                if (key.startsWith("@") && !searching) return@launch
                 if (searching) {
                     val request = search
                     results = null

@@ -20,6 +20,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 fun Reader.screenTitle() = chosen?.title ?: when {
+    path == "@save" -> "Save story"
+    path == "@saved" -> "Saved"
+    path == "@folders" -> "Folders"
     searching -> "Search"
     profile != null || route == "/user" -> "Profile"
     route == "/item" -> "Discussion"

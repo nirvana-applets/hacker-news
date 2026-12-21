@@ -50,9 +50,15 @@ fun News(reader: Reader) {
                 contentAlignment = Alignment.Center) { Label("Y", size = 18, color = Color.White, weight = FontWeight.Bold) }
             Label(reader.screenTitle(), size = 22, weight = FontWeight.Bold,
                 modifier = Modifier.weight(1f).padding(start = 10.dp).semantics { heading() })
-            if (!reader.searching) Control("+", "Post") { reader.site("/submit") }
-            Control("⋯", "Feed options") { reader.options = true }
+            if (!reader.path.startsWith("@")) Control("+", "Post") { reader.site("/submit") }
+            if (!reader.path.startsWith("@") || reader.searching) Control("⋯", "Feed options") { reader.options = true }
         }
+        if (reader.path in listOf("@save", "@saved", "@folders")) {
+            Box(Modifier.weight(1f)) { LibraryScreen(reader) }
+            if (!reader.pushed) Tabs(reader)
+            return@Column
+        }
+        if (reader.library.removed != null) Control("Review removed bookmark and undo") { reader.open("@saved") }
         if (reader.searching) SearchHeader(reader)
         else if (!reader.pushed) LazyRow(contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -108,6 +114,7 @@ fun News(reader: Reader) {
         }
         if (!reader.pushed) Tabs(reader)
     }
+    reader.storyMenu?.let { StoryMenu(it, reader) }
     if (reader.options) Dialog({ reader.options = false }) {
         Column(Modifier.fillMaxWidth().background(card, RoundedCornerShape(18.dp)).padding(16.dp)) {
             Label("Feed options", size = 18, weight = FontWeight.Bold)
@@ -138,14 +145,18 @@ private fun Loading() {
 internal fun Story(row: JSONObject, reader: Reader) {
     val id = row.text("id")
     val open = { reader.item(id) }
-    Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = open).height(IntrinsicSize.Min)) {
-        Box(Modifier.width(44.dp).padding(top = 10.dp, end = 10.dp), contentAlignment = Alignment.TopEnd) {
+    Row(Modifier.fillMaxWidth().combinedClickable(role = Role.Button, onClick = open,
+        onLongClick = { reader.storyMenu = row }).height(IntrinsicSize.Min)) {
+        Box(Modifier.width(44.dp).fillMaxHeight().clickable(role = Role.Button, onClickLabel = "Story actions") {
+            reader.storyMenu = row
+        }.semantics { contentDescription = "Story actions" }.padding(top = 10.dp, end = 10.dp), contentAlignment = Alignment.TopEnd) {
             Label(row.text("rank"), size = 13, color = muted)
         }
         Column(Modifier.weight(1f).padding(top = 10.dp, end = 10.dp, bottom = 6.dp)) {
             StoryTitle(row, reader)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(vertical = 7.dp)) {
+                if (id in reader.library.ids) Label("Saved", Modifier.clickable { reader.save(row) }, 13, accent)
                 val score = row.text("score").substringBefore(' ')
                 if (score.isNotBlank()) Label("▲ " + score, size = 13, color = muted, weight = FontWeight.Bold)
                 val author = row.text("submitter")

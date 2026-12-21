@@ -134,6 +134,8 @@
       "accountReader": "account"
     }
   },
-  "services": [],
+  "services": [
+    "library"
+  ],
   "classification": "memory"
 }

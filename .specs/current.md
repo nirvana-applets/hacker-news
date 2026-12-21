@@ -299,7 +299,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | I06 | Results: story or comment links | Pending | Pending |
 | I07 | Feed chips (Top, New, Best, Ask, Show, Jobs, Past, Comments) | Pending | Pending |
 | I08 | Story title, comments, user | Pending | Pending |
-| I09 | Save (swipe left, long press, or tap the saved label) | Pending | Pending |
+| I09 | Save (swipe left, long press, or tap the saved label) | Pending | Story actions and saved marker verified. Swipe pending |
 | I10 | Upvote and unvote (stories and comments, signed in only) | Pending | Pending |
 | I11 | More (feed) | Pending | Pending |
 | I12 | Load more comments | Pending | Pending |
@@ -316,10 +316,10 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | I23 | Me: Sign in (signed out) | Pending | Pending |
 | I24 | Post: Sign in | Pending | Pending |
 | I25 | Me: Sign out | Pending | Pending |
-| I26 | Saved: folder chips with counts (All, Unfiled, each folder), search in the store, the filled bookmark (Edit) | Pending | Pending |
+| I26 | Saved: folder chips with counts (All, Unfiled, each folder), search in the store, the filled bookmark (Edit) | Pending | Counts, folder filter and edit verified. Search pending |
 | I27 | Saved: Manage folders (folder button in the header) | Pending | Pending |
 | I28 | Refresh button and pull to refresh (every routed screen; Saved and Categories reread the service) | Pending | Pending |
-| I29 | Save editor: Save, Save changes, Remove from Saved | Pending | Pending |
+| I29 | Save editor: Save, Save changes, Remove from Saved | Pending | Save, remove and undo with note verified |
 | U01 | Theme tokens per theme (`solarized-light`, `solarized-dark`, `white`, `black`), applied before the first paint; HN's density and orange kept (decisions 0002, 0034) | Pending | Pending |
 | U02 | Screen motion through the SDK `ScreenStack` (decision-0033): screens under the front one stay mounted, so Back shows them at their scroll position; each screen reads its own route and status | Pending | Pending |
 | U03 | Instant taps: rows and links open on the finger's lift; a discussion opened from a list draws the story at once, with the comment skeleton under it (decision-0033) | Pending | Pending |
@@ -338,9 +338,9 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | U16 | Toast region raised above the tab bar | Pending | Pending |
 | U17 | Reduced motion covers `*`, `*::before` and `*::after` | Pending | Pending |
 | U18 | Pressed states, compact metadata targets, no tap flash or text selection on controls | Pending | Pending |
-| D01 | `library` service, `/v1/namespaces/hn/bookmarks/{itemId}` | Pending | Pending |
-| D02 | `library` service, `/v1/namespaces/hn/folders/{id}` | Pending | Pending |
-| D03 | Local storage `hn:saved-ids:v1` | Pending | Pending |
+| D01 | `library` service, `/v1/namespaces/hn/bookmarks/{itemId}` | Pending | Cold reopen and undo verified |
+| D02 | `library` service, `/v1/namespaces/hn/folders/{id}` | Pending | Create and filter verified. Rename and delete pending |
+| D03 | Local storage `hn:saved-ids:v1` | Pending | Restored from service on cold Home |
 | D04 | Applet storage `settings`, key `app` | Pending | Pending |
 | D05 | Local storage `hn.reply.*` | Pending | Pending |
 | D06 | Local storage `hn:saved-labels:v1` | Pending | Pending |
@@ -402,6 +402,8 @@ A missing fixture or unreachable path remains a gap. Never infer a live pass.
 The tables above describe the 0.6.1 behavior to preserve. Build 0.7.0 under android. Start with a bounded list from the primary context and select the feed by path and query. Bind discussions to the item and part key. The search origin needs a separate mounted context. Confirm account proof for private views and invalidate both pending and accepted proof on document replacement. The comparison ledger remains pending until each Android journey is observed.
 
 ### Factory feedback
+
+- Native service binding was missing from the starter workflow. After GO-05, the Kotlin app packages the checked module in moksha-services and uses the public session call. Consulted build-servelet, service and distribution. Kit index SHA-256 90a50bbcb2e564601e786d2b2d1ef48bf9f28cc02c70b1416c996dbc0bcca1a1. The embedded module digest matched the local build and records survived a cold launch.
 
 - The clean Kotlin starter built, but screen navigation alone could not open another website path. The native SDK now exposes loadPath for validated same-origin reads. Keep approved routes in this project.
 - The embedded bridge lost keyed feeds and assumed every snapshot contained a list. DATA-04 describes feedKey and single-value rows after the bridge change.
