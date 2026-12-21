@@ -147,6 +147,23 @@ open class MainActivity : ComponentActivity() {
         }
     }
 
+    private var incoming: Job? = null
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val destination = publicDestination(intent) ?: return
+        incoming?.cancel()
+        incoming = scope.launch {
+            val source = reader.path
+            if (reader.canFollowLink() && drafts.flush() && reader.path == source && reader.canFollowLink()) {
+                if (source != destination) reader.followLink(destination)
+            } else if (!isFinishing && !isDestroyed) {
+                android.widget.Toast.makeText(this@MainActivity, "Finish the current edit or action before opening this link.",
+                    android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     private fun resumeReader() {
         val client = session ?: return
         if (!started || foreground != null) return
@@ -402,6 +419,16 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
         for ((key, position) in positions) if (key == restorable(key)) {
             putIntArray("scroll:$key", intArrayOf(position.firstVisibleItemIndex, position.firstVisibleItemScrollOffset))
         }
+    }
+
+    internal fun canFollowLink() = !inWebsite && !actions.busy && actions.decision == null &&
+        actions.review == null && actions.prepared.isEmpty() && actions.failedReply.isEmpty() &&
+        path != "/submit" && !path.startsWith("@reply:")
+
+    internal fun followLink(destination: String) {
+        storyMenu = null
+        if (active == null) reloadAfterRestore = true
+        open(destination)
     }
 
     internal fun startAt(destination: String) {

@@ -105,9 +105,24 @@ class InteractionTest {
         }
         check(publicDestination(link("$origin/item?id=1").setAction(android.content.Intent.ACTION_SEND)) == null)
         ActivityScenario.launch<MainActivity>(link("$origin/item?id=123")).use { scenario ->
+            lateinit var original: MainActivity
+            val delivered = java.util.concurrent.LinkedBlockingQueue<String>()
             scenario.onActivity {
+                original = it
+                it.addOnNewIntentListener { incoming -> delivered.offer(publicDestination(incoming).orEmpty()) }
                 check(it.reader.path == "/item?id=123")
-                it.reader.user("sample")
+                it.startActivity(link("$origin/user?id=sample"))
+            }
+            check(delivered.poll(10, java.util.concurrent.TimeUnit.SECONDS) == "/user?id=sample")
+            scenario.onActivity {
+                check(it === original && it.reader.path == "/user?id=sample")
+                it.reader.open("/submit")
+                it.startActivity(link("$origin/item?id=456"))
+            }
+            check(delivered.poll(10, java.util.concurrent.TimeUnit.SECONDS) == "/item?id=456")
+            scenario.onActivity {
+                check(it === original && it.reader.path == "/submit")
+                check(it.reader.back() && it.reader.path == "/user?id=sample")
             }
             scenario.recreate()
             scenario.onActivity { check(it.reader.path == "/user?id=sample") }

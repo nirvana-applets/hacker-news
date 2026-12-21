@@ -319,3 +319,7 @@ Load comment bodies around the measured viewport while keeping the ordered comme
 ## decision-0052 · Public link entry
 
 2026-12-21. Accept HTTPS VIEW intents for public item and profile paths with one validated identifier. Do not send arbitrary inbound URLs to the signed-in browser. Ignore numeric comment fragments when opening the parent discussion. Restored navigation takes precedence over the launch intent. Android may continue to use the default browser unless the user chooses this app.
+
+## decision-0053 · Reuse the active window for incoming links
+
+2026-12-21. Use a single task for public links so opening a second story or profile reuses the app session. Validate new intents with the cold-start parser. Preserve an active website, editor or unresolved action and refuse a new link if unsaved changes cannot flush. A link that arrives before the session is ready reloads on attachment.
