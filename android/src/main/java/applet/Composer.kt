@@ -13,11 +13,15 @@ import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
 import org.json.JSONObject
 
+// Account names cannot contain "!". A guest draft never becomes a signed-in draft.
+internal const val GUEST_AUTHOR = "!guest"
+
 @Composable
 fun Composer(reader: Reader) {
     val post = reader.path == "/submit" || reader.path == "@post"
     val parent = reader.path.substringAfter(":", "")
-    val owner = reader.account
+    val guest = reader.path == "@post" && reader.signedOut && reader.account.isEmpty()
+    val owner = if (guest) GUEST_AUTHOR else reader.account
     val target = if (post) "post" else "reply:$parent"
     val actions = reader.actions
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -68,15 +72,18 @@ fun Composer(reader: Reader) {
                 val text = editor.value.text("text")
                 val encoded = editor.value.toString()
                 val saved = editor.saved
-                Label("Writing as $owner", color = muted)
+                if (guest) Label("Guest draft on this device. Each signed-in account has its own draft.", color = muted)
+                else Label("Writing as $owner", color = muted)
                 if (post) {
                     Input(title, "Title", Modifier.fillMaxWidth()) { editor.edit("title", it.take(80)) }
+                    Label("${title.trim().length} of 80", color = muted)
                     Input(url, "URL", Modifier.fillMaxWidth()) { editor.edit("url", it.take(2048)) }
                 }
                 Label(if (post) "Text" else "Reply")
                 BasicTextField(text, { editor.edit("text", it.take(10000)) }, Modifier.fillMaxWidth().heightIn(min = 160.dp)
                     .background(surface).padding(12.dp).semantics { contentDescription = "Draft text" },
                     textStyle = TextStyle(color = ink, fontSize = 16.sp), cursorBrush = SolidColor(accent))
+                if (post) Label("Leave the URL blank to ask a question. With a URL, the text becomes the first comment.", color = muted)
                 if (saved == encoded) Label("Draft saved", color = muted)
                 val validUrl = url.isBlank() || runCatching {
                     val uri = java.net.URI(url.trim())
@@ -88,7 +95,9 @@ fun Composer(reader: Reader) {
                     live.text("url") == url && live.text("text") == text
                 val occupied = live != null && listOf("title", "url", "text").any { live.text(it).isNotEmpty() }
                 if (post && title.isBlank()) Label("Enter a title to check the form.", color = muted)
-                if (post && live == null) {
+                if (guest) {
+                    if (saved == encoded) Control("Sign in to post") { reader.site("/login?goto=submit") }
+                } else if (post && live == null) {
                     if (saved == encoded && title.isNotBlank() && validUrl)
                         Control("Check Hacker News form") { reader.open("/submit", false) }
                 } else if (post && identical || !post && actions.prepared == target) {
@@ -112,6 +121,8 @@ fun Composer(reader: Reader) {
                             if (post) JSONObject(encoded) else JSONObject().put("parent", parent).put("text", text))
                     }
                 }
+                if (post) Control("Read the guidelines") { reader.open("/newsguidelines.html") }
+                Control("Formatting help") { reader.open("/formatdoc") }
                 Control("Open website") { reader.site() }
                 if (title.isNotEmpty() || text.isNotEmpty() || url.isNotEmpty()) {
                     var discard by remember { mutableStateOf(false) }

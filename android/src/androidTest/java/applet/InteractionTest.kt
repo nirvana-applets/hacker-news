@@ -469,7 +469,23 @@ class InteractionTest {
                 actions.confirm(requireNotNull(actions.decision))
             }
             waitFor("signed out evidence") { it.reader.signedOut && it.reader.account.isEmpty() }
-            scenario.onActivity { check(it.reader.actions.message == "Signed out of Hacker News") }
+            lateinit var guest: Draft
+            scenario.onActivity {
+                check(it.reader.actions.message == "Signed out of Hacker News")
+                guest = it.reader.draft(it.reader.actions.draftKey(GUEST_AUTHOR, "post"))
+                check(guest !== draft)
+                it.reader.open("@post")
+            }
+            waitFor("guest composer") { guest.ready }
+            scenario.onActivity {
+                check(guest.value.text("title").isEmpty())
+                guest.edit("title", "Guest only")
+            }
+            waitFor("guest save") { guest.saved == guest.value.toString() }
+            scenario.onActivity {
+                check(draft.value.text("title") != "Guest only")
+                check(it.reader.actions.decision == null)
+            }
         }
     }
 }

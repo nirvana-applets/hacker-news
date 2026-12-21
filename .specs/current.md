@@ -314,7 +314,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | I17 | Reply or add a comment | Pending | Reply fields prepared in emulator fixture, review handoff pending |
 | I18 | Long press, swipe | Pending | Pending |
 | I19 | Profile Submissions, Comments, Favorites | Pending | Posts populated. Other tabs pending |
-| I20 | Post | Pending | Local preparation, unidentified form handoff, review return and changed fields covered on emulator. Submission outcome pending |
+| I20 | Post | Pending | Local preparation, unidentified form handoff, review return and changed fields covered on emulator. Submission outcome pending Signed-out users can draft locally with a title count and guidelines. The account-switch fixture verified separate guest storage and no pending submission. |
 | I21 | Me: Profile, lists, Guidelines, FAQ | Pending | Read live Guidelines and FAQ. Signed-in fixture restored Me after FAQ. |
 | I22 | Me: Settings (signed in or out) | Four palettes and three sizes listed, Back restored Me | Settings, Solarized Dark and Large survived restart |
 | I23 | Me: Sign in (signed out) | Pending | Website login and return verified without credentials |
