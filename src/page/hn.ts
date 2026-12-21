@@ -97,7 +97,9 @@ export function publishHn(page: PageRuntime, doc: Document, key: string) {
   const link = doc.querySelector("a.morelink");
   const paging: PagingValue = { more: link ? moreLink(link) : null };
   const complete = paging.more === null;
-  page.feed(FEEDS.stories, key).publish(main ? records(main.querySelectorAll(stories.items), stories.read) : [], { complete });
+  // Private lists and parameterized routes never share the public startup feed.
+  const front = ["/", "/newest", "/best", "/ask", "/show", "/jobs", "/front"].includes(key);
+  page.feed(front ? FEEDS.front : FEEDS.stories, key).publish(main ? records(main.querySelectorAll(stories.items), stories.read) : [], { complete });
   page.feed(FEEDS.comments, key).publish(main ? records(main.querySelectorAll(feedComments.items), feedComments.read) : [], { complete });
   page.feed(FEEDS.paging, key).set(paging);
 }

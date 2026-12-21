@@ -8,6 +8,7 @@ import { ORIGIN, SEARCH_ORIGIN, searchOf, type AccountData, type CommentEntry, t
 export const FEEDS = {
   /** Keyed by page: the stories of a list page, in page order. */
   stories: "list_stories",
+  front: "front_stories",
   /** Keyed by page: the comments of a comment list page (`/newcomments`, `/threads`). */
   comments: "list_comments",
   /** Keyed by page: the list page's "More" link. */

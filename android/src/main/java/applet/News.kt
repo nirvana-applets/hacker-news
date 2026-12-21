@@ -46,7 +46,13 @@ fun News(reader: Reader, settings: Appearance) {
             if (reader.path != "/submit" && (!reader.path.startsWith("@") || reader.searching)) HeaderAction("Feed options") { reader.options = true }
         }
         ActionStatus(reader)
-        if (reader.refreshing) {
+        val savedAge = reader.previewAge
+        if (savedAge != null) {
+            val minutes = savedAge / 60000
+            val age = if (minutes == 0L) "just now" else if (minutes < 60) "${minutes}m ago" else "${minutes / 60}h ago"
+            val status = if (reader.failure.isEmpty()) " · Refreshing…" else ""
+            Label("Saved $age$status", Modifier.padding(horizontal = 16.dp), 13, muted)
+        } else if (reader.refreshing) {
             var show by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) { delay(250); show = true }
             if (show) Label("Refreshing…", Modifier.padding(horizontal = 16.dp), 13, muted)
@@ -94,6 +100,7 @@ fun News(reader: Reader, settings: Appearance) {
                     item { Label(it.text("total"), Modifier.padding(horizontal = 16.dp, vertical = 6.dp), 13, muted) }
                 }
                 reader.profile?.let { item { Profile(it, reader) } }
+                reader.openingStory?.let { item { PreviewStory(it) } }
                 reader.detail?.let { item { Detail(it, reader) } }
                 val rows = displayRows
                 if (reader.failure.isNotEmpty()) item {
@@ -115,7 +122,8 @@ fun News(reader: Reader, settings: Appearance) {
                     }
                     if (empty.isNotEmpty()) item { Label(empty, modifier = Modifier.padding(20.dp)) }
                 } else items(rows, key = { it.getString("id") }) {
-                    if (it.has("parts")) Comment(it, reader) else Story(it, reader)
+                    if (savedAge != null) PreviewStory(it) { reader.item(it.text("id")) }
+                    else if (it.has("parts")) Comment(it, reader) else Story(it, reader)
                 }
                 if (reader.searching) item { SearchPages(reader) }
                 if (reader.route == "/item") item { ThreadFooter(reader) }
@@ -150,6 +158,23 @@ private fun Loading() {
             Spacer(Modifier.height(32.dp))
         }
     }
+}
+
+@Composable
+private fun PreviewStory(row: JSONObject, open: (() -> Unit)? = null) {
+    val target = if (open == null) Modifier else Modifier.clickable(role = Role.Button, onClick = open)
+    Row(target.fillMaxWidth().padding(vertical = 10.dp)) {
+        Box(Modifier.width(44.dp).padding(end = 10.dp), contentAlignment = Alignment.TopEnd) {
+            Label(row.text("rank"), size = 13, color = muted)
+        }
+        Column(Modifier.weight(1f).padding(end = 10.dp)) {
+            Label(row.text("title"), weight = FontWeight.Medium)
+            val meta = listOf("domain", "score", "submitter", "age", "comments")
+                .map(row::text).filter(String::isNotBlank).joinToString("  ")
+            if (meta.isNotEmpty()) Label(meta, Modifier.padding(top = 9.dp), 13, muted)
+        }
+    }
+    Divider()
 }
 
 @Composable

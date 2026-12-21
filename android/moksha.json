@@ -75,6 +75,20 @@
     },
     "session": {
       "context": "primary"
+    },
+    "front_stories": {
+      "context": "primary",
+      "cache": "public",
+      "launchFields": [
+        "id",
+        "title",
+        "domain",
+        "rank",
+        "submitter",
+        "age",
+        "score",
+        "comments"
+      ]
     }
   },
   "commands": {

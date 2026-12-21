@@ -227,11 +227,16 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
         LazyListState()
     }
     var options by mutableStateOf(false)
+    var previewAge by mutableStateOf<Long?>(null)
+        private set
+    var openingStory by mutableStateOf<JSONObject?>(null)
+        private set
     private var currentRows by mutableStateOf<List<JSONObject>?>(null)
     var rows: List<JSONObject>?
         get() = currentRows
         set(value) {
             currentRows = value
+            previewAge = null
             refreshing = false
         }
     var more by mutableStateOf("")
@@ -443,15 +448,24 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
 
     private suspend fun observe(name: String, key: String, limit: Int, update: (List<JSONObject>) -> Unit) {
         val context = if (name.startsWith("search_")) "search" else "primary"
-        val query = Query(context, name, mapOf("feedKey" to key), "memory", emptyList(), "memory")
+        val policy = if (name == "front_stories") "public" else "memory"
+        val query = Query(context, name, mapOf("feedKey" to key), policy, emptyList(), policy)
         session.observe(query, Bounds(0, limit)) { JSONObject(it) }.use { sub ->
             sub.states.collect { state ->
                 when (state) {
                     is FeedState.Rows -> {
                         currentCoroutineContext().ensureActive()
-                        if (if (context == "search") searching && key == search.key else key.substringBefore('#') == path) update(state.items.map { it.value })
+                        val current = if (context == "search") searching && key == search.key else key.substringBefore('#') == path
+                        if (current) {
+                            if (state.cached && rows != null) return@collect
+                            update(state.items.map { it.value })
+                            if (state.cached) previewAge = state.ageMs
+                        }
                     }
-                    is FeedState.Failed -> failure = "Couldn’t read this page"
+                    is FeedState.Failed -> {
+                        if (name == "front_stories" && previewAge != null) rows = null
+                        failure = "Couldn’t read this page"
+                    }
                     else -> Unit
                 }
             }
@@ -470,6 +484,7 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
     private fun read(load: Boolean, retain: Boolean = false, leftInfo: Boolean = false) {
         watch?.cancel()
         val key = path
+        openingStory = null
         refreshing = retain
         if (!retain) {
             detail = null
@@ -536,7 +551,7 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
                 coroutineScope {
                     launch {
                         delay(15000)
-                        if (rows == null || refreshing) failure = "Hacker News is taking longer than usual"
+                        if (rows == null || refreshing || previewAge != null) failure = "Hacker News is taking longer than usual"
                     }
                     when (route) {
                         "/item" -> {
@@ -595,7 +610,11 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
                             more = nextPage(key, link)
                         }
                     }
-                    val feed = if (route in listOf("/newcomments", "/threads")) "list_comments" else "list_stories"
+                    val feed = when {
+                        route in listOf("/newcomments", "/threads") -> "list_comments"
+                        feeds.any { it.path == key } -> "front_stories"
+                        else -> "list_stories"
+                    }
                     observe(feed, key, 60) { rows = it; failure = "" }
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
@@ -632,7 +651,11 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
     }
 
     fun item(id: String) {
-        if (id.matches(Regex("[1-9][0-9]{0,19}"))) open("/item?id=" + id)
+        if (!id.matches(Regex("[1-9][0-9]{0,19}"))) return
+        val story = rows?.firstOrNull { it.text("id") == id && it.text("title").isNotBlank() }
+        open("/item?id=" + id)
+        if (detail == null && story != null) openingStory = JSONObject().put("title", story.text("title"))
+            .put("domain", story.text("domain"))
     }
 
     private suspend fun discussion(key: String) = coroutineScope {
@@ -649,6 +672,7 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
         }
         launch {
             observe("item_head", key, 1) { values ->
+                openingStory = null
                 detail = values.firstOrNull()?.optJSONObject("value")
                 more = nextPage(key, detail?.optJSONObject("more")?.text("url"))
                 publishLoaded()

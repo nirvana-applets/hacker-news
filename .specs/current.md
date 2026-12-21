@@ -326,12 +326,12 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | I29 | Save editor: Save, Save changes, Remove from Saved | Pending | Save, remove and undo with note verified |
 | U01 | Theme tokens per theme (`solarized-light`, `solarized-dark`, `white`, `black`), applied before the first paint; HN's density and orange kept (decisions 0002, 0034) | Pending | Pending |
 | U02 | Screen motion through the SDK `ScreenStack` (decision-0033): screens under the front one stay mounted, so Back shows them at their scroll position; each screen reads its own route and status | Pending | Pending |
-| U03 | Instant taps: rows and links open on the finger's lift; a discussion opened from a list draws the story at once, with the comment skeleton under it (decision-0033) | Pending | Pending |
+| U03 | Instant taps: rows and links open on the finger's lift; a discussion opened from a list draws the story at once, with the comment skeleton under it (decision-0033) | Pending | Story taps carry the heading into discussion pending the live thread. Visual timing pending |
 | U04 | Tab bar on tab roots only; Back on details; reselect returns to start or scrolls to top | Pending | Pending |
 | U05 | Menu corner clear on every screen | Pending | Pending |
 | U06 | One skeleton per destination, delayed fade, then one opacity breath | Pending | Pending |
 | U07 | Content wins over loading; a failed refresh keeps content with "Couldn't refresh" | Pending | Pending |
-| U08 | Stale first: kept data shows at once with the progress bar, never a skeleton; Home's feed and the account are kept on the phone for the next start (decision-0017) | Pending | Pending |
+| U08 | Stale first: kept data shows at once with the progress bar, never a skeleton; Home's feed and the account are kept on the phone for the next start (decision-0017) | Pending | An offline cold start displayed saved public headlines with freshness. Personal state requires fresh proof |
 | U09 | Empty and "not found" states only after the screen's feeds delivered on a settled page | Pending | Pending |
 | U10 | Errors with Try again and View website | Pending | Fixture startup configuration failure recovered via the accessible Retry control |
 | U11 | Progress bar for work on shown content (after 250 ms) | Pending | Pending |
@@ -354,7 +354,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | L03 | Layout at narrow width and landscape | Pending | Pending |
 | L04 | Large text, TalkBack order, motion disabled | Pending | Pending |
 | L05 | Rotation during search and reply editing | Pending | Activity recreation restored search filters and the latest draft text. A forced revision conflict preserved local edits and saved after explicit resolution. |
-| L06 | Offline open and refresh retry | Pending | Pending |
+| L06 | Offline open and refresh retry | Pending | Offline launch showed saved rows without action controls. Try Again restored live counts and actions |
 | L07 | Account switch during a pending action | Pending | Owner change cleared review after uncertain vote. In-flight switch pending |
 | L08 | Unknown outcome after process death | Pending | Pending |
 | L09 | Private cache expiry without a live owner | Pending | Pending |
