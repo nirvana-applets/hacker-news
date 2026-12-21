@@ -2,6 +2,7 @@ package applet
 
 import android.os.Bundle
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.ScrollState
 import android.widget.FrameLayout
 import android.view.View
 import androidx.activity.ComponentActivity
@@ -177,7 +178,8 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
     private lateinit var session: Session
     private var active: CoroutineScope? = null
     private var watch: Job? = null
-    private val history = mutableStateListOf<String>()
+    private data class Destination(val path: String, val readerOffset: Int)
+    private val history = mutableStateListOf<Destination>()
     var path by mutableStateOf("/")
         private set
     var surface: suspend (Boolean) -> Unit = {}
@@ -213,17 +215,19 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
         open("@save")
     }
     var home = "/"
-    private val pages = mutableListOf<Search>()
+    private data class Visit(val page: Int, val position: LazyListState)
+    private val pages = mutableListOf<Visit>()
+    private var searchPosition by mutableStateOf(LazyListState())
 
     fun searchFor(next: Search, push: Boolean = false) {
         if (!searching || next == search) return
         if (push) {
             if (pages.size == 24) pages.removeAt(0)
-            pages.add(search)
+            pages.add(Visit(search.page, searchPosition))
         } else {
             pages.clear()
-            positions.keys.removeAll { it.startsWith("@search:") }
         }
+        searchPosition = LazyListState()
         search = next
         read(true)
     }
@@ -241,12 +245,17 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
     private val profiles = linkedMapOf<String, JSONObject>()
     var profile by mutableStateOf<JSONObject?>(null)
     var reading by mutableStateOf(false)
+    var articleScroll by mutableStateOf(ScrollState(0))
+        private set
+    private val readerOffset get() = if (reading && route == "/item") articleScroll.value else -1
+    private fun resumeArticle(offset: Int) {
+        reading = offset >= 0 && route == "/item"
+        articleScroll = ScrollState(offset.coerceAtLeast(0))
+    }
     var parts by mutableIntStateOf(1)
     val collapsed = mutableStateMapOf<String, Boolean>()
     private val positions = linkedMapOf<String, LazyListState>()
-    // Search pages share the same route. A new query clears the page anchors
-    // so the keys never need to include the search text.
-    val scroll get() = positions.getOrPut(if (searching) "@search:" + search.page else path) {
+    val scroll get() = if (searching) searchPosition else positions.getOrPut(path) {
         if (positions.size >= 24) positions.remove(positions.keys.first())
         LazyListState()
     }
@@ -287,7 +296,14 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
     fun snapshot() = Bundle().apply {
         putString("path", restorable(path))
         putString("home", home)
-        putStringArrayList("history", ArrayList(history.map(::restorable)))
+        putStringArrayList("history", ArrayList(history.map { restorable(it.path) }))
+        putIntArray("articles", history.map { it.readerOffset }.toIntArray())
+        putInt("readerOffset", readerOffset)
+        // All visits share one query. Persist only page and anchor per visit.
+        val visits = pages + Visit(search.page, searchPosition)
+        putIntArray("visits", visits.flatMap {
+            listOf(it.page, it.position.firstVisibleItemIndex, it.position.firstVisibleItemScrollOffset)
+        }.toIntArray())
         putBundle("search", search.snapshot())
         putInt("parts", parts)
         for ((key, position) in positions) if (key == restorable(key)) {
@@ -299,7 +315,16 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
         path = state.getString("path", "/")
         home = state.getString("home", "/")
         history.clear()
-        history.addAll(state.getStringArrayList("history").orEmpty())
+        val offsets = state.getIntArray("articles")
+        state.getStringArrayList("history").orEmpty().forEachIndexed { index, route ->
+            history.add(Destination(route, offsets?.getOrNull(index) ?: -1))
+        }
+        resumeArticle(state.getInt("readerOffset", -1))
+        pages.clear()
+        state.getIntArray("visits")?.asList()?.chunked(3)?.forEach { (page, index, offset) ->
+            pages.add(Visit(page, LazyListState(index, offset)))
+        }
+        if (pages.isNotEmpty()) searchPosition = pages.removeAt(pages.lastIndex).position
         search = state.getBundle("search")?.let { Search.restore(it) } ?: Search()
         parts = state.getInt("parts", 1)
         for (key in state.keySet().filter { it.startsWith("scroll:") }) {
@@ -421,21 +446,26 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
         if (actions.decision != null) actions.decision = null
         else if (storyMenu != null) storyMenu = null
         else if (options) options = false
-        else if (reading) reading = false
+        else if (reading) resumeArticle(-1)
         else if (searching && pages.isNotEmpty()) {
-            search = pages.removeAt(pages.lastIndex)
+            val previous = pages.removeAt(pages.lastIndex)
+            searchPosition = previous.position
+            search = search.copy(page = previous.page)
             read(true)
-        } else if (pushed) open(history.removeAt(history.lastIndex), false)
-        else return false
+        } else if (pushed) {
+            val previous = history.removeAt(history.lastIndex)
+            open(previous.path, false)
+            resumeArticle(previous.readerOffset)
+        } else return false
         return true
     }
 
     fun open(next: String, push: Boolean = true) {
-        reading = false
         if (push) {
             if (history.size == 48) history.removeAt(0)
-            history.add(path)
+            history.add(Destination(path, readerOffset))
         }
+        resumeArticle(-1)
         if (next != path) {
             form = null
             collapsed.clear()
@@ -513,6 +543,7 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
         openingStory = null
         refreshing = retain
         if (!retain) {
+            // Keep the Reader offset, but reload account-dependent vote controls.
             detail = null
             rows = null
             more = ""
@@ -551,6 +582,15 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
                         failure = "Couldn’t open search"
                         return@launch
                     }
+                    // Restore against the final list shape, including the total and page controls.
+                    var pendingHits: List<JSONObject>? = null
+                    var metaReady = false
+                    fun publishResults() {
+                        val values = pendingHits ?: return
+                        if (!metaReady) return
+                        rows = values
+                        failure = ""
+                    }
                     coroutineScope {
                         launch {
                             delay(15000)
@@ -559,11 +599,13 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
                         launch {
                             observe("search_meta", request.key, 1) {
                                 results = it.firstOrNull()?.optJSONObject("value")
+                                metaReady = true
+                                publishResults()
                             }
                         }
                         observe("search_hits", request.key, 60) { hits ->
-                            rows = hits.mapNotNull { it.optJSONObject("story") ?: it.optJSONObject("comment") }
-                            failure = ""
+                            pendingHits = hits.mapNotNull { it.optJSONObject("story") ?: it.optJSONObject("comment") }
+                            publishResults()
                         }
                     }
                     return@launch
@@ -703,15 +745,16 @@ class Reader(private val drafts: DraftStore = DraftStore()) {
             val head = detail ?: return
             val expected = minOf(restoredParts, head.optInt("parts", 1).coerceAtLeast(1))
             if ((0 until expected).any { it !in loaded }) return
-            rows = (0 until requested).takeWhile { it in loaded }
-                .flatMap { loaded.getValue(it) }.distinctBy { it.text("id") }
+            val contiguous = (0 until requested).takeWhile { it in loaded }
+            more = if (contiguous.size >= head.optInt("parts", 1)) nextPage(key, head.optJSONObject("more")?.text("url")) else ""
+            rows = contiguous.flatMap { loaded.getValue(it) }.distinctBy { it.text("id") }
             failure = ""
         }
         launch {
             observe("item_head", key, 1) { values ->
                 openingStory = null
                 detail = values.firstOrNull()?.optJSONObject("value")
-                more = nextPage(key, detail?.optJSONObject("more")?.text("url"))
+                more = ""
                 publishLoaded()
             }
         }

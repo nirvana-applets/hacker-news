@@ -231,13 +231,15 @@ fun PostReader(reader: Reader, settings: Appearance) {
     val head = reader.detail?.optJSONObject("head")
     val story = head?.optJSONObject("story")
     val text = head?.optJSONArray("text")
+    if (reader.failure.isNotEmpty()) Label(reader.failure, Modifier.padding(16.dp))
     if (story == null || text == null || text.length() == 0) {
-        Label("Post text unavailable. Return to the discussion and refresh the post.", Modifier.padding(16.dp))
+        if (reader.failure.isEmpty()) Label(if (head == null && reader.rows == null) "Loading…"
+            else "Post text unavailable. Return to the discussion and refresh the post.", Modifier.padding(16.dp))
         Control("Back to discussion") { reader.reading = false }
         return
     }
     Column(Modifier.fillMaxSize().background(card)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),
+        Column(Modifier.weight(1f).verticalScroll(reader.articleScroll).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Label("news.ycombinator.com", size = 13, color = accent)
             Label(story.text("title"), size = 24, weight = FontWeight.Bold)

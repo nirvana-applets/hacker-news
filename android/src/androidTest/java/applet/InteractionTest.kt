@@ -57,6 +57,15 @@ class InteractionTest {
             reader.reading = true
             check(reader.back() && !reader.reading && reader.scroll === original)
             reader.reading = true
+            reader.articleScroll.dispatchRawDelta(320f)
+            val discussion = reader.rows
+            reader.detach()
+            check(reader.reading && reader.articleScroll.value == 320)
+            reader.open("@post")
+            val restored = Reader().apply { restore(reader.snapshot()) }
+            check(restored.back() && restored.reading && restored.articleScroll.value == 320)
+            check(reader.back() && reader.reading && reader.articleScroll.value == 320)
+            reader.rows = discussion
             check(reader.revealComment("2") && !reader.reading)
         }
     }
@@ -150,7 +159,18 @@ class InteractionTest {
                 val first = reader.scroll
                 reader.searchFor(reader.search.copy(page = 3), true)
                 check(reader.scroll !== first && reader.scroll.firstVisibleItemIndex == 0)
+                val second = reader.scroll
                 check(reader.back() && reader.search.page == 2 && reader.scroll === first)
+                reader.searchFor(reader.search.copy(page = 3), true)
+                val revisit = reader.scroll
+                check(revisit !== second && revisit.firstVisibleItemIndex == 0)
+                reader.searchFor(reader.search.copy(page = 2), true)
+                check(reader.scroll !== first)
+                val rotated = Reader().apply { restore(reader.snapshot()) }
+                check(rotated.back() && rotated.search.page == 3)
+                check(rotated.back() && rotated.search.page == 2)
+                check(reader.back() && reader.scroll === revisit)
+                check(reader.back() && reader.scroll === first)
                 reader.searchFor(reader.search.copy(query = "replacement"))
                 check(reader.scroll !== first)
                 reader.open("/hidden?id=fixture")

@@ -299,15 +299,15 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | I02 | Saved and Me tabs | Empty Saved and signed-out Me opened | Signed-out Me and populated Saved verified |
 | I03 | Search field (Search tab or results) | Pending | Typed query settled and retained focus |
 | I04 | Results: eight types, Popularity or Date and six periods including custom dates | Pending | Stories and Comments at Popularity and All time. Remaining filters pending |
-| I05 | Results: numbered pages and arrows | Pending | Custom period and Next loaded on phone. Fixed shared scroll state. Emulator checked per-page anchors and Back |
+| I05 | Results: numbered pages and arrows | Pending | Samsung custom range, Next, scroll to footer, Back restored page one footer, Next reopened page two at the top. Emulator also restored duplicate visits after recreation. |
 | I06 | Results: story or comment links | Pending | Primary website target opened over Search and returned with renewed proof in the emulator fixture. Live comment links pending |
 | I07 | Feed chips (Top, New, Best, Ask, Show, Jobs, Past, Comments) | Pending | Visited all eight chips. Verified public story lists and Comments navigation |
-| I08 | Story title, comments, user | Pending | Opened discussion and profile tabs, read a text post in Reader, returned and jumped to the next top-level comment on API 37 |
+| I08 | Story title, comments, user | Pending | Emulator verified discussion, profile, Reader and next root. Samsung kept a scrolled Reader after Home and reopen. |
 | I09 | Save (swipe left, long press, or tap the saved label) | Pending | Left swipe opened Save. Cancel restored the feed. Story actions and saved marker verified |
 | I10 | Upvote and unvote (stories and comments, signed in only) | Pending | Emulator fixture confirmed upvote and kept ineffective unvote uncertain |
 | I11 | More (feed) | Pending | More loaded the next Posts page. Back restored the scrolled list at More |
 | I12 | Load more comments | Pending | Pending |
-| I13 | Next page of comments | Pending | Pending |
+| I13 | Next page of comments | Pending | The next link waits for all local parts. Multi-page live verification remains open. |
 | I14 | Open the other N comments on the website | Pending | Pending |
 | I15 | Comment `[–]` and `[+n]` toggle | Pending | Collapse hid nested comments. Reopening exposed the author link |
 | I16 | Same-page comment link | Pending | Emulator test expanded linked ancestors while preserving an unrelated collapsed root |
