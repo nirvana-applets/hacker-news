@@ -147,14 +147,16 @@ class Actions(private val reader: Reader) {
                     return@launch
                 }
                 if (choice == null) return@launch
-                if (choice.command == "prepareReply") failedReply = choice.target
                 if (!client.verifyAccount("primary")) error("Account changed")
                 ensureCurrent()
                 val baseline = if (choice.command in listOf("setVoted", "setHidden", "setFlagged", "preparePost", "prepareReply"))
                     client.actionRevision("primary", choice.command, choice.target) else "0"
                 ensureCurrent()
                 if (baseline != "0") {
-                    message = "This item changed. Refresh before trying again."
+                    if (choice.command == "prepareReply") {
+                        failedReply = choice.target
+                        message = "Check the existing reply before replacing it."
+                    } else message = "This item changed. Refresh before trying again."
                     return@launch
                 }
                 val operation = Submission("primary", choice.command, choice.target, UUID.randomUUID().toString(),
@@ -172,6 +174,7 @@ class Actions(private val reader: Reader) {
                 ensureCurrent()
                 message = outcome(result.status, operation.command)
                 if (result.status in listOf("rejected", "cancelled") && operation == logout) logout = null
+                if (choice.command == "prepareReply" && result.status != "confirmed") failedReply = choice.target
                 if (result.status == "confirmed") {
                     if (choice.command == "preparePost" || choice.command == "prepareReply") {
                         failedReply = ""
@@ -188,6 +191,7 @@ class Actions(private val reader: Reader) {
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
+                if (stamp == generation && choice?.command == "prepareReply") failedReply = choice.target
                 if (stamp == generation) message = "Couldn’t verify this action. Check Hacker News before trying again."
             } finally {
                 try {
@@ -266,7 +270,9 @@ fun ActionStatus(reader: Reader) {
                     if (target.startsWith("unhide:") && !actions.verifiedUnhidden()) {
                         Control("Check story") { reader.item(target.substringAfter(':')) }
                     }
-                    Control("Check website ↗") { reader.site() }
+                    // The reply editor records the review warning before revealing this form.
+                    if (actions.review?.command != "prepareReply" || reader.path != "@$target")
+                        Control("Check website ↗") { reader.site() }
                     Control("I’ve reviewed this") { actions.acknowledge() }
                 } else Control("Dismiss") { actions.message = "" }
             }

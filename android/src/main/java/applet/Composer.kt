@@ -96,6 +96,7 @@ fun Composer(reader: Reader) {
                     live.text("url") == url && live.text("text") == text
                 val occupied = live != null && listOf("title", "url", "text").any { live.text(it).isNotEmpty() }
                 val scope = rememberCoroutineScope()
+                var checkPrevious by remember { mutableStateOf(false) }
                 val reviewed = !post && editor.value.optBoolean("reviewed")
                 fun handoff(show: () -> Unit) {
                     if (post) show()
@@ -110,8 +111,8 @@ fun Composer(reader: Reader) {
                 if (guest) {
                     if (saved == encoded) Control("Sign in · guest draft stays here") { reader.site("/login?goto=submit") }
                 } else if (reviewed) {
-                    Label("This draft was opened on Hacker News. Check whether you posted it before using it again.")
-                    Control("Keep editing") { editor.resumeEditing() }
+                    Label("This draft may have been opened on Hacker News. Check whether you posted it before using it again.")
+                    Control("Keep editing") { checkPrevious = true; editor.resumeEditing() }
                 } else if (post && live == null) {
                     if (saved == encoded && title.isNotBlank() && validUrl)
                         Control("Check Hacker News form") { reader.open("/submit", false) }
@@ -123,14 +124,14 @@ fun Composer(reader: Reader) {
                     if (post && saved == encoded) Control("Submit post") {
                         actions.ask("Submit post", "submit", "submit", JSONObject(encoded))
                     }
-                } else if (post && occupied || !post && (actions.prepared == target || actions.failedReply == target)) {
+                } else if (post && occupied || !post && (checkPrevious || actions.prepared == target || actions.failedReply == target)) {
                     Label("The website may hold an earlier copy. Review it before replacing the form.")
                     var reset by remember { mutableStateOf(false) }
                     if (!reset) Control("Reload blank form") { reset = true }
                     else {
                         Label("Discard changes on the website? Your local draft will stay here.")
                         Control("Keep website changes") { reset = false }
-                        Control("Discard website changes") { reset = false; reader.open(reader.path, false) }
+                        Control("Discard website changes") { reset = false; checkPrevious = false; reader.open(reader.path, false) }
                     }
                 } else if (saved == encoded && if (post) live != null && title.isNotBlank() && validUrl else text.isNotBlank()) {
                     Control("Prepare for review") {
@@ -203,15 +204,24 @@ internal fun formatDraft(value: TextFieldValue, prefix: String, suffix: String =
     return TextFieldValue(next, TextRange(start + prefix.length, end + prefix.length))
 }
 
+internal fun limitPaste(current: TextFieldValue, next: TextFieldValue): TextFieldValue {
+    if (next.text.length <= 10000) return next
+    val before = current.text.take(current.selection.min)
+    val after = current.text.drop(current.selection.max)
+    if (!next.text.startsWith(before) || !next.text.endsWith(after)) return current
+    val end = 10000 - after.length
+    if (end <= before.length) return current
+    val boundary = if (next.text[end - 1].isHighSurrogate()) end - 1 else end
+    if (boundary <= before.length) return current
+    return TextFieldValue(next.text.take(boundary) + after, TextRange(boundary))
+}
+
 @Composable
 private fun DraftBody(text: String, reply: Boolean, onEdit: (String) -> Unit) {
     var field by remember { mutableStateOf(TextFieldValue(text)) }
     val current = if (field.text == text) field else TextFieldValue(text)
     fun update(next: TextFieldValue) {
-        val limited = if (next.text.length <= 10000) next else {
-            val end = if (next.text[9999].isHighSurrogate()) 9999 else 10000
-            TextFieldValue(next.text.take(end), TextRange(end))
-        }
+        val limited = limitPaste(current, next)
         field = limited
         if (limited.text != text) onEdit(limited.text)
     }

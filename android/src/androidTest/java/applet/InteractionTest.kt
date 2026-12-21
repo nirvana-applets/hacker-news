@@ -57,6 +57,11 @@ class InteractionTest {
         check(changed.text == "a *word*" && changed.selection == androidx.compose.ui.text.TextRange(3, 7))
         val full = androidx.compose.ui.text.input.TextFieldValue("a".repeat(10000))
         check(formatDraft(full, "https://") == full)
+        val existing = androidx.compose.ui.text.input.TextFieldValue("prefixEND", androidx.compose.ui.text.TextRange(6))
+        val paste = androidx.compose.ui.text.input.TextFieldValue("prefix" + "x".repeat(9990) + "😀END")
+        val limited = limitPaste(existing, paste)
+        check(limited.text == "prefix" + "x".repeat(9990) + "END")
+        check(limited.selection.start == 9996)
     }
 
     @Test fun nativeListLinksStayOnHackerNews() {
@@ -498,6 +503,10 @@ class InteractionTest {
                 actions.confirm(requireNotNull(actions.decision))
             }
             waitFor("occupied reply recovery") { !it.reader.actions.busy && it.reader.actions.failedReply == "reply:123" }
+            scenario.onActivity {
+                check(it.reader.actions.matchesReply("reply:123", "Reply"))
+                check(it.reader.actions.message == "Check the existing reply before replacing it.")
+            }
             prepare("@reply:123", "prepareReply", "reply:123", JSONObject().put("parent", "123").put("text", "Reply 2"))
             scenario.onActivity { check(it.reader.actions.failedReply.isEmpty()) }
             scenario.onActivity {
