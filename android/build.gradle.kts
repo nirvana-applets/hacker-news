@@ -43,6 +43,7 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.test.runner)
     implementation("computer.nirvana.moksha:sdk-kotlin:0.8.0")
+    implementation("computer.nirvana.moksha:provider-embedded:0.8.0")
     implementation(libs.androidx.activity)
     implementation(libs.compose.foundation)
 }

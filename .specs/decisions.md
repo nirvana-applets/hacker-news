@@ -311,3 +311,7 @@ Load comment bodies around the measured viewport while keeping the ordered comme
 ## decision-0050 · Embedded Kotlin applet
 
 2026-12-21. Move the foreground to Compose in a standalone Android app. Keep the website readers and command guards in TypeScript so they run in the document that owns the controls. The hosted release at 589d188 remains the comparison source. The old 0.0.5 kit targets a different protocol. Use the local 0.8.0 Kotlin Factory kit, index SHA-256 61f323a87328d2e0c6e7b1c174e5afa97fbadb6cee5d8354e10fce60d509d512. The index contains the per-file digests.
+
+## decision-0051 · Explicit Standalone runtime
+
+2026-12-21. The app build selects provider-embedded alongside sdk-kotlin. The SDK no longer brings in an implementation. Keep the existing Standalone package name and session storage. The application still owns the browser and the bookmarks service. A Lite distribution needs independent verification before it is available.
