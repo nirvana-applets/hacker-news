@@ -56,6 +56,51 @@ class InteractionTest {
         }
     }
 
+    @Test fun retainDraftAndResolveConflicts() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            val key = java.util.UUID.randomUUID().toString()
+            lateinit var editor: Draft
+            lateinit var session: computer.nirvana.moksha.sdk.Session
+            fun attach() {
+                repeat(200) {
+                    var started = false
+                    scenario.onActivity {
+                        started = runCatching { session = it.reader.actions.client }.isSuccess
+                        if (started) editor = it.reader.draft(key)
+                    }
+                    if (started) return
+                    Thread.sleep(100)
+                }
+                error("Session did not start")
+            }
+            attach()
+            kotlinx.coroutines.runBlocking { editor.load() }
+            scenario.onActivity {
+                editor.edit("text", "First")
+                editor.edit("text", "Latest")
+            }
+            scenario.recreate()
+            attach()
+            kotlinx.coroutines.runBlocking {
+                editor.finishWrite()
+                check(editor.value.text("text") == "Latest")
+                val copy = requireNotNull(session.get("drafts", key, Json))
+                check(copy.value.text("text") == "Latest")
+                session.put("drafts", key, copy.value.put("text", "External"), copy.revision, Json)
+            }
+            scenario.onActivity { editor.edit("text", "Local") }
+            kotlinx.coroutines.runBlocking {
+                editor.finishWrite()
+                check(editor.conflict && editor.value.text("text") == "Local")
+            }
+            scenario.onActivity { editor.resolve(false) }
+            kotlinx.coroutines.runBlocking {
+                editor.finishWrite()
+                check(!editor.conflict && session.get("drafts", key, Json)?.value?.text("text") == "Local")
+            }
+        }
+    }
+
     @Test fun restoreNavigationWithoutAccountOrForm() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity {

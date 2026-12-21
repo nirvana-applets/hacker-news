@@ -51,9 +51,12 @@ fun Composer(reader: Reader) {
             LaunchedEffect(editor) { editor.load() }
             if (editor.failure.isNotEmpty()) {
                 Label(editor.failure, color = accent)
-                if (editor.ready) Control("Retry saving") { editor.save() }
+                if (editor.conflict) {
+                    Control("Keep my edits") { editor.resolve(false) }
+                    Control("Use stored draft") { editor.resolve(true) }
+                } else if (editor.ready) Control("Retry saving") { editor.save() }
             }
-            if (editor.ready) {
+            if (editor.ready && !editor.conflict) {
                 val title = editor.value.text("title")
                 val url = editor.value.text("url")
                 val text = editor.value.text("text")
@@ -78,6 +81,7 @@ fun Composer(reader: Reader) {
                 val identical = live != null && title.isNotBlank() && live.text("title") == title &&
                     live.text("url") == url && live.text("text") == text
                 val occupied = live != null && listOf("title", "url", "text").any { live.text(it).isNotEmpty() }
+                if (post && title.isBlank()) Label("Enter a title to check the form.", color = muted)
                 if (post && live == null) {
                     if (saved == encoded && title.isNotBlank() && validUrl)
                         Control("Check Hacker News form") { reader.open("/submit", false) }

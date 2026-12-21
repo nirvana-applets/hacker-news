@@ -23,7 +23,8 @@ import org.json.JSONObject
 class MainActivity : ComponentActivity() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var session: Session? = null
-    internal val reader = Reader(scope)
+    private val drafts by lazy { androidx.lifecycle.ViewModelProvider(this)[DraftStore::class.java] }
+    internal val reader by lazy { Reader(drafts) }
     private var started = false
     private var foreground: Job? = null
 
@@ -45,13 +46,23 @@ class MainActivity : ComponentActivity() {
         val view = screen(false)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (!reader.back()) finish()
+                if (!reader.back()) scope.launch {
+                    if (drafts.flush()) finish()
+                    else if (!isDestroyed && !isFinishing) {
+                        android.app.AlertDialog.Builder(this@MainActivity)
+                            .setMessage("A draft has unsaved changes. Leaving now will lose them.")
+                            .setNegativeButton("Stay", null)
+                            .setPositiveButton("Leave anyway") { _, _ -> finish() }
+                            .show()
+                    }
+                }
             }
         })
         scope.launch {
             try {
                 val opened = Session.open(this@MainActivity, Bindings.CONFIG, Bindings.MODULE)
                 session = opened
+                drafts.bind(opened, scope)
                 opened.mount("primary", primary, view, 0xfff8f6f2.toInt()) {
                     if (!reader.searching) reader.failure = "Couldn’t read the website"
                 }
@@ -126,6 +137,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        drafts.unbind()
         scope.cancel()
         reader.close()
         session?.close()
@@ -143,15 +155,8 @@ val feeds = listOf(
 
 fun JSONObject.text(name: String): String = if (isNull(name)) "" else optString(name)
 
-class Reader(private val lifetime: CoroutineScope? = null) {
-    private val drafts = linkedMapOf<String, Draft>()
-    fun draft(address: String): Draft = drafts.getOrPut(address) {
-        // Only a verified owner can obtain its editor through Composer.
-        if (drafts.size >= 8) {
-            drafts.entries.firstOrNull { it.value.saved == it.value.value.toString() }?.let { drafts.remove(it.key) }
-        }
-        Draft(address, session, requireNotNull(lifetime))
-    }
+class Reader(private val drafts: DraftStore = DraftStore()) {
+    fun draft(address: String): Draft = drafts.editor(address)
 
     private lateinit var session: Session
     private var active: CoroutineScope? = null

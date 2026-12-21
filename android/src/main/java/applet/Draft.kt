@@ -5,11 +5,65 @@ import computer.nirvana.moksha.sdk.Session
 import kotlinx.coroutines.*
 import org.json.JSONObject
 
-/** One editor per owner and destination. Commit input immediately, coalescing
- * keystrokes that arrive while a previous revision is being written. */
-class Draft(private val address: String, private val client: Session, private val scope: CoroutineScope) {
+/** Keep unsaved edits across configuration changes without serializing them into a Bundle. */
+class DraftStore : androidx.lifecycle.ViewModel() {
+    private val drafts = linkedMapOf<String, Draft>()
+    private var session: Session? = null
+    private var lifetime: CoroutineScope? = null
+
+    fun bind(client: Session, scope: CoroutineScope) {
+        session = client
+        lifetime = scope
+        drafts.values.forEach { it.bind(client, scope) }
+    }
+
+    fun unbind() {
+        drafts.values.forEach { it.unbind() }
+        lifetime = null
+        session = null
+    }
+
+    fun editor(address: String): Draft = drafts.getOrPut(address) {
+        if (drafts.size >= 8) {
+            drafts.entries.firstOrNull { !it.value.pending }?.let { drafts.remove(it.key) }
+        }
+        Draft(address).apply { bind(requireNotNull(session), requireNotNull(lifetime)) }
+    }
+
+    suspend fun flush(): Boolean {
+        for (draft in drafts.values.toList()) draft.finishWrite()
+        return drafts.values.none { it.pending }
+    }
+}
+
+class Draft(private val address: String) {
+    private var client: Session? = null
+    private var scope: CoroutineScope? = null
+    private var writer: Job? = null
+    private var inFlight: String? = null
+    private var alternative by mutableStateOf<JSONObject?>(null)
+    val conflict get() = alternative != null
+    val pending get() = ready && (saved != value.toString() || writer?.isActive == true || conflict)
+
+    fun bind(session: Session, lifetime: CoroutineScope) {
+        client = session
+        scope = lifetime
+        if (pending || inFlight != null) save()
+    }
+
+    fun unbind() {
+        writer?.cancel()
+        writer = null
+        client = null
+        scope = null
+    }
+
+    suspend fun finishWrite() {
+        if (pending) save()
+        writer?.join()
+    }
+
     private var revision: String? = null
-    private var writing = false
     var value by mutableStateOf(JSONObject())
         private set
     var failure by mutableStateOf("")
@@ -22,7 +76,7 @@ class Draft(private val address: String, private val client: Session, private va
     suspend fun load() {
         if (ready) return
         try {
-            val record = client.get("drafts", address, Json)
+            val record = requireNotNull(client).get("drafts", address, Json)
             revision = record?.revision
             val source = record?.value ?: JSONObject()
             value = JSONObject().put("title", source.text("title")).put("url", source.text("url"))
@@ -45,20 +99,54 @@ class Draft(private val address: String, private val client: Session, private va
         save()
     }
 
+    fun resolve(useStored: Boolean) {
+        val stored = alternative ?: return
+        alternative = null
+        if (useStored) value = stored
+        failure = ""
+        save()
+    }
+
+    private suspend fun reconcile(session: Session) {
+        val record = session.get("drafts", address, Json)
+        currentCoroutineContext().ensureActive()
+        val stored = record?.value ?: JSONObject().put("title", "").put("url", "").put("text", "")
+        val encoded = stored.toString()
+        revision = record?.revision
+        if (encoded != saved && encoded != value.toString() && encoded != inFlight) {
+            alternative = stored
+            failure = "Another edit was saved. Choose which draft to keep."
+        }
+        saved = encoded
+        inFlight = null
+    }
+
     fun save() {
-        if (writing || !ready) return
-        writing = true
-        scope.launch {
+        if (writer?.isActive == true || !ready || conflict) return
+        val session = client ?: return
+        writer = scope?.launch {
             try {
-                while (saved != value.toString()) {
+                if (inFlight != null) reconcile(session)
+                var retried = false
+                while (!conflict && saved != value.toString()) {
                     val copy = value
-                    revision = client.put("drafts", address, copy, revision, Json)
-                    saved = copy.toString()
+                    inFlight = copy.toString()
+                    try {
+                        revision = session.put("drafts", address, copy, revision, Json)
+                        ensureActive()
+                        saved = copy.toString()
+                        inFlight = null
+                    } catch (e: CancellationException) { throw e }
+                    catch (e: Exception) {
+                        ensureActive()
+                        if (retried) throw e
+                        retried = true
+                        reconcile(session)
+                    }
                 }
-                failure = ""
+                if (!conflict) failure = ""
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { failure = "Draft not saved. Copy it before leaving." }
-            finally { writing = false }
         }
     }
 }
