@@ -776,9 +776,21 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
                     // Only replace documents known to lack a top bar. On resume the
                     // mounted page can contain an unsaved form or a rejection.
                     if (load && leftInfo && key in listOf("@me", "@post")) {
-                        delay(350)
-                        if (account.isEmpty() && !signedOut && !inWebsite && path == key &&
-                            !session.loadPath("primary", "/")) failure = "Couldn’t check the current account"
+                        if (inWebsite || path != key) return@launch
+                        // FAQ, guidelines and formatting help have no account bar.
+                        // Do not let a late signal from the previous page skip the live read.
+                        revoke()
+                        signedOut = false
+                        if (!session.loadPath("primary", "/")) {
+                            failure = "Couldn’t check the current account"
+                            return@launch
+                        }
+                        // A quiet page may never send a second update after a failed proof.
+                        // Replace only the account subscription, never reload a form or retry a write.
+                        delay(2500)
+                        if (path == key && !inWebsite && account.isEmpty() && !signedOut) {
+                            active?.let { observeAccount(it) }
+                        }
                     }
                     return@launch
                 }

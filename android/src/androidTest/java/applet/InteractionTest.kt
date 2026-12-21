@@ -52,21 +52,35 @@ class InteractionTest {
     }
 
     private fun pressControl(name: String) {
-        val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val ui = instrumentation.uiAutomation
+        val app = instrumentation.targetContext.packageName
         fun find(node: AccessibilityNodeInfo?, match: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
-            if (node == null) return null
-            if (match(node)) return node
+            // The underlying website can also scroll. Only interact with the native composer.
+            if (node == null || node.className == "android.webkit.WebView") return null
+            if (node.isVisibleToUser && match(node)) return node
             return (0 until node.childCount).firstNotNullOfOrNull { find(node.getChild(it), match) }
         }
+        var forward = true
         repeat(60) { attempt ->
-            val root = ui.rootInActiveWindow
+            if (android.os.Build.VERSION.SDK_INT >= 33) ui.clearCache()
+            val root = ui.rootInActiveWindow?.takeIf { it.packageName == app }
             val node = find(root) {
                 it.contentDescription?.toString().equals(name, true) || it.text?.toString().equals(name, true)
             }
             var button = node
             while (button != null && !button.isClickable) button = button.parent
-            if (button?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return
-            if (attempt % 5 == 4) find(root) { it.isScrollable }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+            if (button?.isEnabled == true && button.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                instrumentation.waitForIdleSync()
+                return
+            }
+            // A shorter replacement form can put the next button above the old viewport.
+            if (attempt % 5 == 4) {
+                val action = if (forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                    else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+                val container = find(root) { it.isScrollable }
+                if (container?.performAction(action) != true) forward = !forward
+            }
             Thread.sleep(100)
         }
         error("Missing composer control $name")
@@ -152,21 +166,23 @@ class InteractionTest {
                 original = it
                 it.addOnNewIntentListener { incoming -> delivered.offer(publicDestination(incoming).orEmpty()) }
                 check(it.reader.path == "/item?id=123")
+                // A real profile may advance to /submitted as soon as its rows arrive.
+                // Use a stable public item for exact history and recreation assertions.
+                it.startActivity(link("$origin/item?id=234"))
+            }
+            check(delivered.poll(10, java.util.concurrent.TimeUnit.SECONDS) == "/item?id=234")
+            scenario.onActivity {
+                check(it === original && it.reader.path == "/item?id=234")
+                it.reader.open("/submit")
                 it.startActivity(link("$origin/user?id=sample"))
             }
             check(delivered.poll(10, java.util.concurrent.TimeUnit.SECONDS) == "/user?id=sample")
             scenario.onActivity {
-                check(it === original && it.reader.path == "/user?id=sample")
-                it.reader.open("/submit")
-                it.startActivity(link("$origin/item?id=456"))
-            }
-            check(delivered.poll(10, java.util.concurrent.TimeUnit.SECONDS) == "/item?id=456")
-            scenario.onActivity {
                 check(it === original && it.reader.path == "/submit")
-                check(it.reader.back() && it.reader.path == "/user?id=sample")
+                check(it.reader.back() && it.reader.path == "/item?id=234")
             }
             scenario.recreate()
-            scenario.onActivity { check(it.reader.path == "/user?id=sample") }
+            scenario.onActivity { check(it.reader.path == "/item?id=234") }
         }
     }
 
@@ -479,8 +495,12 @@ class InteractionTest {
             waitFor("search restored") { it.reader.searching && primaryCovered() }
             scenario.onActivity { it.reader.tab("@me"); it.reader.open("/newsfaq.html") }
             waitFor("no account on FAQ") { it.reader.account.isEmpty() && page.url?.endsWith("newsfaq.html") == true }
+            val faqLoads = loads.get()
             scenario.onActivity { it.reader.back() }
-            waitFor("Me restored") { it.reader.path == "@me" && it.reader.account == "fixture" && !it.reader.actions.busy }
+            waitFor("Me restored") {
+                loads.get() > faqLoads && page.url == "https://news.ycombinator.com/" &&
+                    it.reader.path == "@me" && it.reader.account == "fixture" && !it.reader.actions.busy
+            }
             for (path in listOf("/hidden", "/upvoted")) {
                 scenario.onActivity {
                     it.reader.open("$path?id=fixture")
