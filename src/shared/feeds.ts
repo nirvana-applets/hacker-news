@@ -7,25 +7,25 @@ import { ORIGIN, SEARCH_ORIGIN, searchOf, type AccountData, type CommentEntry, t
 /** Feed names. They differ from the DOM readers the adapter tests still read. */
 export const FEEDS = {
   /** Keyed by page: the stories of a list page, in page order. */
-  stories: "list.stories",
+  stories: "list_stories",
   /** Keyed by page: the comments of a comment list page (`/newcomments`, `/threads`). */
-  comments: "list.comments",
+  comments: "list_comments",
   /** Keyed by page: the list page's "More" link. */
-  paging: "list.paging",
+  paging: "list_paging",
   /** Keyed by page: an item's head, how the thread is split into parts, the rest of a busy thread and the thread's "More" link. */
-  item: "item.head",
+  item: "item_head",
   /** Keyed by thread part (`threadPartKey`): one part of an item's comments, in page order. */
-  thread: "item.thread",
+  thread: "item_thread",
   /** Keyed by page: a user's profile. */
-  profile: "user.profile",
+  profile: "user_profile",
   /** Keyed by page: an information page. */
-  info: "info.page",
+  info: "info_page",
   /** Keyed by page: HN's submit form, or null on a page that shows the login form instead. */
-  form: "submit.form",
+  form: "submit_form",
   /** Keyed by search: the hits of one result page of HN's search site. */
-  hits: "search.hits",
+  hits: "search_hits",
   /** Keyed by search: the result count and the next result page. */
-  results: "search.meta",
+  results: "search_meta",
   /** The account the top bar of the current HN page shows, or false while signed out. */
   session: "session",
 } as const;

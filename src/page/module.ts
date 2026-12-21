@@ -1,5 +1,5 @@
 import { moderate } from "../adapter/moderation.ts";
-import { definePageModule, value } from "hacklet/sdk/page";
+import { definePageModule, value } from "@moksha/page";
 import { ORIGIN } from "../model.ts";
 import { signOut } from "../adapter/account.ts";
 import { loadMore } from "../adapter/feed.ts";

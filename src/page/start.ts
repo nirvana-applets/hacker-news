@@ -1,4 +1,4 @@
-import { readBatch, feed, type PageRuntime } from "hacklet/sdk/page";
+import { readBatch, feed, type PageRuntime } from "@moksha/page";
 import { ORIGIN, SEARCH_ORIGIN } from "../model.ts";
 import { FEEDS, THREAD_MAX, pageKey } from "../shared/feeds.ts";
 import { publishHn } from "./hn.ts";

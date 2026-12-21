@@ -10,11 +10,15 @@
       "DOM",
       "DOM.Iterable"
     ],
-    "jsx": "react-jsx",
     "skipLibCheck": true,
     "allowImportingTsExtensions": true
   },
   "include": [
-    "src"
+    "src/adapter",
+    "src/page",
+    "src/shared/feeds.ts",
+    "src/page.ts",
+    "src/routes.ts",
+    "android/page.ts"
   ]
 }

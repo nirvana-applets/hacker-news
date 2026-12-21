@@ -280,8 +280,8 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | --- | --- | --- | --- |
 | R01 | search | Live Stories / Popularity / All time results | Pending |
 | R02 | account | Pending | Pending |
-| R03 | home, news | Top stories opened in Dev | Pending |
-| R04 | newest, front, newcomments, ask, show, shownew, asknew, jobs, best, active, from | Pending | Pending |
+| R03 | home, news | Top stories opened in Dev | Live Top rows in Compose. Direct /news pending |
+| R04 | newest, front, newcomments, ask, show, shownew, asknew, jobs, best, active, from | Pending | Live New rows and refresh passed. Other paths pending |
 | R05 | submitted, threads, favorites | Pending | Pending |
 | R06 | hidden, upvoted | Pending | Pending |
 | R07 | item | Comment rail opened discussion, Back restored Home | Pending |

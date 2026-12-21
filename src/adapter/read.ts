@@ -1,5 +1,5 @@
 import { moderationControls } from "./moderation.ts";
-import { FEED_RECORD_BYTES_MAX, type CommandSteps } from "hacklet/sdk/page";
+import { FEED_RECORD_BYTES_MAX, type CommandSteps } from "@moksha/page";
 import { hostOf, itemIdOf, ORIGIN, safeUrl, validItemId, type CommentEntry, type MoreLink, type Story, type TextPart } from "../model.ts";
 
 /**

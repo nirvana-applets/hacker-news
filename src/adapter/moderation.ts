@@ -1,4 +1,4 @@
-import type { CommandSteps } from "hacklet/sdk/page";
+import type { CommandSteps } from "@moksha/page";
 import { ORIGIN, validItemId, validUserName } from "../model.ts";
 
 type Operation = "hide" | "flag";

@@ -1,0 +1,139 @@
+{
+  "appletId": "hn-bookmarks",
+  "revision": "1",
+  "target": "kotlin",
+  "entry": "MainActivity",
+  "origins": [
+    "https://news.ycombinator.com",
+    "https://hn.algolia.com"
+  ],
+  "contexts": [
+    {
+      "id": "primary",
+      "startUrl": "https://news.ycombinator.com/",
+      "lazy": false
+    },
+    {
+      "id": "search",
+      "startUrl": "https://hn.algolia.com/",
+      "lazy": true
+    }
+  ],
+  "routes": [
+    "home",
+    "feed",
+    "item",
+    "user",
+    "info",
+    "search",
+    "results",
+    "reader",
+    "saved",
+    "categories",
+    "save",
+    "post",
+    "reply",
+    "me",
+    "settings"
+  ],
+  "pageModule": "reader.js",
+  "capabilities": [
+    "storage",
+    "services",
+    "diagnostics"
+  ],
+  "feeds": {
+    "list_stories": {
+      "context": "primary"
+    },
+    "list_comments": {
+      "context": "primary"
+    },
+    "list_paging": {
+      "context": "primary"
+    },
+    "item_head": {
+      "context": "primary"
+    },
+    "item_thread": {
+      "context": "primary"
+    },
+    "user_profile": {
+      "context": "primary"
+    },
+    "info_page": {
+      "context": "primary"
+    },
+    "submit_form": {
+      "context": "primary"
+    },
+    "search_hits": {
+      "context": "search"
+    },
+    "search_meta": {
+      "context": "search"
+    },
+    "session": {
+      "context": "primary"
+    }
+  },
+  "commands": {
+    "setHidden": {
+      "context": "primary",
+      "actionClass": "toggle",
+      "accountReader": "account"
+    },
+    "setFlagged": {
+      "context": "primary",
+      "actionClass": "toggle",
+      "accountReader": "account"
+    },
+    "prepareReply": {
+      "context": "primary",
+      "actionClass": "once",
+      "accountReader": "account"
+    },
+    "setVoted": {
+      "context": "primary",
+      "actionClass": "toggle",
+      "accountReader": "account"
+    },
+    "loadMore": {
+      "context": "primary",
+      "actionClass": "once",
+      "accountReader": "account"
+    },
+    "showRest": {
+      "context": "primary",
+      "actionClass": "once",
+      "accountReader": "account"
+    },
+    "showCommentForm": {
+      "context": "primary",
+      "actionClass": "once",
+      "accountReader": "account"
+    },
+    "showComment": {
+      "context": "primary",
+      "actionClass": "once",
+      "accountReader": "account"
+    },
+    "setField": {
+      "context": "primary",
+      "actionClass": "once",
+      "accountReader": "account"
+    },
+    "submit": {
+      "context": "primary",
+      "actionClass": "once",
+      "accountReader": "account"
+    },
+    "signOut": {
+      "context": "primary",
+      "actionClass": "once",
+      "accountReader": "account"
+    }
+  },
+  "services": [],
+  "classification": "memory"
+}
