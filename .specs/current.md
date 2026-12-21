@@ -284,7 +284,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | --- | --- | --- | --- |
 | R01 | search | Live Stories / Popularity / All time results | Live query, Stories and Comments populated |
 | R02 | account | Pending | Pending |
-| R03 | home, news | Top stories opened in Dev | Live Top rows in Compose. Direct /news pending |
+| R03 | home, news | Top stories opened in Dev | Live Top rows in Compose. Emulator checked mapping /news to Home. Direct launch pending. |
 | R04 | newest, front, newcomments, ask, show, shownew, asknew, jobs, best, active, from | Pending | Live New rows and refresh passed. Other paths pending |
 | R05 | submitted, threads, favorites | Pending | Public profile Posts, Comments and Favorites loaded on emulator |
 | R06 | hidden, upvoted | Pending | Both lists displayed for the matching fixture owner and refused the wrong owner |
@@ -308,7 +308,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | I11 | More (feed) | Pending | More loaded the next Posts page. Back restored the scrolled list at More |
 | I12 | Load more comments | Pending | Pending |
 | I13 | Next page of comments | Pending | The next link waits for all local parts. Multi-page live verification remains open. |
-| I14 | Open the other N comments on the website | Pending | Pending |
+| I14 | Open the other N comments on the website | Pending | Website handoff implemented. Signed-out readers open the thread without an exact offset. Live check pending. |
 | I15 | Comment `[–]` and `[+n]` toggle | Pending | Collapse hid nested comments. Reopening exposed the author link |
 | I16 | Same-page comment link | Pending | Emulator test expanded linked ancestors while preserving an unrelated collapsed root |
 | I17 | Reply or add a comment | Pending | Reply fields prepared in emulator fixture, review handoff pending |

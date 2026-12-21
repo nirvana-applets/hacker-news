@@ -42,6 +42,16 @@ class InteractionTest {
         </td></tr></table>
     """.trimIndent()
 
+    @Test fun nativeListLinksStayOnHackerNews() {
+        fun route(link: String) = nativeList(java.net.URI(link))
+        check(route("https://news.ycombinator.com/news") == "/")
+        check(route("https://news.ycombinator.com/threads?id=sample") == "/threads?id=sample")
+        check(route("https://news.ycombinator.com/from?site=example.org") == "/from?site=example.org")
+        check(route("https://news.ycombinator.com.evil.example/news") == null)
+        check(route("https://news.ycombinator.com/news?goto=/vote") == null)
+        check(route("https://news.ycombinator.com/vote") == null)
+    }
+
     @Test fun revealOnlyAncestorsOfLinkedComment() {
         androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val reader = Reader()

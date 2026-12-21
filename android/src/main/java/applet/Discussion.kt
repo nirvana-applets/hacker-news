@@ -34,11 +34,28 @@ fun Reader.screenTitle() = chosen?.title ?: when {
     else -> detail?.text("title") ?: "Hacker News"
 }
 
+internal fun nativeList(url: java.net.URI): String? {
+    if (url.scheme != "https" || url.rawAuthority != "news.ycombinator.com") return null
+    val path = url.rawPath
+    val query = url.rawQuery
+    if (path == "/news" && query == "account=1") return "@me"
+    if (path == "/news" && query == null) return "/"
+    if (path in listOf("/submitted", "/threads", "/favorites")) {
+        return if (query?.matches(Regex("id=[A-Za-z0-9_-]{1,64}")) == true) "$path?$query" else null
+    }
+    if (path == "/from") return if (query?.matches(Regex("site=[A-Za-z0-9.-]{1,253}")) == true) "$path?$query" else null
+    if (feeds.none { it.path == path } && path !in listOf("/news", "/shownew", "/asknew", "/active")) return null
+    if (query == null) return path
+    if (!query.split('&').all { it.matches(Regex("(p|next|n)=[0-9]{1,20}|day=[0-9]{4}-[0-9]{2}-[0-9]{2}")) }) return null
+    return "$path?$query"
+}
+
 private fun Reader.link(context: Context, value: String) {
     if (value.length > 2048) return
     val url = runCatching { java.net.URI(value) }.getOrNull() ?: return
     if (url.scheme !in listOf("https", "http") || url.host == null || url.rawUserInfo != null) return
     if (url.rawAuthority == "news.ycombinator.com" && url.scheme == "https") {
+        nativeList(url)?.let { open(it); return }
         val id = Uri.parse(value).getQueryParameter("id").orEmpty()
         when {
             url.rawPath == "/item" && revealComment(url.rawFragment ?: id) -> return
@@ -135,9 +152,23 @@ fun Comment(row: JSONObject, reader: Reader) {
             }, 14, accent, FontWeight.Bold)
             if (author.isNotEmpty() && author == reader.detail?.optJSONObject("head")?.optJSONObject("story")?.text("submitter"))
                 Label("OP", size = 13, color = accent, weight = FontWeight.Bold)
+            if (reader.account.isNotEmpty()) {
+                if (author == reader.account) Label("YOU", size = 13, color = accent)
+                else if (reader.path == "/threads?id=" + reader.account &&
+                    reader.rows.orEmpty().any { it.text("id") == row.text("parent") && it.text("author") == reader.account })
+                    Label("Reply to you", size = 13, color = accent, weight = FontWeight.Bold)
+            }
             Label(compactAge(row.text("age")), Modifier.clickable { reader.item(row.text("id")) }, 14, muted)
         }
+        row.optJSONObject("onStory")?.let { story ->
+            Label("on: " + story.text("title"), Modifier.clickable { reader.item(story.text("id")) }
+                .padding(vertical = 6.dp), 14, accent)
+        }
         Rich(row.optJSONArray("parts"), reader)
+        if (row.optBoolean("tooLong")) {
+            Label("Only part of this comment fits here.", size = 14, color = muted)
+            Control("Read full comment on Hacker News ↗") { reader.fullComment(id) }
+        }
         FlowRow {
             Vote(row, reader)
             if (row.text("parent").isNotBlank()) Control("Parent") {
@@ -155,9 +186,15 @@ fun Comment(row: JSONObject, reader: Reader) {
 @Composable
 fun Profile(user: JSONObject, reader: Reader) {
     val name = user.text("name")
+    val context = LocalContext.current
     Column(Modifier.fillMaxWidth().background(paper).padding(16.dp)) {
         Label(name, size = 22, weight = FontWeight.Bold)
         Label(user.text("karma") + " karma  ·  " + user.text("created"), color = muted)
+        Control("Share profile") {
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, "https://news.ycombinator.com/user?id=" + Uri.encode(name))
+            context.startActivity(Intent.createChooser(send, null))
+        }
         Rich(user.optJSONArray("about"), reader)
         FlowRow {
             for ((route, title) in listOf("/submitted" to "Posts", "/threads" to "Comments", "/favorites" to "Favorites")) {
@@ -200,10 +237,16 @@ fun Detail(value: JSONObject, reader: Reader) {
 @Composable
 fun ThreadFooter(reader: Reader) {
     val detail = reader.detail ?: return
-    if (reader.parts < detail.optInt("parts").coerceAtMost(12)) {
-        Control("Load more comments") { reader.parts++ }
+    val total = detail.optInt("parts").coerceIn(1, 12)
+    if (reader.partsLoaded < minOf(total, reader.parts)) {
+        if (reader.failure.isEmpty()) Label("Loading comments…", Modifier.padding(16.dp), color = muted)
+        else Control("Retry comments") { reader.refresh() }
+    } else if (reader.parts < total) {
+        Control("Load more comments · " + reader.rows.orEmpty().size + " of " + detail.optInt("total")) { reader.parts++ }
     } else detail.optJSONObject("rest")?.let { rest ->
-        Control("Open the other " + rest.optInt("count") + " comments on the website ↗") { reader.site() }
+        Control("Open the other " + rest.optInt("count") + " comments on the website ↗") {
+            reader.showRest(rest.text("after"))
+        }
     }
 }
 @Composable

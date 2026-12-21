@@ -276,6 +276,7 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
         articleScroll = ScrollState(offset.coerceAtLeast(0))
     }
     var parts by mutableIntStateOf(1)
+    var partsLoaded by mutableIntStateOf(0)
     val collapsed = mutableStateMapOf<String, Boolean>()
     private val positions = linkedMapOf<String, LazyListState>()
     val scroll get() = if (searching) searchPosition else positions.getOrPut(path) {
@@ -563,6 +564,37 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
         read(true, leftInfo = leftInfo)
     }
 
+    fun fullComment(id: String) {
+        if (!id.matches(Regex("[1-9][0-9]{0,19}"))) return
+        revealOnSite("showComment", JSONObject().put("id", id), "/item?id=$id")
+    }
+
+    fun showRest(after: String) {
+        revealOnSite("showRest", JSONObject().put("after", after.ifEmpty { null }), null)
+    }
+
+    private fun revealOnSite(command: String, args: JSONObject, fallback: String?) {
+        val stamp = generation
+        val source = path
+        if (account.isEmpty() || searching || actions.busy || actions.review != null) {
+            site(fallback)
+            return
+        }
+        active?.launch {
+            val scrolled = try {
+                if (!session.verifyAccount("primary") || stamp != generation || source != path) return@launch
+                val operation = computer.nirvana.moksha.runtime.Submission("primary", command, "scroll",
+                    java.util.UUID.randomUUID().toString(), java.util.UUID.randomUUID().toString(), "0")
+                val result = session.perform(operation, args, Json).await()
+                if (result.status == "confirmed") session.markReviewed(operation)
+                result.status == "confirmed"
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) { false }
+            if (stamp == generation && path == source) site(if (scrolled) null else fallback)
+        }
+    }
+
     fun site(target: String? = null) {
         val source = path
         active?.launch {
@@ -834,6 +866,7 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
     }
 
     private suspend fun discussion(key: String) = coroutineScope {
+        partsLoaded = 0
         val restoredParts = parts.coerceIn(1, 12)
         val loaded = mutableMapOf<Int, List<JSONObject>>()
         var requested = 0
@@ -842,6 +875,7 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
             val expected = minOf(restoredParts, head.optInt("parts", 1).coerceAtLeast(1))
             if ((0 until expected).any { it !in loaded }) return
             val contiguous = (0 until requested).takeWhile { it in loaded }
+            partsLoaded = contiguous.size
             more = if (contiguous.size >= head.optInt("parts", 1)) nextPage(key, head.optJSONObject("more")?.text("url")) else ""
             rows = contiguous.flatMap { loaded.getValue(it) }.distinctBy { it.text("id") }
             failure = ""
@@ -857,6 +891,11 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
         snapshotFlow { parts }.collect { count ->
             while (requested < count.coerceAtMost(12)) {
                 val index = requested++
+                launch {
+                    delay(15000)
+                    if (index !in loaded && index < (detail?.optInt("parts") ?: 0))
+                        failure = "Comments are taking longer than usual"
+                }
                 launch {
                     observe("item_thread", if (index == 0) key else "$key#$index", 200) { comments ->
                         loaded[index] = comments
