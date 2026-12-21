@@ -38,17 +38,18 @@ private fun Reader.link(context: Context, value: String) {
     if (value.length > 2048) return
     val url = runCatching { java.net.URI(value) }.getOrNull() ?: return
     if (url.scheme !in listOf("https", "http") || url.host == null || url.rawUserInfo != null) return
-    if (url.rawAuthority == "news.ycombinator.com") {
-        val id = url.rawQuery?.substringAfter("id=", "")?.substringBefore('&') ?: ""
-        when (url.rawPath) {
-            "/item" -> item(id)
-            "/user" -> user(id)
-            "/newsguidelines.html", "/newsfaq.html", "/formatdoc", "/lists", "/leaders" -> open(url.rawPath)
-            else -> site()
+    if (url.rawAuthority == "news.ycombinator.com" && url.scheme == "https") {
+        val id = Uri.parse(value).getQueryParameter("id").orEmpty()
+        when {
+            url.rawPath == "/item" && id.matches(Regex("[1-9][0-9]{0,19}")) -> item(id)
+            url.rawPath == "/user" && id.matches(Regex("[A-Za-z0-9_-]{1,64}")) -> user(id)
+            url.rawPath in listOf("/newsguidelines.html", "/newsfaq.html", "/formatdoc", "/lists", "/leaders") -> open(url.rawPath)
+            url.rawPath in listOf("/vote", "/flag", "/hide", "/fave", "/logout", "/r", "/comment", "/submitlink") ->
+                failure = "Use the corresponding Hacker News action instead."
+            else -> site(url.rawPath.ifEmpty { "/" } + (url.rawQuery?.let { "?$it" } ?: ""))
         }
     } else {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https:" + url.rawSchemeSpecificPart +
-            (url.rawFragment?.let { "#" + it } ?: ""))).addCategory(Intent.CATEGORY_BROWSABLE)
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(value)).addCategory(Intent.CATEGORY_BROWSABLE)
         try { context.startActivity(intent) }
         catch (_: android.content.ActivityNotFoundException) { failure = "No browser available" }
     }

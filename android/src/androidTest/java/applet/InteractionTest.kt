@@ -39,6 +39,29 @@ class InteractionTest {
         </td></tr></table>
     """.trimIndent()
 
+    @Test fun restoreNavigationWithoutAccountOrForm() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity {
+                it.reader.open("@search")
+                it.reader.searchFor(Search("fixture", "comment", "byDate", "pastWeek", 2))
+                it.reader.open("/item?id=123")
+            }
+            scenario.recreate()
+            scenario.onActivity {
+                val reader = it.reader
+                check(reader.path == "/item?id=123")
+                check(reader.back() && reader.searching)
+                check(reader.search == Search("fixture", "comment", "byDate", "pastWeek", 2))
+                reader.open("/hidden?id=fixture")
+                reader.open("/submit")
+                val restored = Reader().apply { restore(reader.snapshot()) }
+                check(restored.path == "@post" && restored.account.isEmpty() && restored.form == null)
+                check(restored.back() && restored.path == "@me")
+                check(restored.back() && restored.searching)
+            }
+        }
+    }
+
     @Test fun voteAndSwitchAccount() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             fun waitFor(stage: String, ready: (MainActivity) -> Boolean) {

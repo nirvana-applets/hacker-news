@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        savedInstanceState?.getBundle("reader")?.let(reader::restore)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.light(0, 0))
         val settings = Appearance(getSharedPreferences("appearance", MODE_PRIVATE))
         DebugControls.install(this)
@@ -100,6 +101,11 @@ class MainActivity : ComponentActivity() {
             reader.attach(client, this)
             awaitCancellation()
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBundle("reader", reader.snapshot())
+        super.onSaveInstanceState(outState)
     }
 
     override fun onStart() {
@@ -192,6 +198,7 @@ class Reader {
 
     val route get() = path.substringBefore('?')
     var detail by mutableStateOf<JSONObject?>(null)
+    private val profiles = linkedMapOf<String, JSONObject>()
     var profile by mutableStateOf<JSONObject?>(null)
     var parts by mutableIntStateOf(1)
     val collapsed = mutableStateMapOf<String, Boolean>()
@@ -206,6 +213,41 @@ class Reader {
     var failure by mutableStateOf("")
     val chosen get() = feeds.firstOrNull { it.path == path.substringBefore('?') }
     val pushed get() = history.isNotEmpty()
+
+    // Android may persist this bundle. Never include account names from private
+    // lists, proof, form contents, drafts, page snapshots or pending operations.
+    private var reloadAfterRestore = false
+    private fun restorable(key: String) = when (key.substringBefore('?')) {
+        "/hidden", "/upvoted" -> "@me"
+        "/submit" -> "@post"
+        "@save" -> "@saved"
+        else -> key
+    }
+
+    fun snapshot() = Bundle().apply {
+        putString("path", restorable(path))
+        putString("home", home)
+        putStringArrayList("history", ArrayList(history.map(::restorable)))
+        putBundle("search", search.snapshot())
+        putInt("parts", parts)
+        for ((key, position) in positions) if (key == restorable(key)) {
+            putIntArray("scroll:$key", intArrayOf(position.firstVisibleItemIndex, position.firstVisibleItemScrollOffset))
+        }
+    }
+
+    fun restore(state: Bundle) {
+        path = state.getString("path", "/")
+        home = state.getString("home", "/")
+        history.clear()
+        history.addAll(state.getStringArrayList("history").orEmpty())
+        search = state.getBundle("search")?.let { Search.restore(it) } ?: Search()
+        parts = state.getInt("parts", 1)
+        for (key in state.keySet().filter { it.startsWith("scroll:") }) {
+            val anchor = state.getIntArray(key) ?: continue
+            positions[key.removePrefix("scroll:")] = LazyListState(anchor[0], anchor[1])
+        }
+        reloadAfterRestore = path != "/"
+    }
 
     fun attach(client: Session, scope: CoroutineScope) {
         session = client
@@ -229,7 +271,8 @@ class Reader {
         }
         active = scope
         if (!inWebsite) observeAccount(scope)
-        read(false)
+        read(reloadAfterRestore)
+        reloadAfterRestore = false
         scope.launch {
             snapshotFlow { rows != null }.first { it }
             try {
@@ -326,8 +369,10 @@ class Reader {
             collapsed.clear()
             parts = 1
         }
-        if (next.substringBefore('?') !in listOf("/submitted", "/threads", "/favorites") ||
-            next.substringAfter("id=", "").substringBefore('&') != profile?.text("name")) profile = null
+        profile?.let { profiles[it.text("name")] = it }
+        if (profiles.size > 48) profiles.remove(profiles.keys.first())
+        profile = if (next.substringBefore('?') in listOf("/submitted", "/threads", "/favorites"))
+            profiles[next.substringAfter("id=", "").substringBefore('&')] else null
         if (!push && history.isEmpty() && feeds.any { it.path == next }) home = next
         path = next
         options = false

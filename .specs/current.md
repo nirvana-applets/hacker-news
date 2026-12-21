@@ -353,7 +353,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | L02 | First-frame palette and system appearance switch | Pending | Pending |
 | L03 | Layout at narrow width and landscape | Pending | Pending |
 | L04 | Large text, TalkBack order, motion disabled | Pending | Pending |
-| L05 | Rotation during search and reply editing | Pending | Pending |
+| L05 | Rotation during search and reply editing | Pending | Activity recreation restored discussion and Back to filtered Search. Private list and form restored as safe destinations. Reply editing pending |
 | L06 | Offline open and refresh retry | Pending | Pending |
 | L07 | Account switch during a pending action | Pending | Owner change cleared review after uncertain vote. In-flight switch pending |
 | L08 | Unknown outcome after process death | Pending | Pending |

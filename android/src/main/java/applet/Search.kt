@@ -1,6 +1,7 @@
 package applet
 
 import android.net.Uri
+import android.os.Bundle
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +29,22 @@ private val sorts = linkedMapOf("byPopularity" to "Popularity", "byDate" to "Dat
 data class Search(val query: String = "", val type: String = "story", val sort: String = "byPopularity",
                   val period: String = "all", val page: Int = 0, val prefix: Boolean = true,
                   val start: Long = 0, val end: Long = 0) {
+    fun snapshot() = Bundle().apply {
+        putString("query", query)
+        putString("type", type)
+        putString("sort", sort)
+        putString("period", period)
+        putInt("page", page)
+        putBoolean("prefix", prefix)
+        putLong("start", start)
+        putLong("end", end)
+    }
+    companion object {
+        fun restore(state: Bundle) = with(state) {
+            Search(getString("query", ""), getString("type", "story"), getString("sort", "byPopularity"),
+                getString("period", "all"), getInt("page"), getBoolean("prefix"), getLong("start"), getLong("end"))
+        }
+    }
     private val range get() = if (period == "custom") "$start-$end" else period
     val key get() = "search:$type:$sort:$range:" + (if (prefix) "1:" else "0:") + "$page:" + query.trim()
     val path get() = "/?dateRange=$period&page=$page&prefix=$prefix&query=" + Uri.encode(query.trim()) +
