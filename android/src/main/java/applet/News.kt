@@ -132,7 +132,13 @@ fun News(reader: Reader, settings: Appearance) {
                     }
                 }
                 if (rows == null) {
-                    if (reader.failure.isEmpty()) item { Loading() }
+                    if (reader.searching && reader.previousResults.isNotEmpty()) {
+                        item {
+                            Label(if (reader.failure.isEmpty()) "Updating… Showing previous results" else "Previous results",
+                                Modifier.padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite }, color = muted)
+                        }
+                        items(reader.previousResults) { Label(it, Modifier.padding(16.dp), color = muted) }
+                    } else if (reader.failure.isEmpty()) item { Loading() }
                 }
                 else if (rows.isEmpty()) {
                     val empty = when (reader.route) {
@@ -142,11 +148,14 @@ fun News(reader: Reader, settings: Appearance) {
                         else -> if (reader.detail == null) "Nothing here yet" else ""
                     }
                     if (empty.isNotEmpty()) item { Label(empty, modifier = Modifier.padding(20.dp)) }
+                    if (reader.searching && reader.search.type != "comment" && reader.search.query.isNotBlank()) item {
+                        Control("Search comments") { reader.searchFor(reader.search.copy(type = "comment", page = 0)) }
+                    }
                 } else items(rows, key = { it.getString("id") }) {
                     if (savedAge != null) PreviewStory(it) { reader.item(it.text("id")) }
                     else if (it.has("parts")) Comment(it, reader) else Story(it, reader)
                 }
-                if (reader.searching) item { SearchPages(reader) }
+                if (reader.searching && rows != null) item { SearchPages(reader) }
                 if (reader.route == "/item") item { ThreadFooter(reader) }
                 if (reader.more.isNotEmpty()) item { Control(if (reader.route == "/item") "Next page of comments" else "More") { reader.open(reader.more) } }
             }
@@ -233,6 +242,8 @@ internal fun Story(row: JSONObject, reader: Reader) {
         }
         Column(Modifier.weight(1f).padding(top = 10.dp, end = 10.dp, bottom = 6.dp)) {
             StoryTitle(row, reader)
+            if (reader.searching && row.text("excerpt").isNotBlank())
+                SearchMatch(row.text("excerpt"), reader.search.query, Modifier.padding(top = 6.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(top = 9.dp, bottom = 8.dp)) {
                 val domain = row.text("domain")

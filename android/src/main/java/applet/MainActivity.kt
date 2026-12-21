@@ -228,6 +228,9 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
     private val pages = mutableListOf<Visit>()
     private var searchPosition by mutableStateOf(LazyListState())
 
+    var previousResults by mutableStateOf<List<String>>(emptyList())
+        private set
+
     fun searchFor(next: Search, push: Boolean = false) {
         if (!searching || next == search) return
         if (push) {
@@ -236,6 +239,13 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
         } else {
             pages.clear()
         }
+        storyMenu = null
+        previousResults = rows?.take(60)?.mapNotNull { row ->
+            row.text("title").ifBlank {
+                row.optJSONArray("parts")?.optJSONObject(0)?.text("text").orEmpty()
+            }.take(240).takeIf { it.isNotBlank() }
+        } ?: previousResults
+        results = null
         searchPosition = LazyListState()
         search = next
         read(true)
@@ -516,6 +526,7 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
         accountWatch?.cancel()
         accountWatch = null
         active = null
+        previousResults = emptyList()
         revoke()
         signedOut = false
         rows = null
@@ -542,7 +553,10 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
     }
 
     fun open(next: String, push: Boolean = true) {
-        if (next != path) rememberPublicFeed()
+        if (next != path) {
+            previousResults = emptyList()
+            rememberPublicFeed()
+        }
         if (push) {
             if (history.size == 48) history.removeAt(0)
             history.add(Destination(path, readerOffset))
@@ -729,6 +743,7 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
                     fun publishResults() {
                         val values = pendingHits ?: return
                         if (!metaReady) return
+                        previousResults = emptyList()
                         rows = values
                         failure = ""
                     }

@@ -297,7 +297,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | R13 | Other origins | Pending | Pending |
 | I01 | Home tab | Pending | API 37 checked Back from Saved, Search and Me to the selected Ask feed, then normal exit. |
 | I02 | Saved and Me tabs | Empty Saved and signed-out Me opened | Signed-out Me and populated Saved verified |
-| I03 | Search field (Search tab or results) | Pending | Typed query settled and retained focus. Delayed prefix work now checks whether the IME already submitted the query. |
+| I03 | Search field (Search tab or results) | Pending | Typed query settled and retained focus. Delayed prefix work now checks whether the IME already submitted the query. Previous results stay visible as bounded read-only snippets during a query change. Stories display excerpts and empty story searches offer comment search. Repeated literal highlighting passed on the emulator. Live visual parity pending. |
 | I04 | Results: eight types, Popularity or Date and six periods including custom dates | Pending | Stories and Comments at Popularity and All time. Remaining filters pending |
 | I05 | Results: numbered pages and arrows | Pending | Samsung custom range, Next, scroll to footer, Back restored page one footer, Next reopened page two at the top. Emulator also restored duplicate visits after recreation. |
 | I06 | Results: story or comment links | Pending | Primary website target opened over Search and returned with renewed proof in the emulator fixture. Live comment links pending |

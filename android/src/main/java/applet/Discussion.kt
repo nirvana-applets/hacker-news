@@ -77,9 +77,33 @@ private fun Reader.link(context: Context, value: String) {
 fun StoryTitle(row: JSONObject, reader: Reader) {
     val context = LocalContext.current
     val url = row.text("articleUrl")
-    Label(row.text("title"), Modifier.clickable {
+    val click = Modifier.clickable {
         if (url.isEmpty()) reader.item(row.text("id")) else reader.link(context, url)
-    }, weight = FontWeight.Medium)
+    }
+    if (reader.searching) SearchMatch(row.text("title"), reader.search.query, click)
+    else Label(row.text("title"), click, weight = FontWeight.Medium)
+}
+
+internal fun AnnotatedString.Builder.highlightMatches(query: String, color: Color) {
+    val term = query.trim()
+    if (term.isEmpty()) return
+    val source = toAnnotatedString().text
+    var offset = 0
+    while (offset < source.length) {
+        val index = source.indexOf(term, offset, ignoreCase = true)
+        if (index < 0) break
+        offset = index + term.length
+        addStyle(SpanStyle(color = color, fontWeight = FontWeight.Bold), index, offset)
+    }
+}
+
+@Composable
+internal fun SearchMatch(text: String, query: String, modifier: Modifier) {
+    val color = accent
+    val value = remember(text, query, color) {
+        buildAnnotatedString { append(text); highlightMatches(query, color) }
+    }
+    BasicText(value, modifier, style = TextStyle(color = ink, fontSize = 15.sp, lineHeight = 20.sp))
 }
 
 @Composable
@@ -89,7 +113,8 @@ private fun Rich(parts: JSONArray?, reader: Reader) {
     val foreground = ink
     val link = accent
     val scale = readingScale.current
-    val content = remember(parts, context, foreground, link) {
+    val query = if (reader.searching) reader.search.query else ""
+    val content = remember(parts, context, foreground, link, query) {
         buildAnnotatedString {
             for (i in 0 until parts.length()) {
                 val part = parts.getJSONObject(i)
@@ -103,6 +128,7 @@ private fun Rich(parts: JSONArray?, reader: Reader) {
                 )) { append(part.text("text")) }
                 if (url.isNotEmpty()) pop()
             }
+            highlightMatches(query, link)
         }
     }
     SelectionContainer {

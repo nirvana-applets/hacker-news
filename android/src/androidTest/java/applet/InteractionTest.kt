@@ -42,6 +42,14 @@ class InteractionTest {
         </td></tr></table>
     """.trimIndent()
 
+    @Test fun searchHighlightsLiteralTerms() {
+        val value = androidx.compose.ui.text.buildAnnotatedString {
+            append("A+B then a+b")
+            highlightMatches("a+b", androidx.compose.ui.graphics.Color.Red)
+        }
+        check(value.spanStyles.map { it.start } == listOf(0, 9))
+    }
+
     @Test fun formatSelectedReply() {
         val selected = androidx.compose.ui.text.input.TextFieldValue("a word",
             androidx.compose.ui.text.TextRange(6, 2))
