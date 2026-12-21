@@ -134,7 +134,26 @@ class InteractionTest {
                 if (background) scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
                 waitFor("restore on return") { it.reader.account == owner && !it.reader.actions.busy }
             }
+            lateinit var draft: Draft
+            scenario.onActivity {
+                draft = it.reader.draft(it.reader.actions.draftKey("fixture", "post"))
+                it.reader.open("@post")
+            }
+            waitFor("local draft") { draft.ready }
+            scenario.onActivity {
+                draft.edit("title", "Before review")
+                draft.edit("text", "First")
+                draft.edit("text", "Latest")
+            }
             review("fixture")
+            waitFor("coalesced save") { draft.saved == draft.value.toString() && draft.value.text("text") == "Latest" }
+            scenario.onActivity {
+                check(it.reader.draft(it.reader.actions.draftKey("other", "post")) !== draft)
+                draft.discard()
+            }
+            waitFor("discard") { draft.saved == draft.value.toString() && draft.value.text("text").isEmpty() }
+            scenario.onActivity { it.reader.back() }
+            waitFor("resume after draft") { it.reader.account == "fixture" && !it.reader.actions.busy }
             review("fixture", background = true)
             scenario.onActivity { it.reader.open("@search") }
             waitFor("search surface") { it.reader.searching && primaryCovered() }

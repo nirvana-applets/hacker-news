@@ -23,7 +23,7 @@ import org.json.JSONObject
 class MainActivity : ComponentActivity() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var session: Session? = null
-    internal val reader = Reader()
+    internal val reader = Reader(scope)
     private var started = false
     private var foreground: Job? = null
 
@@ -143,7 +143,16 @@ val feeds = listOf(
 
 fun JSONObject.text(name: String): String = if (isNull(name)) "" else optString(name)
 
-class Reader {
+class Reader(private val lifetime: CoroutineScope? = null) {
+    private val drafts = linkedMapOf<String, Draft>()
+    fun draft(address: String): Draft = drafts.getOrPut(address) {
+        // Only a verified owner can obtain its editor through Composer.
+        if (drafts.size >= 8) {
+            drafts.entries.firstOrNull { it.value.saved == it.value.value.toString() }?.let { drafts.remove(it.key) }
+        }
+        Draft(address, session, requireNotNull(lifetime))
+    }
+
     private lateinit var session: Session
     private var active: CoroutineScope? = null
     private var watch: Job? = null

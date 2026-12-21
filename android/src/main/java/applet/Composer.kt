@@ -41,50 +41,25 @@ fun Composer(reader: Reader) {
         }
         key(owner, target) {
             val address = actions.draftKey(owner, target)
-            var ready by remember { mutableStateOf(false) }
-            var revision by remember { mutableStateOf<String?>(null) }
-            var title by remember { mutableStateOf("") }
-            var url by remember { mutableStateOf("") }
-            var text by remember { mutableStateOf("") }
-            var error by remember { mutableStateOf("") }
-            var saved by remember { mutableStateOf("") }
-            val draft = JSONObject().put("title", title).put("url", url).put("text", text)
-            LaunchedEffect(address) {
-                try {
-                    val record = actions.client.get("drafts", address, Json)
-                    if (reader.account != owner) return@LaunchedEffect
-                    revision = record?.revision
-                    title = record?.value?.text("title").orEmpty()
-                    url = record?.value?.text("url").orEmpty()
-                    text = record?.value?.text("text").orEmpty()
-                    saved = record?.value?.toString().orEmpty()
-                    ready = true
-                } catch (e: CancellationException) { throw e }
-                catch (_: Exception) { error = "Couldn’t read the draft. Reopen to try again." }
+            val editor = remember(address) { reader.draft(address) }
+            LaunchedEffect(editor) { editor.load() }
+            if (editor.failure.isNotEmpty()) {
+                Label(editor.failure, color = accent)
+                if (editor.ready) Control("Retry saving") { editor.save() }
             }
-            if (error.isNotEmpty()) Label(error, color = accent)
-            if (ready) {
-                val encoded = draft.toString()
-                LaunchedEffect(address) {
-                    snapshotFlow { Triple(title, url, text) }.collect { (heading, link, body) ->
-                        val value = JSONObject().put("title", heading).put("url", link).put("text", body)
-                        if (value.toString() == saved) return@collect
-                        try {
-                            if (reader.account != owner) return@collect
-                            revision = actions.client.put("drafts", address, value, revision, Json)
-                            saved = value.toString()
-                            error = ""
-                        } catch (e: CancellationException) { throw e }
-                        catch (_: Exception) { error = "Draft not saved. Copy it before leaving." }
-                    }
-                }
+            if (editor.ready) {
+                val title = editor.value.text("title")
+                val url = editor.value.text("url")
+                val text = editor.value.text("text")
+                val encoded = editor.value.toString()
+                val saved = editor.saved
                 Label("Writing as $owner", color = muted)
                 if (post) {
-                    Input(title, "Title", Modifier.fillMaxWidth()) { title = it.take(80) }
-                    Input(url, "URL", Modifier.fillMaxWidth()) { url = it.take(2048) }
+                    Input(title, "Title", Modifier.fillMaxWidth()) { editor.edit("title", it.take(80)) }
+                    Input(url, "URL", Modifier.fillMaxWidth()) { editor.edit("url", it.take(2048)) }
                 }
                 Label(if (post) "Text" else "Reply")
-                BasicTextField(text, { text = it.take(10000) }, Modifier.fillMaxWidth().heightIn(min = 160.dp)
+                BasicTextField(text, { editor.edit("text", it.take(10000)) }, Modifier.fillMaxWidth().heightIn(min = 160.dp)
                     .background(surface).padding(12.dp).semantics { contentDescription = "Draft text" },
                     textStyle = TextStyle(color = ink, fontSize = 16.sp), cursorBrush = SolidColor(accent))
                 if (saved == encoded) Label("Draft saved", color = muted)
@@ -108,7 +83,13 @@ fun Composer(reader: Reader) {
                     }
                 } else if (post && occupied) {
                     Label("The website has different text. Review it before replacing the form.")
-                    Control("Reload blank form") { reader.open("/submit", false) }
+                    var reset by remember { mutableStateOf(false) }
+                    if (!reset) Control("Reload blank form") { reset = true }
+                    else {
+                        Label("Discard changes on the website? Your local draft will stay here.")
+                        Control("Keep website changes") { reset = false }
+                        Control("Discard website changes") { reader.open("/submit", false) }
+                    }
                 } else if (saved == encoded && if (post) live != null && title.isNotBlank() && validUrl else text.isNotBlank()) {
                     Control("Prepare for review") {
                         actions.ask("Copy to Hacker News", if (post) "preparePost" else "prepareReply", target,
@@ -116,6 +97,15 @@ fun Composer(reader: Reader) {
                     }
                 }
                 Control("Open website") { reader.site() }
+                if (title.isNotEmpty() || text.isNotEmpty() || url.isNotEmpty()) {
+                    var discard by remember { mutableStateOf(false) }
+                    if (!discard) Control("Discard local draft") { discard = true }
+                    else {
+                        Label("Delete this draft from the applet?")
+                        Control("Keep draft") { discard = false }
+                        Control("Delete draft") { editor.discard(); discard = false }
+                    }
+                }
             }
         }
     }

@@ -346,7 +346,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | D02 | `library` service, `/v1/namespaces/hn/folders/{id}` | Pending | Create and filter verified. Rename and delete pending |
 | D03 | Local storage `hn:saved-ids:v1` | Pending | Restored from service on cold Home |
 | D04 | Applet storage `settings`, key `app` | Pending | Pending |
-| D05 | Local storage `hn.reply.*` | Pending | Pending |
+| D05 | Local storage `hn.reply.*` | Pending | Draft writer coalescing and discard passed in post fixture. Reply uses the same writer with a parent-specific key. Reply recreation pending |
 | D06 | Local storage `hn:saved-labels:v1` | Pending | Pending |
 | D07 | Local storage `hn.theme.1` | Pending | Pending |
 | L01 | Cold launch and warm restore with scroll anchor | Pending | Pending |
