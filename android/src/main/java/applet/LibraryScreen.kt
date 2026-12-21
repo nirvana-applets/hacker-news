@@ -112,6 +112,12 @@ fun LibraryScreen(reader: Reader) = key(reader.path) {
             runAction {
                 if (library.query.isNotEmpty()) delay(250)
                 library.list()
+                val anchor = reader.scroll.firstVisibleItemIndex
+                while (library.entries.size <= anchor && library.after.isNotEmpty()) {
+                    val last = library.after
+                    library.list(true)
+                    if (library.after == last) break
+                }
             }
             listing = false
         }
@@ -163,7 +169,7 @@ fun LibraryScreen(reader: Reader) = key(reader.path) {
                 }
             }
             if (library.removed != null) Control("Undo removal") { change { library.undo(); library.list() } }
-            LazyColumn(Modifier.pullReload { retry++ }, state = reader.scroll) {
+            LazyColumn(Modifier.pullReload { retry++ }, state = if (listing) rememberLazyListState() else reader.scroll) {
                 if (listing) item { Label("Loading bookmarks…", color = muted) }
                 else if (library.entries.isEmpty() && error.isEmpty()) item { Label("No saved stories here", color = muted) }
                 items(library.entries, key = { it.getString("itemId") }) { record ->

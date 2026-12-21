@@ -97,7 +97,7 @@ fun Composer(reader: Reader) {
                 val identical = live != null && title.isNotBlank() && live.text("title") == title &&
                     live.text("url") == url && live.text("text") == text
                 val occupied = live != null && listOf("title", "url", "text").any { live.text(it).isNotEmpty() }
-                if (reader.path == "@post") {
+                if (post && live == null) {
                     if (saved == encoded && title.isNotBlank() && validUrl)
                         Control("Check Hacker News form") { reader.open("/submit", false) }
                 } else if (post && identical || !post && actions.prepared == target) {

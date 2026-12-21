@@ -61,7 +61,10 @@ class MainActivity : ComponentActivity() {
                             if (reader.searching) reader.failure = "Couldn’t read search results"
                         }
                     }
-                    primary.visibility = if (searching) View.INVISIBLE else View.VISIBLE
+                    // Keep the covered primary browser eligible for account checks.
+                    // The opaque search layer is above it and owns accessibility focus.
+                    primary.importantForAccessibility = if (searching) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                        else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
                     search.visibility = if (searching) View.VISIBLE else View.INVISIBLE
                 }
                 resumeReader()
@@ -124,6 +127,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         scope.cancel()
+        reader.close()
         session?.close()
         super.onDestroy()
     }
@@ -265,15 +269,21 @@ class Reader {
         session = client
         library.session = client
         actions.client = client
-        guard = client.onSignal { signal ->
+        // Keep listening while stopped. A renderer failure may cover the website
+        // after the foreground subscriptions have already been cancelled.
+        active = scope
+        if (guard == null) guard = client.onSignal { signal ->
             if (signal is SessionSignal.Website && signal.context == "primary") {
                 inWebsite = signal.visible
                 if (signal.visible) {
                     accountWatch?.cancel()
                     revoke()
                 } else {
-                    observeAccount(scope)
-                    if (path == "/submit" || route in listOf("/hidden", "/upvoted")) read(false)
+                    active?.let { foreground ->
+                        if (searching) foreground.launch { surface(true) }
+                        observeAccount(foreground)
+                        if (path == "/submit" || route in listOf("/hidden", "/upvoted")) read(false)
+                    }
                 }
             }
             if (signal is SessionSignal.Account && signal.context == "primary") {
@@ -281,7 +291,6 @@ class Reader {
                 epoch = signal.epoch
             }
         }
-        active = scope
         if (!inWebsite) observeAccount(scope)
         read(reloadAfterRestore)
         reloadAfterRestore = false
@@ -347,11 +356,15 @@ class Reader {
         }
     }
 
+    fun close() {
+        guard?.close()
+        guard = null
+        detach()
+    }
+
     fun detach() {
         accountWatch?.cancel()
         accountWatch = null
-        guard?.close()
-        guard = null
         active = null
         revoke()
         signedOut = false
@@ -395,8 +408,17 @@ class Reader {
         active?.launch {
             try {
                 val context = if (searching && target == null) "search" else "primary"
-                if ((target != null && !session.loadPath("primary", target)) || !session.showWebsite(context))
+                if (target != null && !session.loadPath("primary", target)) {
                     failure = "Website unavailable"
+                    return@launch
+                }
+                val fromSearch = searching && context == "primary"
+                if (fromSearch) surface(false)
+                try {
+                    if (!session.showWebsite(context)) failure = "Website unavailable"
+                } finally {
+                    if (fromSearch && !inWebsite && searching) surface(true)
+                }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { failure = "Website unavailable" }
         }
@@ -440,7 +462,7 @@ class Reader {
         failure = ""
         watch = active?.launch {
             try {
-                surface(searching)
+                surface(searching && !inWebsite)
                 if (key.startsWith("@reply:") || key == "/submit") {
                     val target = if (key == "/submit") key else "/item?id=" + key.substringAfter(':')
                     if (load) {
@@ -454,7 +476,11 @@ class Reader {
                     }
                     return@launch
                 }
-                if (key.startsWith("@") && !searching) return@launch
+                if (key.startsWith("@") && !searching) {
+                    if (key in listOf("@me", "@post") && account.isEmpty() && !signedOut && !inWebsite &&
+                        !session.loadPath("primary", "/")) failure = "Couldn’t check the current account"
+                    return@launch
+                }
                 if (searching) {
                     val request = search
                     results = null
@@ -588,23 +614,31 @@ class Reader {
     }
 
     private suspend fun discussion(key: String) = coroutineScope {
+        val restoredParts = parts.coerceIn(1, 12)
+        val loaded = mutableMapOf<Int, List<JSONObject>>()
+        var requested = 0
+        fun publishLoaded() {
+            val head = detail ?: return
+            val expected = minOf(restoredParts, head.optInt("parts", 1).coerceAtLeast(1))
+            if ((0 until expected).any { it !in loaded }) return
+            rows = (0 until requested).takeWhile { it in loaded }
+                .flatMap { loaded.getValue(it) }.distinctBy { it.text("id") }
+            failure = ""
+        }
         launch {
             observe("item_head", key, 1) { values ->
                 detail = values.firstOrNull()?.optJSONObject("value")
                 more = nextPage(key, detail?.optJSONObject("more")?.text("url"))
+                publishLoaded()
             }
         }
-        val loaded = mutableMapOf<Int, List<JSONObject>>()
-        var requested = 0
         snapshotFlow { parts }.collect { count ->
             while (requested < count.coerceAtMost(12)) {
                 val index = requested++
                 launch {
                     observe("item_thread", if (index == 0) key else "$key#$index", 200) { comments ->
                         loaded[index] = comments
-                        rows = (0 until requested).takeWhile { it in loaded }
-                            .flatMap { loaded.getValue(it) }.distinctBy { it.text("id") }
-                        failure = ""
+                        publishLoaded()
                     }
                 }
             }

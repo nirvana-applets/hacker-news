@@ -300,7 +300,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | I03 | Search field (Search tab or results) | Pending | Typed query settled and retained focus |
 | I04 | Results: eight types, Popularity or Date and six periods including custom dates | Pending | Stories and Comments at Popularity and All time. Remaining filters pending |
 | I05 | Results: numbered pages and arrows | Pending | Pending |
-| I06 | Results: story or comment links | Pending | Pending |
+| I06 | Results: story or comment links | Pending | Primary website target opened over Search and returned with renewed proof in the emulator fixture. Live comment links pending |
 | I07 | Feed chips (Top, New, Best, Ask, Show, Jobs, Past, Comments) | Pending | Visited all eight chips. Verified public story lists and Comments navigation |
 | I08 | Story title, comments, user | Pending | Pending |
 | I09 | Save (swipe left, long press, or tap the saved label) | Pending | Left swipe opened Save. Cancel restored the feed. Story actions and saved marker verified |
@@ -315,7 +315,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | I18 | Long press, swipe | Pending | Pending |
 | I19 | Profile Submissions, Comments, Favorites | Pending | Posts populated. Other tabs pending |
 | I20 | Post | Pending | Local preparation, unidentified form handoff, review return and changed fields covered on emulator. Submission outcome pending |
-| I21 | Me: Profile, lists, Guidelines, FAQ | Pending | Read live Guidelines and FAQ, Back returned to Me. Account lists covered separately |
+| I21 | Me: Profile, lists, Guidelines, FAQ | Pending | Read live Guidelines and FAQ. Signed-in fixture restored Me after FAQ. |
 | I22 | Me: Settings (signed in or out) | Four palettes and three sizes listed, Back restored Me | Settings, Solarized Dark and Large survived restart |
 | I23 | Me: Sign in (signed out) | Pending | Website login and return verified without credentials |
 | I24 | Post: Sign in | Pending | Login, return and Back to Home verified |
@@ -358,7 +358,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | L07 | Account switch during a pending action | Pending | Owner change cleared review after uncertain vote. In-flight switch pending |
 | L08 | Unknown outcome after process death | Pending | Pending |
 | L09 | Private cache expiry without a live owner | Pending | Pending |
-| L10 | Drawer, Recents, website return and shortcuts | Pending | Pending |
+| L10 | Drawer, Recents, website return and shortcuts | Pending | Fixture covered the website while stopped and restored proof on resume. Launcher and shortcut checks pending |
 | I30 | setHidden | Pending | Pending |
 | I31 | setFlagged | Pending | Pending |
 

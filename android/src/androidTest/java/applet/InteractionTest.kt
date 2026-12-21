@@ -111,9 +111,18 @@ class InteractionTest {
             }
             waitFor("fixture feed") { it.reader.rows?.firstOrNull()?.text("title") == "Fixture story" }
             waitFor("proof") { it.reader.account == "fixture" && !it.reader.actions.busy }
-            fun review(owner: String) {
-                scenario.onActivity { it.reader.site() }
-                waitFor("website shown") { it.reader.account.isEmpty() }
+            fun primaryCovered(): Boolean {
+                var view: View? = page
+                while (view != null) {
+                    if (view !== page && view.importantForAccessibility == View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS) return true
+                    view = view.parent as? View
+                }
+                return false
+            }
+            fun review(owner: String, background: Boolean = false, target: String? = null) {
+                scenario.onActivity { it.reader.site(target) }
+                waitFor("website shown") { it.reader.account.isEmpty() && page.isShown && page.isFocusable && !primaryCovered() }
+                if (background) scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
                 scenario.onActivity { activity ->
                     fun find(view: View): android.widget.Button? = when (view) {
                         is android.widget.Button -> view.takeIf { it.text.toString().equals("Return to applet", true) }
@@ -122,9 +131,19 @@ class InteractionTest {
                     }
                     check(requireNotNull(find(activity.window.decorView)).performClick())
                 }
+                if (background) scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
                 waitFor("restore on return") { it.reader.account == owner && !it.reader.actions.busy }
             }
             review("fixture")
+            review("fixture", background = true)
+            scenario.onActivity { it.reader.open("@search") }
+            waitFor("search surface") { it.reader.searching && primaryCovered() }
+            review("fixture", target = "/")
+            waitFor("search restored") { it.reader.searching && primaryCovered() }
+            scenario.onActivity { it.reader.tab("@me"); it.reader.open("/newsfaq.html") }
+            waitFor("no account on FAQ") { it.reader.account.isEmpty() && page.url?.endsWith("newsfaq.html") == true }
+            scenario.onActivity { it.reader.back() }
+            waitFor("Me restored") { it.reader.path == "@me" && it.reader.account == "fixture" && !it.reader.actions.busy }
             for (path in listOf("/hidden", "/upvoted")) {
                 scenario.onActivity {
                     it.reader.open("$path?id=fixture")
