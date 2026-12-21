@@ -43,7 +43,8 @@ function inspect(flavor, id, buildType, artifact) {
   if (hash(asset('library.wasm')) !== checked || asset('library.wasm.sha256').toString() !== checked)
     throw Error('The APK must include the checked service and its digest');
   if (artifact && (artifact.apk !== apk || artifact.sha256 !== hash(readFileSync(apk)) ||
-      artifact.applicationId !== id || artifact.buildType !== buildType)) throw Error('Release report and APK differ');
+      artifact.applicationId !== id || artifact.buildType !== buildType ||
+      artifact.runtimeCertificateSha256 !== (flavor === 'lite' ? process.env.MOKSHA_RUNTIME_RELEASE_SHA256 : null))) throw Error('Release report and APK differ');
 }
 const tests = [...readFileSync('android/src/androidTest/java/applet/InteractionTest.kt', 'utf8')
   .matchAll(/@Test\s+fun\s+(\w+)\(/g)].map(match => match[1]).sort();

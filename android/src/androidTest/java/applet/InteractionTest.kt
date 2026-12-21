@@ -57,14 +57,14 @@ class InteractionTest {
         val app = instrumentation.targetContext.packageName
         fun find(node: AccessibilityNodeInfo?, match: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
             // The underlying website can also scroll. Only interact with the native composer.
-            if (node == null || node.className == "android.webkit.WebView") return null
+            if (node == null || node.className?.toString() == "android.webkit.WebView") return null
             if (node.isVisibleToUser && match(node)) return node
             return (0 until node.childCount).firstNotNullOfOrNull { find(node.getChild(it), match) }
         }
         var forward = true
         repeat(60) { attempt ->
             if (android.os.Build.VERSION.SDK_INT >= 33) ui.clearCache()
-            val root = ui.rootInActiveWindow?.takeIf { it.packageName == app }
+            val root = ui.rootInActiveWindow?.takeIf { it.packageName?.toString() == app }
             val node = find(root) {
                 it.contentDescription?.toString().equals(name, true) || it.text?.toString().equals(name, true)
             }
@@ -183,6 +183,24 @@ class InteractionTest {
             }
             scenario.recreate()
             scenario.onActivity { check(it.reader.path == "/item?id=234") }
+            // Exercise the Android delivery path from a stopped task as well as a foreground task.
+            val profile = java.util.concurrent.LinkedBlockingQueue<String>()
+            scenario.onActivity { activity ->
+                activity.addOnNewIntentListener { profile.offer(publicDestination(it).orEmpty()) }
+            }
+            scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+            context.startActivity(link("$origin/user?id=sample"))
+            check(profile.poll(15, java.util.concurrent.TimeUnit.SECONDS) == "/user?id=sample")
+            scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+            val deadline = android.os.SystemClock.elapsedRealtime() + 10_000
+            var visible = false
+            while (!visible && android.os.SystemClock.elapsedRealtime() < deadline) {
+                scenario.onActivity {
+                    visible = it.reader.path in setOf("/user?id=sample", "/submitted?id=sample")
+                }
+                if (!visible) android.os.SystemClock.sleep(50)
+            }
+            check(visible) { "Profile link did not resume the stopped reader" }
         }
     }
 
