@@ -95,28 +95,42 @@ fun Composer(reader: Reader) {
                 val identical = live != null && title.isNotBlank() && live.text("title") == title &&
                     live.text("url") == url && live.text("text") == text
                 val occupied = live != null && listOf("title", "url", "text").any { live.text(it).isNotEmpty() }
-                if (post && title.isBlank()) Label("Enter a title to check the form.", color = muted)
+                val scope = rememberCoroutineScope()
+                val reviewed = !post && editor.value.optBoolean("reviewed")
+                fun handoff(show: () -> Unit) {
+                    if (post) show()
+                    else scope.launch {
+                        val marked = editor.markReviewed()
+                        if (reader.account != owner || reader.path != "@reply:$parent") return@launch
+                        if (marked && editor.value.text("text") == text) show()
+                        else reader.notice = "Wait for your draft to save before opening Hacker News."
+                    }
+                }
+                if (!guest && post && title.isBlank()) Label("Enter a title to check the form.", color = muted)
                 if (guest) {
-                    if (saved == encoded) Control("Sign in to post") { reader.site("/login?goto=submit") }
+                    if (saved == encoded) Control("Sign in · guest draft stays here") { reader.site("/login?goto=submit") }
+                } else if (reviewed) {
+                    Label("This draft was opened on Hacker News. Check whether you posted it before using it again.")
+                    Control("Keep editing") { editor.resumeEditing() }
                 } else if (post && live == null) {
                     if (saved == encoded && title.isNotBlank() && validUrl)
                         Control("Check Hacker News form") { reader.open("/submit", false) }
                 } else if (post && identical || !post && actions.matchesReply(target, text)) {
                     Label("Review the copy on Hacker News. Your local draft is still here.")
                     Control("Review on Hacker News") {
-                        if (post) reader.site() else reader.showCommentForm()
+                        handoff { if (post) reader.site() else reader.showCommentForm() }
                     }
                     if (post && saved == encoded) Control("Submit post") {
                         actions.ask("Submit post", "submit", "submit", JSONObject(encoded))
                     }
-                } else if (post && occupied) {
-                    Label("The website has different text. Review it before replacing the form.")
+                } else if (post && occupied || !post && (actions.prepared == target || actions.failedReply == target)) {
+                    Label("The website may hold an earlier copy. Review it before replacing the form.")
                     var reset by remember { mutableStateOf(false) }
                     if (!reset) Control("Reload blank form") { reset = true }
                     else {
                         Label("Discard changes on the website? Your local draft will stay here.")
                         Control("Keep website changes") { reset = false }
-                        Control("Discard website changes") { reader.open("/submit", false) }
+                        Control("Discard website changes") { reset = false; reader.open(reader.path, false) }
                     }
                 } else if (saved == encoded && if (post) live != null && title.isNotBlank() && validUrl else text.isNotBlank()) {
                     Control("Prepare for review") {
@@ -125,11 +139,12 @@ fun Composer(reader: Reader) {
                     }
                 }
                 if (!post && text.isNotBlank() && !actions.busy &&
-                    actions.review?.target == target && actions.review?.command == "prepareReply") {
+                    !reviewed && (actions.failedReply == target ||
+                        actions.review?.target == target && actions.review?.command == "prepareReply")) {
                     val context = androidx.compose.ui.platform.LocalContext.current
                     Label("Check the account and the form before pasting. Copying puts your draft on the device clipboard.")
                     Control("Copy and open on Hacker News") {
-                        if (reader.account == owner && reader.path == "@reply:$parent") {
+                        handoff {
                             val clip = android.content.ClipData.newPlainText("Reply", text)
                             clip.description.extras = android.os.PersistableBundle().apply {
                                 putBoolean("android.content.extra.IS_SENSITIVE", true)
@@ -140,9 +155,11 @@ fun Composer(reader: Reader) {
                         }
                     }
                 }
-                if (post) Control("Read the guidelines") { reader.open("/newsguidelines.html") }
-                Control("Formatting help") { reader.open("/formatdoc") }
-                Control("Open website") { reader.site() }
+                if (post && reader.path == "@post") Control("Read the guidelines") { reader.open("/newsguidelines.html") }
+                Label("*text* for italics · Blank line for a paragraph · Indent code by two spaces · URLs become links", color = muted)
+                Control("Open website") {
+                    if (post || reviewed || text.isBlank()) reader.site() else handoff { reader.site() }
+                }
                 if (title.isNotEmpty() || text.isNotEmpty() || url.isNotEmpty()) {
                     var discard by remember { mutableStateOf(false) }
                     if (!discard) Control("Discard local draft") { discard = true }
@@ -191,9 +208,12 @@ private fun DraftBody(text: String, reply: Boolean, onEdit: (String) -> Unit) {
     var field by remember { mutableStateOf(TextFieldValue(text)) }
     val current = if (field.text == text) field else TextFieldValue(text)
     fun update(next: TextFieldValue) {
-        if (next.text.length > 10000) return
-        field = next
-        if (next.text != text) onEdit(next.text)
+        val limited = if (next.text.length <= 10000) next else {
+            val end = if (next.text[9999].isHighSurrogate()) 9999 else 10000
+            TextFieldValue(next.text.take(end), TextRange(end))
+        }
+        field = limited
+        if (limited.text != text) onEdit(limited.text)
     }
     if (reply) {
         FlowRow {

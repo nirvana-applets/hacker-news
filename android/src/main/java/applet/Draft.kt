@@ -84,6 +84,7 @@ class Draft(private val address: String) {
             val source = record?.value ?: JSONObject()
             value = JSONObject().put("title", source.text("title")).put("url", source.text("url"))
                 .put("text", source.text("text"))
+            .apply { if (source.optBoolean("reviewed")) put("reviewed", true) }
             saved = value.toString()
             ready = true
             failure = ""
@@ -94,6 +95,18 @@ class Draft(private val address: String) {
     fun edit(field: String, text: String) {
         if (!ready) return
         value = JSONObject(value.toString()).put(field, text)
+        save()
+    }
+
+    suspend fun markReviewed(): Boolean {
+        if (!ready || conflict || pending) return false
+        value = JSONObject(value.toString()).put("reviewed", true)
+        finishWrite()
+        return !pending && !conflict && value.optBoolean("reviewed")
+    }
+
+    fun resumeEditing() {
+        value = JSONObject(value.toString()).apply { remove("reviewed") }
         save()
     }
 
@@ -117,6 +130,7 @@ class Draft(private val address: String) {
         val source = record?.value ?: JSONObject()
         val stored = JSONObject().put("title", source.text("title")).put("url", source.text("url"))
             .put("text", source.text("text"))
+            .apply { if (source.optBoolean("reviewed")) put("reviewed", true) }
         val encoded = stored.toString()
         revision = record?.revision
         if (encoded != saved && encoded != value.toString() && encoded != inFlight && encoded != interrupted) {

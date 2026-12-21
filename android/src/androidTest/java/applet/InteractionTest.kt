@@ -181,7 +181,12 @@ class InteractionTest {
             kotlinx.coroutines.runBlocking {
                 editor.finishWrite()
                 check(editor.value.text("text") == "Latest")
+                check(editor.markReviewed())
+                check(requireNotNull(session.get("drafts", key, Json)).value.optBoolean("reviewed"))
+                editor.resumeEditing()
+                editor.finishWrite()
                 val copy = requireNotNull(session.get("drafts", key, Json))
+                check(!copy.value.optBoolean("reviewed"))
                 check(copy.value.text("text") == "Latest") { "Conflict: " + editor.conflict + " failure: " + editor.failure }
                 session.put("drafts", key, copy.value.put("text", "External"), copy.revision, Json)
             }
@@ -439,8 +444,9 @@ class InteractionTest {
             }
             waitFor("owner invalidation") { it.reader.account == "other" && it.reader.actions.review == null }
             fun prepare(path: String, command: String, target: String, args: JSONObject) {
+                val previousLoads = loads.get()
                 scenario.onActivity { it.reader.open(path) }
-                waitFor("writer proof $target") { it.reader.account == "writer" && !it.reader.actions.busy }
+                waitFor("writer proof $target") { loads.get() > previousLoads && it.reader.account == "writer" && !it.reader.actions.busy }
                 scenario.onActivity {
                     val actions = it.reader.actions
                     actions.ask("Prepare", command, target, args)
@@ -484,6 +490,14 @@ class InteractionTest {
                 it.reader.form?.optBoolean("rejected") == true && it.reader.form?.has("title") == false
             }
             prepare("@reply:123", "prepareReply", "reply:123", JSONObject().put("parent", "123").put("text", "Reply"))
+            scenario.onActivity {
+                val actions = it.reader.actions
+                actions.ask("Prepare", "prepareReply", "reply:123", JSONObject().put("parent", "123").put("text", "Changed draft"))
+                actions.confirm(requireNotNull(actions.decision))
+            }
+            waitFor("occupied reply recovery") { !it.reader.actions.busy && it.reader.actions.failedReply == "reply:123" }
+            prepare("@reply:123", "prepareReply", "reply:123", JSONObject().put("parent", "123").put("text", "Reply 2"))
+            scenario.onActivity { check(it.reader.actions.failedReply.isEmpty()) }
             scenario.onActivity {
                 val actions = it.reader.actions
                 actions.ask("Sign out", "signOut", "session")

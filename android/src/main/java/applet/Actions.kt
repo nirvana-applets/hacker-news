@@ -21,6 +21,8 @@ class Actions(private val reader: Reader) {
     lateinit var client: Session
     var decision by mutableStateOf<Decision?>(null)
     var prepared by mutableStateOf("")
+    var failedReply by mutableStateOf("")
+        private set
     private var preparedDigest = ""
     fun matchesReply(target: String, text: String) = prepared == target && preparedDigest == key(text)
     fun draftKey(owner: String, target: String) = key("$owner/$target")
@@ -63,6 +65,7 @@ class Actions(private val reader: Reader) {
     fun invalidate() {
         generation++
         prepared = ""
+        failedReply = ""
         job?.cancel()
         decision = null
         review = null
@@ -127,6 +130,7 @@ class Actions(private val reader: Reader) {
                     return@launch
                 }
                 if (choice == null) return@launch
+                if (choice.command == "prepareReply") failedReply = choice.target
                 if (!client.verifyAccount("primary")) error("Account changed")
                 ensureCurrent()
                 val baseline = if (choice.command in listOf("setVoted", "setHidden", "setFlagged", "preparePost", "prepareReply"))
@@ -153,6 +157,7 @@ class Actions(private val reader: Reader) {
                 if (result.status in listOf("rejected", "cancelled") && operation == logout) logout = null
                 if (result.status == "confirmed") {
                     if (choice.command == "preparePost" || choice.command == "prepareReply") {
+                        failedReply = ""
                         preparedDigest = key(choice.args.text("text"))
                         prepared = choice.target
                         message = "Draft copied. Nothing submitted."

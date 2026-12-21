@@ -667,7 +667,8 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
                             rows = null
                             restorePublicFeed()
                         }
-                        failure = "Couldn’t read this page"
+                        if (name == "item_head" && path.startsWith("@reply:")) detail = null
+                        else failure = "Couldn’t read this page"
                     }
                     else -> Unit
                 }
