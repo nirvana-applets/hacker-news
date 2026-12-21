@@ -359,7 +359,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | L08 | Unknown outcome after process death | Pending | Pending |
 | L09 | Private cache expiry without a live owner | Pending | Personal lists are memory-only. Runtime private expiry tested separately |
 | L10 | Drawer, Recents, website return and shortcuts | Pending | Fixture covered the website while stopped and restored proof on resume. Launcher and shortcut checks pending |
-| I30 | setHidden | Pending | A missing row stayed uncertain. Unhide required the exact story and signed inverse control |
+| I30 | setHidden | Pending | A missing row stayed uncertain. Unhide required the exact story and signed inverse control Undo is offered after live Hidden evidence for the exact owner and item. The emulator confirmed that a missing row alone cannot trigger Undo and the offered reversal still requires confirmation. |
 | I31 | setFlagged | Pending | Fixture confirmed the inverse Flag control |
 
 ### Comparison sources and procedures

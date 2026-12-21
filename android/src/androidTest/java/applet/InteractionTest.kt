@@ -396,14 +396,16 @@ class InteractionTest {
             moderate("Hide", "setHidden")
             scenario.onActivity {
                 check(it.reader.actions.review != null && !it.reader.actions.verifiedHidden())
+                it.reader.actions.undoVerifiedHide()
+                check(it.reader.actions.decision == null && !it.reader.actions.busy)
                 it.reader.open("/hidden?id=fixture")
             }
             waitFor("verified hidden") { it.reader.actions.verifiedHidden() && !it.reader.actions.busy }
-            scenario.onActivity { it.reader.actions.acknowledge() }
+            scenario.onActivity { it.reader.actions.undoVerifiedHide() }
             waitFor("review hide") { !it.reader.actions.busy && it.reader.actions.review == null }
             scenario.onActivity {
                 val actions = it.reader.actions
-                actions.ask("Unhide", "setHidden", "unhide:123", JSONObject().put("id", "123").put("undo", true))
+                check(actions.decision?.target == "unhide:123" && actions.decision?.owner == "fixture")
                 actions.confirm(requireNotNull(actions.decision))
             }
             waitFor("unhide removed") { !it.reader.actions.busy }

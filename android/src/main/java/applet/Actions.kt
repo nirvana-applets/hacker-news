@@ -84,13 +84,17 @@ class Actions(private val reader: Reader) {
 
     fun recover() = run(null, false)
     fun acknowledge() = run(null, true)
+
+    fun undoVerifiedHide() {
+        if (verifiedHidden()) run(null, true, undoHide = true)
+    }
     fun confirm(choice: Decision) {
         if (choice != decision || choice.owner != reader.account) return
         decision = null
         run(choice, false)
     }
 
-    private fun run(choice: Decision?, acknowledge: Boolean) {
+    private fun run(choice: Decision?, acknowledge: Boolean, undoHide: Boolean = false) {
         if (busy) return
         val owner = reader.account.ifEmpty { return }
         val scope = reader.foreground() ?: return
@@ -100,6 +104,7 @@ class Actions(private val reader: Reader) {
         }
         // Automatic receipt lookup should never hold the UI open.
         val showUntil = if (choice != null || acknowledge) android.os.SystemClock.elapsedRealtime() + 800 else 0L
+        var pendingUndo: Decision? = null
         busy = true
         message = ""
         job = scope.launch {
@@ -115,6 +120,10 @@ class Actions(private val reader: Reader) {
                     ensureCurrent()
                     val observed = previous.command == "signOut" && previous.submissionId == observedLogout
                     if (acknowledge && previous == review) {
+                        if (undoHide && !verifiedHidden()) {
+                            message = "Check Hidden before undoing."
+                            return@launch
+                        }
                         if (receipt != null) client.markReviewed(previous)
                         ensureCurrent()
                         client.put("operations", address, JSONObject(), stored.revision, Json)
@@ -122,6 +131,14 @@ class Actions(private val reader: Reader) {
                         review = null
                         if (observed) observedLogout = null
                         message = if (observed) "" else "Reviewed"
+                        if (undoHide) {
+                            val id = previous.target.substringAfter(':')
+                            if (reader.path == "/hidden?id=$owner" &&
+                                reader.rows?.singleOrNull { it.text("id") == id }?.optBoolean("canUnhide") == true) {
+                                pendingUndo = Decision("Unhide", "setHidden", "unhide:$id",
+                                    JSONObject().put("id", id).put("undo", true), owner)
+                            } else message = "Open Hidden to unhide this story."
+                        }
                     } else {
                         review = previous
                         message = if (observed) "You signed out earlier. Review that session change."
@@ -176,7 +193,10 @@ class Actions(private val reader: Reader) {
                 try {
                     if (stamp == generation) delay(showUntil - android.os.SystemClock.elapsedRealtime())
                 } finally {
-                    if (stamp == generation) busy = false
+                    if (stamp == generation) {
+                        busy = false
+                        if (reader.path == "/hidden?id=$owner" && pendingUndo != null) decision = pendingUndo
+                    }
                 }
             }
         }
@@ -237,7 +257,9 @@ fun ActionStatus(reader: Reader) {
             })
             if (!actions.busy) FlowRow {
                 if (actions.review != null) {
-                    if (actions.review?.target?.startsWith("hide:") == true && !actions.verifiedHidden()) {
+                    if (actions.verifiedHidden()) {
+                        Control("Undo hide") { actions.undoVerifiedHide() }
+                    } else if (actions.review?.target?.startsWith("hide:") == true) {
                         Control("Check Hidden") { reader.open("/hidden?id=" + reader.account) }
                     }
                     val target = actions.review?.target.orEmpty()
