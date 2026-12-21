@@ -393,3 +393,17 @@ test("refuse a substituted sign-out link", () => {
     "https://news.ycombinator.com/");
   assert.throws(() => call("signOut", doc, { account: "alice" }), /Invalid logout destination/);
 });
+
+test("only a signed-out front page qualifies for a public launch preview", () => {
+  for (const signedIn of [true, false]) {
+    const html = feedPage({ signedIn });
+    for (const key of ["/", "/hidden?id=alice", "/?p=2"]) {
+      const doc = parse(html, "https://news.ycombinator.com" + key);
+      const lists = new Map();
+      publishHn({ feed: name => ({ set() {}, publish: rows => lists.set(name, rows) }) }, doc, key);
+      if (key === "/") {
+        assert.deepEqual(lists.get(FEEDS.front).map(row => row.value.publicView), [!signedIn, !signedIn]);
+      } else assert.equal(lists.has(FEEDS.front), false);
+    }
+  }
+});

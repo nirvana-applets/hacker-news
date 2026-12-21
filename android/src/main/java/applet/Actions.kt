@@ -228,7 +228,7 @@ fun ActionStatus(reader: Reader) {
                     if (target.startsWith("unhide:") && !actions.verifiedUnhidden()) {
                         Control("Check story") { reader.item(target.substringAfter(':')) }
                     }
-                    Control("Check website") { reader.site() }
+                    Control("Check website ↗") { reader.site() }
                     Control("I’ve reviewed this") { actions.acknowledge() }
                 } else Control("Dismiss") { actions.message = "" }
             }

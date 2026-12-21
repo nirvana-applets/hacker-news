@@ -29,20 +29,20 @@ fun Composer(reader: Reader) {
         }
         if (reader.path == "/submit" && reader.form?.optBoolean("rejected") == true) {
             Label("Hacker News returned the form. Check its message before trying again. Your draft is still saved.")
-            Control("Read Hacker News message") { reader.site() }
+            Control("Read Hacker News message ↗") { reader.site() }
             Control("Return to draft") { reader.open("@post", false) }
             return@Column
         }
         if (reader.path == "/submit" && reader.form?.optBoolean("unidentified") == true) {
             Label("Hacker News doesn’t show the account on this form. Your draft is saved. Check the account and post on the website.")
-            Control("Open Hacker News") { reader.site() }
+            Control("Open Hacker News ↗") { reader.site() }
             Control("Return to Home") { reader.tab("/") }
             return@Column
         }
         if (owner.isEmpty()) {
             Label(if (reader.signedOut) "Sign in to continue" else "Waiting for Hacker News to verify your account.")
             Control("Sign in") { reader.site("/login?goto=" + Uri.encode(if (post) "submit" else "item?id=$parent")) }
-            Control("View website") { reader.site() }
+            Control("View website ↗") { reader.site() }
             return@Column
         }
         key(owner, target) {
@@ -52,6 +52,12 @@ fun Composer(reader: Reader) {
             if (editor.failure.isNotEmpty()) {
                 Label(editor.failure, color = accent)
                 if (editor.conflict) {
+                    for ((label, draft) in listOf("Your edits" to editor.value, "Stored draft" to editor.alternative)) {
+                        Label(label, color = muted)
+                        val text = listOf("title", "url", "text").mapNotNull { draft?.text(it) }
+                            .filter(String::isNotBlank).joinToString("\n")
+                        Label(text.ifBlank { "Empty draft" }, Modifier.fillMaxWidth().background(surface).padding(12.dp))
+                    }
                     Control("Keep my edits") { editor.resolve(false) }
                     Control("Use stored draft") { editor.resolve(true) }
                 } else if (editor.ready) Control("Retry saving") { editor.save() }

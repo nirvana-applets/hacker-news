@@ -286,7 +286,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | R02 | account | Pending | Pending |
 | R03 | home, news | Top stories opened in Dev | Live Top rows in Compose. Direct /news pending |
 | R04 | newest, front, newcomments, ask, show, shownew, asknew, jobs, best, active, from | Pending | Live New rows and refresh passed. Other paths pending |
-| R05 | submitted, threads, favorites | Pending | Pending |
+| R05 | submitted, threads, favorites | Pending | Public profile Posts, Comments and Favorites loaded on emulator |
 | R06 | hidden, upvoted | Pending | Both lists displayed for the matching fixture owner and refused the wrong owner |
 | R07 | item | Comment rail opened discussion, Back restored Home | Live large thread scrolled. Back restored Top. Small branch folded and expanded |
 | R08 | user | Pending | Live author profile opened Posts. Back restored discussion |
@@ -302,14 +302,14 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | I05 | Results: numbered pages and arrows | Pending | Pending |
 | I06 | Results: story or comment links | Pending | Primary website target opened over Search and returned with renewed proof in the emulator fixture. Live comment links pending |
 | I07 | Feed chips (Top, New, Best, Ask, Show, Jobs, Past, Comments) | Pending | Visited all eight chips. Verified public story lists and Comments navigation |
-| I08 | Story title, comments, user | Pending | Pending |
+| I08 | Story title, comments, user | Pending | Opened discussion and author, then viewed all three profile tabs |
 | I09 | Save (swipe left, long press, or tap the saved label) | Pending | Left swipe opened Save. Cancel restored the feed. Story actions and saved marker verified |
 | I10 | Upvote and unvote (stories and comments, signed in only) | Pending | Emulator fixture confirmed upvote and kept ineffective unvote uncertain |
-| I11 | More (feed) | Pending | Pending |
+| I11 | More (feed) | Pending | More loaded the next Posts page. Back restored the scrolled list at More |
 | I12 | Load more comments | Pending | Pending |
 | I13 | Next page of comments | Pending | Pending |
 | I14 | Open the other N comments on the website | Pending | Pending |
-| I15 | Comment `[–]` and `[+n]` toggle | Pending | Pending |
+| I15 | Comment `[–]` and `[+n]` toggle | Pending | Collapse hid nested comments. Reopening exposed the author link |
 | I16 | Same-page comment link | Pending | Emulator test expanded linked ancestors while preserving an unrelated collapsed root |
 | I17 | Reply or add a comment | Pending | Reply fields prepared in emulator fixture, review handoff pending |
 | I18 | Long press, swipe | Pending | Pending |
@@ -326,12 +326,12 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | I29 | Save editor: Save, Save changes, Remove from Saved | Pending | Save, remove and undo with note verified |
 | U01 | Theme tokens per theme (`solarized-light`, `solarized-dark`, `white`, `black`), applied before the first paint; HN's density and orange kept (decisions 0002, 0034) | Pending | Pending |
 | U02 | Screen motion through the SDK `ScreenStack` (decision-0033): screens under the front one stay mounted, so Back shows them at their scroll position; each screen reads its own route and status | Pending | Pending |
-| U03 | Instant taps: rows and links open on the finger's lift; a discussion opened from a list draws the story at once, with the comment skeleton under it (decision-0033) | Pending | Story taps carry the heading into discussion pending the live thread. Visual timing pending |
+| U03 | Instant taps: rows and links open on the finger's lift; a discussion opened from a list draws the story at once, with the comment skeleton under it (decision-0033) | Pending | Observed title and domain with Loading before discussion delivery on emulator and phone |
 | U04 | Tab bar on tab roots only; Back on details; reselect returns to start or scrolls to top | Pending | Pending |
 | U05 | Menu corner clear on every screen | Pending | Pending |
 | U06 | One skeleton per destination, delayed fade, then one opacity breath | Pending | Pending |
 | U07 | Content wins over loading; a failed refresh keeps content with "Couldn't refresh" | Pending | Pending |
-| U08 | Stale first: kept data shows at once with the progress bar, never a skeleton; Home's feed and the account are kept on the phone for the next start (decision-0017) | Pending | An offline cold start displayed saved public headlines with freshness. Personal state requires fresh proof |
+| U08 | Stale first: kept data shows at once with the progress bar, never a skeleton; Home's feed and the account are kept on the phone for the next start (decision-0017) | Pending | Saved public headlines on offline emulator and phone Back. Only signed-out views qualify for storage |
 | U09 | Empty and "not found" states only after the screen's feeds delivered on a settled page | Pending | Pending |
 | U10 | Errors with Try again and View website | Pending | Fixture startup configuration failure recovered via the accessible Retry control |
 | U11 | Progress bar for work on shown content (after 250 ms) | Pending | Pending |
@@ -357,7 +357,7 @@ Keep account-changing actions on controlled pages. Preserve each ID when adding 
 | L06 | Offline open and refresh retry | Pending | Offline launch showed saved rows without action controls. Try Again restored live counts and actions |
 | L07 | Account switch during a pending action | Pending | Owner change cleared review after uncertain vote. In-flight switch pending |
 | L08 | Unknown outcome after process death | Pending | Pending |
-| L09 | Private cache expiry without a live owner | Pending | Pending |
+| L09 | Private cache expiry without a live owner | Pending | Personal lists are memory-only. Runtime private expiry tested separately |
 | L10 | Drawer, Recents, website return and shortcuts | Pending | Fixture covered the website while stopped and restored proof on resume. Launcher and shortcut checks pending |
 | I30 | setHidden | Pending | A missing row stayed uncertain. Unhide required the exact story and signed inverse control |
 | I31 | setFlagged | Pending | Fixture confirmed the inverse Flag control |

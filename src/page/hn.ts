@@ -99,7 +99,15 @@ export function publishHn(page: PageRuntime, doc: Document, key: string) {
   const complete = paging.more === null;
   // Private lists and parameterized routes never share the public startup feed.
   const front = ["/", "/newest", "/best", "/ask", "/show", "/jobs", "/front"].includes(key);
-  page.feed(front ? FEEDS.front : FEEDS.stories, key).publish(main ? records(main.querySelectorAll(stories.items), stories.read) : [], { complete });
+  const list = main ? records(main.querySelectorAll(stories.items), stories.read) : [];
+  // Signed-in lists can omit hidden stories. Only a positive login link
+  // identifies a public ordering safe for the next launch.
+  if (front) {
+    const publicView = session === false && !loginForm(doc);
+    page.feed(FEEDS.front, key).publish(list.map(row => ({
+      key: row.key, value: { ...row.value as object, publicView },
+    })), { complete });
+  } else page.feed(FEEDS.stories, key).publish(list, { complete });
   page.feed(FEEDS.comments, key).publish(main ? records(main.querySelectorAll(feedComments.items), feedComments.read) : [], { complete });
   page.feed(FEEDS.paging, key).set(paging);
 }

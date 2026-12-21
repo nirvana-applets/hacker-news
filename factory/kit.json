@@ -26,7 +26,7 @@
     "debug-run": "skills/debug-run/SKILL.md",
     "verify-applet": "skills/verify-applet/SKILL.md"
   },
-  "contractHash": "b0d575ee3cc4992bc5269f6cfb9f8596136dd675e0159620b3e03123d6360839",
+  "contractHash": "2b5804a09e9d03e0a8ab5c52ecf43084919bc3780344e5964fd652e7356e5f04",
   "files": {
     "AGENTS.md": "c5d2912f6459407960e12d41f57a908e5e7478893180c7846a63d4f4d8000c07",
     "applets/AGENTS.md": "6e207283065f7516e18a092a256b930bdd3205956146362a519de53e5820dad2",
@@ -36,7 +36,7 @@
     "common/safety.md": "806ae6148109df0cd375e80b2a89cf78e97de76ebb2805c27e31333722470c5a",
     "common/discovery.md": "d081efcbbd3026f5a28726c05edadd9e688281e1da96cb1decceea7302aadfbc",
     "common/adapter.md": "cc9b65bfcf1d7f5b3ed1c941caa7c9ac75f651868ea0486eab7108b1213418f4",
-    "common/data.md": "c3e6a669d42d41edee127051fc07cc7612b19aa21551b4689366970b8b57cba5",
+    "common/data.md": "ea496ba9feb21f843dcd02fb56051a568ffbc19b438324ebd1dd76fd90e3f5ab",
     "common/actions.md": "3e2cde0f704f649e1489b71f44e5483ed1ee0b4909a9cd8c2cd6666910e20182",
     "common/navigation.md": "7970c10b074786e8fc3c778f0457c03d1dc0cb92ac7e0fafcd11fcd3309c3895",
     "common/design.md": "442d097244e517f7e18ef4905ec81b5914712c9fa582bdb237b465b121703c58",

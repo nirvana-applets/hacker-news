@@ -8,6 +8,9 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -55,7 +58,7 @@ fun News(reader: Reader, settings: Appearance) {
         } else if (reader.refreshing) {
             var show by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) { delay(250); show = true }
-            if (show) Label("Refreshing…", Modifier.padding(horizontal = 16.dp), 13, muted)
+            if (show) RefreshProgress()
         }
         if (reader.path in listOf("/submit", "@post") || reader.path.startsWith("@reply:")) {
             Composer(reader)
@@ -147,10 +150,27 @@ fun News(reader: Reader, settings: Appearance) {
 internal fun Divider() = Spacer(Modifier.fillMaxWidth().height(with(androidx.compose.ui.platform.LocalDensity.current) { 1.toDp() }).background(line))
 
 @Composable
+private fun RefreshProgress() {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { progress.animateTo(.94f, tween(10000)) }
+    val color = accent
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(3.dp).background(surface)
+        .semantics { contentDescription = "Refreshing" }) {
+        drawRect(color, size = size.copy(width = size.width * (.12f + .88f * progress.value)))
+    }
+}
+
+@Composable
 private fun Loading() {
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { delay(120); visible = true }
-    if (visible) Column(Modifier.fillMaxWidth().padding(16.dp).semantics { contentDescription = "Loading" }) {
+    val opacity = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        delay(120)
+        opacity.animateTo(1f, tween(160))
+        opacity.animateTo(.6f, tween(450))
+        opacity.animateTo(1f, tween(450))
+    }
+    Column(Modifier.fillMaxWidth().graphicsLayer { alpha = opacity.value }
+        .padding(16.dp).semantics { contentDescription = "Loading" }) {
         repeat(9) {
             Spacer(Modifier.fillMaxWidth(.86f).height(16.dp).background(surface))
             Spacer(Modifier.height(9.dp))

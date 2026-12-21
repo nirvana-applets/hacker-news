@@ -10,6 +10,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.OnBackPressedCallback
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.graphics.toArgb
 import computer.nirvana.moksha.client.SessionSignal
 import computer.nirvana.moksha.contracts.Bounds
 import computer.nirvana.moksha.contracts.Query
@@ -32,10 +33,15 @@ open class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         savedInstanceState?.getBundle("reader")?.let(reader::restore)
-        enableEdgeToEdge(statusBarStyle = SystemBarStyle.light(0, 0))
         val settings = Appearance(getSharedPreferences("appearance", MODE_PRIVATE))
+        val nightMode = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
+        val palette = settings.palette(nightMode == android.content.res.Configuration.UI_MODE_NIGHT_YES)
+        val background = palette.paper.toArgb()
+        val bars = if (palette.dark) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0)
+        enableEdgeToEdge(bars, bars)
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(background))
         DebugControls.install(this)
-        val root = FrameLayout(this)
+        val root = FrameLayout(this).apply { setBackgroundColor(background) }
         setContentView(root)
         val primary = FrameLayout(this)
         val search = FrameLayout(this).apply { visibility = View.INVISIBLE }
@@ -46,13 +52,22 @@ open class MainActivity : ComponentActivity() {
         }
         val view = screen(false)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            private var closing = false
             override fun handleOnBackPressed() {
-                if (!reader.back()) scope.launch {
-                    if (drafts.flush()) finish()
+                if (closing || reader.back()) return
+                closing = true
+                scope.launch {
+                    val progress = launch {
+                        delay(250)
+                        android.widget.Toast.makeText(this@MainActivity, "Saving draft…", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                    val saved = try { drafts.flush() } finally { progress.cancel() }
+                    if (saved) finish()
                     else if (!isDestroyed && !isFinishing) {
                         android.app.AlertDialog.Builder(this@MainActivity)
                             .setMessage("A draft has unsaved changes. Leaving now will lose them.")
                             .setNegativeButton("Stay", null)
+                            .setOnDismissListener { closing = false }
                             .setPositiveButton("Leave anyway") { _, _ -> finish() }
                             .show()
                     }
@@ -64,12 +79,12 @@ open class MainActivity : ComponentActivity() {
                 val opened = Session.open(this@MainActivity, configurationHash, Bindings.MODULE)
                 session = opened
                 drafts.bind(opened, scope)
-                opened.mount("primary", primary, view, 0xfff8f6f2.toInt()) {
+                opened.mount("primary", primary, view, background) {
                     if (!reader.searching) reader.failure = "Couldn’t read the website"
                 }
                 reader.surface = { searching ->
                     if (searching && search.childCount == 0) {
-                        opened.mount("search", search, screen(true), 0xfff8f6f2.toInt()) {
+                        opened.mount("search", search, screen(true), background) {
                             if (reader.searching) reader.failure = "Couldn’t read search results"
                         }
                     }

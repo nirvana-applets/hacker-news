@@ -119,7 +119,14 @@ fun Comment(row: JSONObject, reader: Reader) {
             }
         }) {
         if (reader.collapsed.containsKey(id)) {
-            Control("[+] " + author + " · Comment collapsed") { reader.collapsed.remove(id) }
+            val hidden = remember(reader.rows, id) {
+                val rows = reader.rows.orEmpty()
+                val index = rows.indexOfFirst { it.text("id") == id }
+                var end = index + 1
+                while (index >= 0 && end < rows.size && rows[end].optInt("depth") > row.optInt("depth")) end++
+                end - index
+            }
+            Control("[+$hidden] " + author + " · Comment collapsed") { reader.collapsed.remove(id) }
             return@Column
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -173,7 +180,13 @@ fun Detail(value: JSONObject, reader: Reader) {
                     reader.open("@reply:" + reader.path.substringAfter("id=").substringBefore('&'))
                 } else reader.site("/login?goto=" + Uri.encode(reader.path.drop(1)))
             }
-            Label(value.optInt("total").toString() + " comments", color = muted, weight = FontWeight.Medium)
+            val count = head.optJSONObject("story")?.text("comments").orEmpty()
+            val heading = when {
+                head.has("comment") && !head.isNull("comment") -> "Replies"
+                count.firstOrNull()?.isDigit() == true -> "$count · Top"
+                else -> "Comments"
+            }
+            Label(heading, color = muted, weight = FontWeight.Medium)
             Spacer(Modifier.height(12.dp))
         }
         Divider()

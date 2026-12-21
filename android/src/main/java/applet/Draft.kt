@@ -42,7 +42,8 @@ class Draft(private val address: String) {
     private var writer: Job? = null
     private var inFlight: String? = null
     private var interrupted: String? = null
-    private var alternative by mutableStateOf<JSONObject?>(null)
+    var alternative by mutableStateOf<JSONObject?>(null)
+        private set
     val conflict get() = alternative != null
     val pending get() = ready && (saved != value.toString() || writer?.isActive == true || conflict)
 
