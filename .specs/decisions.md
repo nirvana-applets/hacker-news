@@ -1,5 +1,7 @@
 # Hacker News decisions
 
+Use [the current specification](current.md) for the active implementation. Historical decisions can refer to paths or behavior that existed only at their original revision.
+
 ## decision-0001: Adopt current applet baseline
 
 - Date and origin: 2026-11-01T19:25:00+05:30, agent adoption of existing code, README and recorded user choices. This is the record creation date, not a claimed date for every inherited decision.
@@ -270,7 +272,7 @@ Load comment bodies around the measured viewport while keeping the ordered comme
 
 - Date and origin: 2026-12-15; the user's action sheet screenshot. Mapping of unavailable items by the agent.
 - Choice and rationale: a long press on a story row opens a sheet screen with Upvote or Unvote, Save to folder, Share, Copy link, Open article, View on HN, Hide and Flag; swipe right votes and swipe left opens Save. "Open in browser" is Open article in the same context, because `links.openExternal` does not open browsers. Hide and Flag are new commands that click HN's own links under the `setVoted` guard, shown only where HN's row offers them; Hide offers Undo where HN shows `un-hide`, and Flag asks first. Votes keep decision-0038.
-- Evidence and supersession: [interactions](../hacklet/factory/applets/guides/interactions.md) Share and Open in another app; [module](../src/page/module.ts) `setVoted`. Supersedes none.
+- Evidence and supersession: [interactions](../factory/common/actions.md) Share and Open in another app; [module](../src/page/module.ts) `setVoted`. Supersedes none.
 
 ## decision-0043: Profile tabs are the routed lists
 
@@ -294,7 +296,7 @@ Load comment bodies around the measured viewport while keeping the ordered comme
 
 - Date and origin: 2026-12-15; the user's request for parity with mobile `hn.algolia.com`, and the live site as explored: top stories on an empty query, search as you type, types All, Stories, Comments, Ask HN, Show HN, Launch HN, Jobs and Polls, Popularity or Date, All time, Last 24h, Past week, Past month, Past year or a custom range, numbered pages and the Algolia attribution.
 - Choice and rationale: all of it, read from the site's own Algolia responses as today (decision-0007), with attribution of each response extended to type, sort and range. Search moves to a lazy `search` context so that opening the tab shows top stories without taking Home off its feed, and so typing can drive the site's own router with same-document navigation. It is the applet's second context and the only extra one; hits open inside it. The site's settings page (hits per page, default filters) is not copied.
-- Evidence and supersession: [page search](../src/page/search.ts); [navigation](../hacklet/factory/applets/guides/navigation.md#lazy-contexts). Supersedes the single context of decision-0024 for search only, and the two types and two sorts of decision-0007.
+- Evidence and supersession: [page search](../src/page/search.ts); [navigation](../factory/common/navigation.md). Supersedes the single context of decision-0024 for search only, and the two types and two sorts of decision-0007.
 
 ## decision-0047 · Use the existing session for results and discussions
 
