@@ -327,3 +327,11 @@ Load comment bodies around the measured viewport while keeping the ordered comme
 ## decision-0054 · Keep runtime choice out of product code
 
 2026-12-21. Build Standalone and Lite from one source tree. A separate Lite application ID prevents an upgrade from silently changing the runtime or transferring account state. This means a second sign-in and separate local data. Keep Standalone as the normal development check, select Lite for service changes and require both for release verification.
+
+## decision-0055 · One name, and a badge on the Lite icon
+
+2026-12-22, user request. Both builds are named Hacker News. Lite uses the renderer in the Moksha app, and its icon has a small Moksha logo at the bottom right to show that. Standalone keeps the plain icon. The separate application IDs from decision 0054 stay, so both can be installed and keep their own data. Supersedes the "Hacker News Lite" label.
+
+## decision-0056 · Back leaves the website first
+
+2026-12-22, phone finding. While the website is showing, Back returns to the applet, as Return to applet does. Before, Back changed the applet's route behind the visible website, which loaded the front page in it. Pages opened inside the website are not walked one by one.

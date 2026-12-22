@@ -22,7 +22,7 @@ if (values.release && !/^[0-9a-f]{64}$/.test(process.env.MOKSHA_RUNTIME_RELEASE_
 const run = (file, args) => execFileSync(file, args, { stdio: 'inherit' });
 const adb = (...args) => execFileSync(resolve(sdk, 'platform-tools/adb'), ['-s', serial, ...args],
   { encoding: 'utf8', timeout: 120000 }).trim();
-const service = 'computer.nirvana.moksha.runtime.dev';
+const service = 'computer.nirvana.moksha.dev';
 function requireEmpty(...ids) {
   const packages = adb('shell', 'pm', 'list', 'packages', '-u').split(/\r?\n/);
   if (!packages.includes('package:android') || ids.some(id => packages.includes('package:' + id)))
@@ -57,11 +57,11 @@ for (const mode of modes) {
   inspect(flavor, id, 'developer');
   requireEmpty(fixture, fixture + '.test', ...(shared ? [service] : []));
   if (shared) {
-    const runtimeApk = resolve(home, 'apps/runtime/build/outputs/apk/developer/runtime-service-developer.apk');
+    const runtimeApk = resolve(home, 'apps/manager/build/outputs/apk/developer/app-developer.apk');
     const actual = execFileSync(resolve(sdk, 'cmdline-tools/latest/bin/apkanalyzer'),
       ['manifest', 'application-id', runtimeApk], { encoding: 'utf8' }).trim();
     if (actual !== service || !adb('install', '--no-incremental', '-R', runtimeApk).endsWith('Success'))
-      throw Error('Could not install the disposable runtime');
+      throw Error('Could not install the disposable Moksha Dev');
   }
   let failure;
   try {
@@ -82,7 +82,7 @@ for (const mode of modes) {
   } finally {
     if (shared) {
       try {
-        if (!adb('uninstall', service).endsWith('Success')) throw Error('Runtime cleanup failed');
+        if (!adb('uninstall', service).endsWith('Success')) throw Error('Moksha Dev cleanup failed');
       } catch (error) {
         if (failure) throw new AggregateError([failure, error], 'Fixture and cleanup both failed');
         throw error;

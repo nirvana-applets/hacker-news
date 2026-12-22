@@ -29,7 +29,7 @@ class InteractionTest {
                 var approved = false
                 while (android.os.SystemClock.elapsedRealtime() < limit) {
                     val root = ui.rootInActiveWindow
-                    if (root?.packageName?.toString() == "computer.nirvana.moksha.runtime.dev" &&
+                    if (root?.packageName?.toString() == "computer.nirvana.moksha.dev" &&
                         find(root) { it.text?.toString()?.substringBefore(' ') == id } != null) {
                         val button = find(root) { it.text?.toString().equals("Allow", true) && it.isClickable }
                         if (button?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) {

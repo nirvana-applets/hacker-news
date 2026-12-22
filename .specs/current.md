@@ -2,7 +2,7 @@
 
 ## Current application
 
-Build the independent Kotlin project in [android](../android) using [the local verifier](../tools/verify.mjs). Standalone uses provider-embedded. Experimental Lite uses provider-shared and has a separate Android identity. Both share the same Compose screens, website adapter and fixture tests. The primary context owns the website session. Search has its own lazy context. Saved uses the embedded bookmarks module. The acceptance ledger below compares the 0.6.1 reference with 0.7.0. Use the reference commit to resolve historical source links.
+Build the independent Kotlin project in [android](../android) using [the local verifier](../tools/verify.mjs). Standalone uses provider-embedded. Experimental Lite uses provider-shared, which connects to the Moksha app, and has a separate Android identity. Both are named Hacker News and only the Lite icon has a Moksha badge (decision-0055). Both share the same Compose screens, website adapter and fixture tests. The primary context owns the website session. Search has its own lazy context. Saved uses the embedded bookmarks module. The acceptance ledger below compares the 0.6.1 reference with 0.7.0. Use the reference commit to resolve historical source links.
 
 ## Reference identity
 

@@ -1,6 +1,6 @@
 # Hacker News for Android
 
-Standalone runs independently. Experimental Lite uses Moksha Runtime after you approve access. Both builds use the same Kotlin screens. Home and Me use the primary Hacker News context. Search opens a separate context for Algolia when needed. Saved uses a local SQLite database through the bundled bookmarks module. Each installation owns its session and saved data.
+Standalone runs independently. Experimental Lite uses the renderer in the Moksha app after you approve access. Both builds are named Hacker News and use the same Kotlin screens. The Lite icon has a small Moksha badge at the bottom right. Home and Me use the primary Hacker News context. Search opens a separate context for Algolia when needed. Saved uses a local SQLite database through the bundled bookmarks module. Each installation owns its session and saved data.
 
 ## Local build
 
@@ -26,7 +26,7 @@ Set ANDROID_SERIAL to an assigned emulator with empty fixture slots. Run
 npm run verify:android -- --suite hn --device "$ANDROID_SERIAL" --application computer.nirvana.moksha.dev
 ```
 
-Ordinary feature checks run Standalone. Append `--runtime shared` for Lite or `--runtime all` for integration. Lite tests require an empty Moksha Runtime Dev slot. The verifier installs the runtime for the fixture and removes it afterwards. For release verification append `--release` with MOKSHA_RUNTIME_RELEASE_SHA256 set to the public runtime certificate digest. This runs both fixtures and builds unsigned release APKs. Signing and publication are separate.
+Ordinary feature checks run Standalone. Append `--runtime shared` for Lite or `--runtime all` for integration. Lite tests require an empty Moksha Dev slot. The verifier installs Moksha Dev for the fixture and removes it afterwards. For release verification append `--release` with MOKSHA_RUNTIME_RELEASE_SHA256 set to the digest of the public Moksha certificate. This runs both fixtures and builds unsigned release APKs. Signing and publication are separate.
 
 The fixture uses a separate application ID. Its WebView serves synthetic account and form pages for write tests. No login or real site mutation is required. The source workflow checks the adapter, manifest, kit and tests without access to the private companion checkout. The APK and emulator gate runs locally before release.
 
