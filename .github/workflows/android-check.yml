@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: nirvanacp/moksha
-          ref: 68e673fa8c070e48b148ad54913a5f08ba525413
+          ref: d8f7f6c506be6abb00793554d4a12e43b2301735
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

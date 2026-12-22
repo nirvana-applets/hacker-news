@@ -502,6 +502,8 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
     }
 
     private var accountWatch: Job? = null
+    private var pendingAccountRecovery = false
+    private var verifyingAccount = false
     private var inWebsite = false
     var form by mutableStateOf<JSONObject?>(null)
         private set
@@ -521,6 +523,7 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
                         if (state is FeedState.Rows) {
                             val value = state.items.singleOrNull()?.value?.opt("value")
                             signedOut = value == false
+                            if (signedOut) pendingAccountRecovery = false
                             val name = (value as? JSONObject)?.text("name").orEmpty()
                             if (account.isNotEmpty() && account != name) revoke()
                             if (!validUser(name)) {
@@ -532,10 +535,16 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
                             // Discard that answer and challenge again only for the same publication.
                             repeat(2) {
                                 val stamp = generation
-                                val verified = session.verifyAccount("primary")
+                                verifyingAccount = true
+                                val verified = try {
+                                    session.verifyAccount("primary")
+                                } finally {
+                                    verifyingAccount = false
+                                }
                                 currentCoroutineContext().ensureActive()
                                 if (subscription.states.value !== state) return@collect
                                 if (stamp == generation) {
+                                    pendingAccountRecovery = !verified
                                     if (!verified) revoke()
                                     else if (account != name) {
                                         recent.clear()
@@ -781,17 +790,20 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
                         // Do not let a late signal from the previous page skip the live read.
                         revoke()
                         signedOut = false
+                        pendingAccountRecovery = true
                         if (!session.loadPath("primary", "/")) {
                             failure = "Couldn’t check the current account"
                             return@launch
                         }
                     }
-                    if (load && key in listOf("@me", "@post") && account.isEmpty() && !signedOut) {
+                    if (load && (pendingAccountRecovery || accountUnavailable) &&
+                        key in listOf("@me", "@post") && account.isEmpty() && !signedOut) {
                         // Restart the fallback on re-entry if navigating away cancelled it.
                         // A quiet page may never send a second update after a failed proof.
                         // Replace only the account subscription, never reload a form or retry a write.
                         delay(2500)
-                        if (path == key && !inWebsite && account.isEmpty() && !signedOut) {
+                        if (path == key && !inWebsite && !verifyingAccount && account.isEmpty() && !signedOut) {
+                            pendingAccountRecovery = false
                             active?.let { observeAccount(it) }
                         }
                     }
