@@ -13,6 +13,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.AndroidUiDispatcher
 import computer.nirvana.moksha.client.PageMove
 import computer.nirvana.moksha.client.Pages
 import computer.nirvana.moksha.client.SessionSignal
@@ -388,8 +389,9 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
         if (destination == path && !pushed) {
             when (destination) {
                 "@search" -> focusSearch++
-                "@me" -> active?.launch { personalScroll.animateScrollTo(0) }
-                else -> active?.launch { scroll.animateScrollToItem(0) }
+                // The session scope has no frame clock, which an animation needs.
+                "@me" -> active?.launch(AndroidUiDispatcher.Main) { personalScroll.animateScrollTo(0) }
+                else -> active?.launch(AndroidUiDispatcher.Main) { scroll.animateScrollToItem(0) }
             }
             return
         }
