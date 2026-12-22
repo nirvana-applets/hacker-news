@@ -241,10 +241,16 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
                        val results: JSONObject?, val more: String, val parts: Int, val collapsed: Map<String, Boolean>)
     private class Destination(val path: String, val readerOffset: Int, var kept: Kept? = null)
     private var returning: Kept? = null
+    /** The kept page on screen, until live rows replace it. */
+    private var displayed: Kept? = null
+
+    /** Runs for every field of a long discussion while the person waits for the next page. */
+    private fun control(key: String) = key == "voted" || key == "publicView" ||
+        key.length > 3 && key.startsWith("can") && key[3] in 'A'..'Z'
 
     private fun plain(value: Any?): Any? = when (value) {
         is JSONObject -> JSONObject().apply {
-            for (key in value.keys()) if (!key.matches(Regex("can[A-Z].*|voted|publicView"))) put(key, plain(value.get(key)))
+            for (key in value.keys()) if (!control(key)) put(key, plain(value.get(key)))
         }
         is org.json.JSONArray -> org.json.JSONArray().apply { for (i in 0 until value.length()) put(plain(value.get(i))) }
         else -> value
@@ -271,6 +277,7 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
         collapsed.putAll(kept.collapsed)
         if (searching) results = kept.results
         previewAge = age
+        displayed = kept
         return true
     }
 
@@ -283,8 +290,16 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
     /** The last account this process saw. An unverified moment between two pages does not change it. */
     private var known = ""
         set(value) {
-            if (field != value) forgetKept()
+            if (field == value) return
             field = value
+            forgetKept()
+            // The page on screen was kept for someone else. The read in progress brings the live one.
+            val old = displayed ?: return
+            if (detail === old.detail) detail = null
+            if (searching && results === old.results) results = null
+            more = ""
+            rows = null
+            restorePublicFeed()
         }
     private val history = mutableStateListOf<Destination>()
     var path by mutableStateOf("/")
@@ -454,6 +469,7 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
         get() = currentRows
         set(value) {
             currentRows = value
+            displayed = null
             previewAge = null
             cachedRows = false
             refreshing = false
@@ -846,7 +862,7 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
                 if (fromSearch) surface(false)
                 try {
                     // False means the person cancelled it, or the browser already explains the failure.
-                    strayed = session.showWebsite(context, sheet = target?.let(::signIn) ?: sheet("", "")) && target != null
+                    strayed = session.showWebsite(context, target?.let(::signIn) ?: sheet("", "")) && target != null
                 } finally {
                     if (fromSearch && !inWebsite && searching) surface(true)
                 }

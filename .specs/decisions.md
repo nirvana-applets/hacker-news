@@ -344,11 +344,11 @@ Load comment bodies around the measured viewport while keeping the ordered comme
 
 ## decision-0058 · Show the website above a lowered applet
 
-2026-12-23, user request. A website page, whether opened by a link or needed for sign-in, forms and review, appears above the applet, which lowers into a sheet at the bottom of the screen. The page is shown once it has painted. The platform draws this for every applet. An outside link opens in its own page and never in the signed-in Hacker News context. Extends decision-0056: Back still leaves the website first.
+2026-12-23, user request. A website page, whether opened by a link or needed for sign-in, forms and review, appears above the applet, which lowers into a sheet at the bottom of the screen. The page is shown once it has painted. The platform draws this for every applet. An outside link opens in its own page and never in the signed-in Hacker News context. A link that turns out to be a file asks before another app opens it. Extends decision-0056: Back still closes the website at once, whatever was opened inside it.
 
 ## decision-0059 · Keep read pages in memory
 
-2026-12-23, user request. Going back shows the page as it was and refreshes it quietly. Kept pages live in memory only, belong to one account and are dropped when the account changes. This changes the earlier rule for personalized order, which may now be kept for the same account while the app is open. Action flags, form values and private routes are still never kept.
+2026-12-23, user request. Going back shows the page as it was and refreshes it quietly. Kept pages live in memory only, belong to one account and are dropped when the account changes, including one that is on screen at that moment. This changes the earlier rule for personalized order, which may now be kept for the same account while the app is open. Action flags, form values and private routes are still never kept.
 
 ## decision-0060 · Save at once, explain afterwards
 

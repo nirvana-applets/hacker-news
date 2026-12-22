@@ -13,6 +13,8 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -147,7 +149,12 @@ private fun Listing(reader: Reader, end: Dp) = Column(Modifier.fillMaxSize()) {
                     val list = rows
                     if (list == null) {
                         if (stale) items(reader.previousResults) {
-                            Box(Modifier.graphicsLayer { alpha = .45f }.clearAndSetSemantics { }) { Record(it, reader) }
+                            // Results of the search before this one. They show where the new ones will be, nothing more.
+                            Box(Modifier.graphicsLayer { alpha = .45f }.clearAndSetSemantics { }.pointerInput(Unit) {
+                                awaitPointerEventScope {
+                                    while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                                }
+                            }) { Record(it, reader) }
                         }
                         else if (reader.failure.isEmpty()) item(key = "loading") { Waiting(reader) }
                     } else if (list.isEmpty()) item(key = "empty") { Nothing(reader) }
