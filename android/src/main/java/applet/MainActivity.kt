@@ -13,6 +13,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.AndroidUiDispatcher
 import computer.nirvana.moksha.client.PageMove
@@ -79,6 +80,15 @@ open class MainActivity : ComponentActivity() {
             setContent { if (searching == (reader.searching && !reader.lent)) ThemedNews(reader, settings) }
         }
         val view = screen(false)
+        // Show the screen's shape while the session opens. Nothing in it reacts until then.
+        startingUp = restored == null
+        if (restored == null) {
+            view.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            primary.descendantFocusability = FrameLayout.FOCUS_BLOCK_DESCENDANTS
+            primary.addView(view)
+            primary.addView(View(this).apply { isClickable = true })
+        }
         var results: View? = null
         reader.turn = { move -> root.turn(move, results?.takeIf { reader.searching && !reader.lent } ?: view) }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -109,6 +119,9 @@ open class MainActivity : ComponentActivity() {
                 val opened = Session.open(this@MainActivity, configurationHash, Bindings.MODULE)
                 session = opened
                 drafts.bind(opened, scope)
+                primary.removeAllViews()
+                primary.descendantFocusability = FrameLayout.FOCUS_BEFORE_DESCENDANTS
+                view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
                 opened.mount("primary", primary, view, background) {
                     if (!reader.searching) reader.failure = "Couldn’t read the website"
                 }
@@ -136,6 +149,7 @@ open class MainActivity : ComponentActivity() {
                         root.post {
                             if (!isDestroyed && session === opened) {
                                 root.removeAllViews()
+                                view.disposeComposition()
                                 root.addView(ComposeView(this@MainActivity).apply {
                                     setContent {
                                         Recovery(error.code.name) { recreate() }
@@ -150,6 +164,7 @@ open class MainActivity : ComponentActivity() {
             } catch (_: Exception) {
                 if (!isDestroyed) {
                     root.removeAllViews()
+                    view.disposeComposition()
                     root.addView(ComposeView(this@MainActivity).apply {
                         setContent { Recovery("Startup failed") { recreate() } }
                     })
@@ -614,6 +629,7 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
         reloadAfterRestore = false
         scope.launch {
             snapshotFlow { rows != null }.first { it }
+            startingUp = false
             try {
                 library.load()
             } catch (e: CancellationException) {
@@ -645,6 +661,15 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
         surface(searching && !lent)
     }
     private var strayed = false
+    /** Only the page asked for last may open, whichever browser it is in. */
+    private var leaving: Job? = null
+    private var asked: String? = null
+
+    /** A page still opening in the other browser, or retried there, must not come up over this one. */
+    private suspend fun ask(context: String) {
+        asked?.takeIf { it != context }?.let { session.showWebsite(it, false) }
+        asked = context
+    }
     /** The context whose website covers the applet's screens. */
     private var website: String? = null
     var form by mutableStateOf<JSONObject?>(null)
@@ -732,6 +757,7 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
         returning = keep()
         accountWatch?.cancel()
         accountWatch = null
+        asked = null
         active = null
         previousResults = emptyList()
         revoke()
@@ -774,6 +800,7 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
 
     private fun go(next: String, push: Boolean, change: PageMove?, prepare: () -> Unit = {}) {
         if (change != null) move(change)
+        leaving?.cancel()
         if (next != path) {
             previousResults = emptyList()
             rememberPublicFeed()
@@ -823,6 +850,8 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
             site(fallback)
             return
         }
+        leaving?.cancel()
+        val request = Job().also { leaving = it }
         active?.launch {
             val scrolled = try {
                 if (!session.verifyAccount("primary") || stamp != generation || source != path) return@launch
@@ -834,18 +863,21 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (_: Exception) { false }
-            if (stamp == generation && path == source) site(if (scrolled) null else fallback)
+            if (request.isActive && stamp == generation && path == source) site(if (scrolled) null else fallback)
         }
     }
 
     /** Opens another website over the applet. It shares nothing with the Hacker News session. */
     fun visit(url: String, title: String = "", detail: String = "") {
         val source = path
-        active?.launch {
+        leaving?.cancel()
+        leaving = active?.launch {
             // The browser itself explains a page that cannot be reached.
             try {
                 if (searching) lend(false)
-                session.openLink(if (searching) "search" else "primary", url, sheet(title, detail))
+                val context = if (searching) "search" else "primary"
+                ask(context)
+                session.openLink(context, url, sheet(title, detail))
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) {
                 recordFailure(error)
@@ -871,7 +903,8 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
 
     fun site(target: String? = null) {
         val source = path
-        active?.launch {
+        leaving?.cancel()
+        leaving = active?.launch {
             var loaded = false
             fun unavailable() {
                 if (path != source) return
@@ -880,6 +913,7 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
             }
             try {
                 val context = if (searching && target == null) "search" else "primary"
+                ask(context)
                 if (target != null && !session.loadPath("primary", target)) {
                     unavailable()
                     return@launch

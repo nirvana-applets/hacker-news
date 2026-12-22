@@ -446,10 +446,13 @@ fun SheetTitle(title: String, detail: String = "") {
 
 // ---- Loading --------------------------------------------------------------
 
+/** Placeholders belong in the app's first frame, and stay until its first content replaces them. */
+internal var startingUp = true
+
 /** Placeholders fade in after a moment, so a fast answer never flashes them, then breathe slowly. */
 @Composable
 fun Loading(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val shown = remember { Animatable(0f) }
+    val shown = remember { Animatable(if (startingUp) 1f else 0f) }
     LaunchedEffect(Unit) { delay(120); shown.animateTo(1f, tween(200)) }
     val pulse = rememberInfiniteTransition(label = "loading")
         .animateFloat(1f, .5f, infiniteRepeatable(tween(850, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "loading")
