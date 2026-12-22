@@ -1,4 +1,4 @@
-import { one } from "hacklet/sdk/page";
+import { one } from "@moksha/page";
 import { TITLE_LIMIT, type SubmitForm } from "../model.ts";
 import { clean, loginForm, type CommandResult } from "./read.ts";
 

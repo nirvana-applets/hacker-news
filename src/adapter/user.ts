@@ -1,4 +1,4 @@
-import { one } from "hacklet/sdk/page";
+import { one } from "@moksha/page";
 import { clean, linkify, richText } from "./read.ts";
 import type { UserData } from "../model.ts";
 

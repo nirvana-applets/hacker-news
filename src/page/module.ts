@@ -1,5 +1,7 @@
+import { toggleEvidence } from "./evidence.ts";
+import { preparePost, formEvidence } from "./forms.ts";
 import { moderate } from "../adapter/moderation.ts";
-import { definePageModule, value } from "hacklet/sdk/page";
+import { definePageModule, value } from "@moksha/page";
 import { ORIGIN } from "../model.ts";
 import { signOut } from "../adapter/account.ts";
 import { loadMore } from "../adapter/feed.ts";
@@ -43,16 +45,19 @@ export default definePageModule({
     "ready.submit": value(submitReady),
     "ready.search": value(searchReady),
     account: value(accountEvidence),
+    toggleEvidence: value(toggleEvidence),
+    formEvidence: value(formEvidence),
     signedOut: value(doc => accountEvidence(doc) === false),
   },
   allowCommand(doc, name, args) {
-    if (!["setHidden", "setFlagged", "prepareReply", "setField", "setVoted", "submit", "signOut"].includes(name)) return true;
+    if (!["setHidden", "setFlagged", "prepareReply", "preparePost", "setField", "setVoted", "submit", "signOut"].includes(name)) return true;
     const owner = (args as { account?: unknown } | null)?.account;
     return typeof owner === "string" && owner.length > 0 && accountEvidence(doc) === owner;
   },
   commands: {
     setHidden: ({ document }, args) => moderate(document, args, "hide"),
     setFlagged: ({ document }, args) => moderate(document, args, "flag"),
+    preparePost: ({ document }, args) => preparePost(document, args),
     prepareReply: ({ document }, args) => prepareReply(document, args),
     setVoted: ({ document }, args) => {
       const account = args?.account;
@@ -82,9 +87,11 @@ export default definePageModule({
     },
     submit: ({ document }, args) => {
       const form = document.querySelector<HTMLFormElement>("form[action='/r']");
-      if (args === undefined) return submit(document);
+      if (args === undefined) throw Error("Confirmation required");
       if (!form || !args?.title) throw new Error("No pending submission");
       const matches = () => typeof args.account === "string" && accountEvidence(document) === args.account && form.isConnected && document.location.origin === ORIGIN &&
+        form.method === "post" && form.action === ORIGIN + "/r" && document.location.pathname === "/submit" &&
+        document.querySelectorAll("form[action='/r']").length === 1 &&
         (["title", "url", "text"] as const).every(name =>
           (form.elements.namedItem(name) as HTMLInputElement | null)?.value === args[name]);
       if (!matches()) throw new Error("The form changed");
@@ -94,7 +101,13 @@ export default definePageModule({
       const result = signOut(document);
       if (!("steps" in result) || args === undefined) return result;
       const link = document.querySelector("a#logout");
+      const href = link?.getAttribute("href");
+      if (!href) throw Error("No logout destination");
+      const url = new URL(href, document.location.href);
+      if (url.origin !== ORIGIN || url.pathname !== "/logout" || !url.searchParams.get("auth") ||
+          url.searchParams.getAll("auth").length !== 1 || url.username || url.password) throw Error("Invalid logout destination");
       return { ...result, guard: (target: Element | null) => !!link && target === link && link.isConnected &&
+        link.getAttribute("href") === href && new URL(href, document.baseURI).href === url.href &&
         document.querySelectorAll("a#logout").length === 1 && typeof args.account === "string" &&
         accountEvidence(document) === args.account };
     },

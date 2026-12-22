@@ -1,0 +1,5 @@
+.moksha/sdk/
+.gradle/
+.kotlin/
+build/
+local.properties

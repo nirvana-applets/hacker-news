@@ -1,4 +1,4 @@
-import { readBatch, feed, type PageRuntime } from "hacklet/sdk/page";
+import { readBatch, feed, type PageRuntime } from "@moksha/page";
 import { ORIGIN, SEARCH_ORIGIN } from "../model.ts";
 import { FEEDS, THREAD_MAX, pageKey } from "../shared/feeds.ts";
 import { publishHn } from "./hn.ts";
@@ -8,6 +8,7 @@ import { startSearch } from "./search.ts";
  * Read fresh rows for each account, including on cold start.
  */
 export const feedReaders = {
+  [FEEDS.front]: feed({ keyed: true }),
   [FEEDS.stories]: feed({ keyed: true }),
   [FEEDS.comments]: feed({ keyed: true }),
   [FEEDS.paging]: feed({ shape: "value", keyed: true }),
@@ -54,6 +55,11 @@ export function start(page: PageRuntime) {
     read(doc);
     if (observer) return;
     const batch = readBatch(() => read(doc));
+    if (doc.location.pathname === "/submit") {
+      const onInput = () => batch.schedule();
+      doc.addEventListener("input", onInput, true);
+      doc.defaultView?.addEventListener("pagehide", () => doc.removeEventListener("input", onInput, true), { once: true });
+    }
     let root: Element | null = null;
     observer = new MutationObserver(() => {
       if (!root?.isConnected || root.id !== "hnmain") connect();

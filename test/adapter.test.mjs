@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseHTML } from "linkedom";
+import { submit } from "../src/adapter/submit.ts";
 import module from "../src/page.ts";
 import { ROUTES, signInUrl, whenScreen } from "../src/routes.ts";
 import { showComment, threadParts } from "../src/adapter/item.ts";
@@ -322,8 +323,9 @@ test("setField fills one of HN's fields and submit posts HN's form", () => {
   assert.deepEqual(fill.steps, [{ op: "fill", target: { css: "form[action='/r'] [name='url']" }, value: "https://example.com" }]);
   assert.throws(() => call("setField", doc, { name: "fnid", value: "x" }));
   assert.throws(() => call("setField", doc, { name: "title", value: "x".repeat(81) }));
-  assert.deepEqual(call("submit", doc), { steps: [{ op: "submit", target: { css: "form[action='/r']" } }], navigates: true });
-  assert.throws(() => call("submit", parse(submitPage({ form: false }))), /no submit form/);
+  assert.throws(() => call("submit", doc), /Confirmation required/);
+  assert.deepEqual(submit(doc), { steps: [{ op: "submit", target: { css: "form[action='/r']" } }], navigates: true });
+  assert.throws(() => submit(parse(submitPage({ form: false }))), /no submit form/);
 });
 
 test("the account page reads the name and karma, and signOut follows HN's logout link", () => {
@@ -349,4 +351,59 @@ be snarky.</p><p> </p><p><i>Thanks</i> <b>all</b>.</p></td></tr></table></center
     { text: "Be kind. Don't be snarky." }, { text: "\n\n" },
     { text: "Thanks", em: true }, { text: " " }, { text: "all", strong: true }, { text: "." },
   ]);
+});
+
+test("vote evidence needs the opposite signed link for this item", async () => {
+  const { toggleEvidence } = await import("../src/page/evidence.ts");
+  const doc = parse(feedPage(), "https://news.ycombinator.com/");
+  const input = { target: "vote:1001", submissionId: "s", attemptId: "a" };
+  assert.deepEqual(toggleEvidence(doc, input), { ...input, revision: "0", accepted: false });
+  const arrow = doc.querySelector("#up_1001");
+  arrow.classList.add("nosee");
+  assert.equal(toggleEvidence(doc, input), null);
+  const undo = doc.createElement("a");
+  undo.id = "un_1001";
+  undo.setAttribute("href", "vote?id=1001&how=un&auth=fixture");
+  arrow.after(undo);
+  undo.classList.add("nosee");
+  arrow.classList.remove("nosee");
+  assert.equal(readStory(doc.querySelector("tr.athing")).voted, false);
+  undo.classList.remove("nosee");
+  arrow.classList.add("nosee");
+  assert.deepEqual(toggleEvidence(doc, input), { ...input, revision: "1", accepted: true });
+  assert.equal(toggleEvidence(doc, { target: "unvote:1001" }).revision, "0");
+  undo.setAttribute("href", "https://example.org/vote?id=1001&how=un&auth=fixture");
+  assert.equal(toggleEvidence(doc, input), null);
+  undo.setAttribute("href", "vote?id=1001&id=2001&how=un&auth=fixture");
+  assert.equal(toggleEvidence(doc, input), null);
+  doc.querySelector("#me").remove();
+  assert.equal(toggleEvidence(doc, input), null);
+});
+
+test("a rejected post exposes no form values to the original editor", () => {
+  const doc = parse(submitPage({ message: "Try again" }), "https://news.ycombinator.com/r");
+  const data = new Map();
+  publishHn({ feed: (name, key) => ({ set: value => data.set(key, value) }) }, doc, "/r");
+  assert.deepEqual(data.get("/submit"), { rejected: true });
+  assert.deepEqual(data.get("/r"), { unidentified: true });
+});
+
+test("refuse a substituted sign-out link", () => {
+  const doc = parse(layout("").replace("logout?auth=", "https://example.org/logout?auth="),
+    "https://news.ycombinator.com/");
+  assert.throws(() => call("signOut", doc, { account: "alice" }), /Invalid logout destination/);
+});
+
+test("only a signed-out front page qualifies for a public launch preview", () => {
+  for (const signedIn of [true, false]) {
+    const html = feedPage({ signedIn });
+    for (const key of ["/", "/hidden?id=alice", "/?p=2"]) {
+      const doc = parse(html, "https://news.ycombinator.com" + key);
+      const lists = new Map();
+      publishHn({ feed: name => ({ set() {}, publish: rows => lists.set(name, rows) }) }, doc, key);
+      if (key === "/") {
+        assert.deepEqual(lists.get(FEEDS.front).map(row => row.value.publicView), [!signedIn, !signedIn]);
+      } else assert.equal(lists.has(FEEDS.front), false);
+    }
+  }
 });

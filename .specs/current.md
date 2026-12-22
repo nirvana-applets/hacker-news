@@ -1,13 +1,17 @@
 # Current Hacker News specification
 
-## Identity
+## Current application
+
+Build the independent Kotlin project in [android](../android) using [the local verifier](../tools/verify.mjs). Standalone uses provider-embedded. Experimental Lite uses provider-shared, which connects to the Moksha app, and has a separate Android identity. Both are named Hacker News and only the Lite icon has a Moksha badge (decision-0055). Developer builds add "(Dev)" to the name, and Moksha can hide the badge (decision-0057). Both share the same Compose screens, website adapter and fixture tests. The primary context owns the website session. Search has its own lazy context. Saved uses the embedded bookmarks module. The acceptance ledger below compares the 0.6.1 reference with 0.7.0. Use the reference commit to resolve historical source links.
+
+## Reference identity
 
 - Name Hacker News, applet id `hn-bookmarks`, origins `https://news.ycombinator.com` and HN's search site `https://hn.algolia.com`.
 - One context, `primary` (start URL `/`). The page module is [src/page/module.ts](../src/page/module.ts) (decisions 0009, 0025 and 0027): its `start` reads each page once and publishes it as feeds ([src/page](../src/page), names in [src/shared/feeds.ts](../src/shared/feeds.ts)), and its commands act through HN's own links and forms; [src/page.ts](../src/page.ts) adds the adapter's DOM readers to it for the tests only. The data layer ([src/data](../src/data)) holds the feeds as stores, the Post draft and the write actions, with no UI framework; the React UI ([src/view/react.tsx](../src/view/react.tsx), the seam in [src/view/renderer.ts](../src/view/renderer.ts)) reads only the data layer and the router. The router uses the route table in [src/routes.ts](../src/routes.ts) and the presentation rule in [src/data/presentation.ts](../src/data/presentation.ts). Post and Me are applet screens over `primary` (decision-0024).
 - Launcher: `shell.icon` [assets/icon.png](../assets/icon.png), Y Combinator's favicon tile, full bleed (decision-0035), and an app drawer entry in the Hacklet APK (decision-0010). Each opening runs in the applet's own window with its own Recents card.
 - Screens: route screens `feed`, `results`, `item`, `user` and `info` (and `post` and `me` for HN's `/submit`, `/r` and `/news?account=1` URLs); overlay screens `post`, `saved`, `me`, `settings`, `reader`, `reply`, `categories` and `save`. Old `search` overlays redirect to results. Service: `library`, used by Saved, Folders (the `categories` screen) and Save, and by Home only when it has no local copy of the saved ids; it runs on the phone as the shared `bookmarks` servelet under the namespace `hn` ([service.json](../service.json), decisions 0018 to 0022).
-- Version 0.6.0. Manifest schema 6, protocol 3, adapter API 1 and Hacklet kit 0.0.4. The [manifest](../applet.json) is the authority for origins and contexts; [src/routes.ts](../src/routes.ts) is the authority for routes. The manifest's `build` section names the UI entry ([src/main.tsx](../src/main.tsx)) and the page module ([src/page/module.ts](../src/page/module.ts)); the bundled manifest leaves it out.
-- Release build 0.6.0 in `published/` uses the Hacklet 0.0.4 SDK and tools.
+- Version 0.6.1. Manifest schema 6, protocol 3, adapter API 1 and Hacklet kit 0.0.5. The [manifest](../applet.json) is the authority for origins and contexts; [src/routes.ts](../src/routes.ts) is the authority for routes. The manifest's `build` section names the UI entry ([src/main.tsx](../src/main.tsx)) and the page module ([src/page/module.ts](../src/page/module.ts)); the bundled manifest leaves it out.
+- Release build 0.6.1 in `published/` uses the Hacklet 0.0.5 SDK and tools.
 
 ## Product scope
 
@@ -125,7 +129,7 @@ The namespace is created with `PUT /v1/namespaces/hn` once per run. Saved, Folde
 
 ### Compact feed and four themes, 2026-12-16
 
-The Samsung SM-M307F on Android 11 showed six complete stories at revision 29 and eight at revision 30 on the same Top feed. Verified all four palettes through Me → Settings, switched back to Light and opened a discussion from the comment rail. Reading size stays independent. The host owns the system bars and menu. Signed-in row controls and large system type were not tested on this phone.
+An Android phone on Android 11 showed six complete stories at revision 29 and eight at revision 30 on the same Top feed. Verified all four palettes through Me → Settings, switched back to Light and opened a discussion from the comment rail. Reading size stays independent. The host owns the system bars and menu. Signed-in row controls and large system type were not tested on this phone.
 
 ### Hacker News redesign and Algolia search, 2026-12-15
 
@@ -162,19 +166,19 @@ Shared bookmark store, 2026-12-03 (decisions 0018 to 0022): implemented and chec
 
 Runtime speed upgrade, 2026-11-18 (decision-0017): implemented, not yet checked on a device. Rebuilt for Hacklet's protocol 2, where Hacklet keeps each watch's last value and shows it at once as stale. Screens pick skeleton, content, empty or error from each watch's data state; stale data keeps the content with the progress bar. Home's feed watches (`stories`, `feed.comments`, `more`) are kept on the phone for the next start. When HN shows no account and the applet last saw one, the applet forgets the kept pages. Saved draws a library of more than 50 stories as a virtual list. `typecheck`, `check`, `build` and the servelet `check` pass with no warnings. To check on a device: a cold start shows the last feed before HN loads; Back to a feed or thread shows it at once; signing out, then a restart, shows no earlier feed with vote state; Saved with more than 50 stories scrolls smoothly and keeps its place after the Save editor and Back.
 
-Local servelet, 2026-11-16 (decision-0015): implemented. The `bookmarks` service is the `hn-bookmarks` servelet; the Node backend moved to `legacy/`. Verified 2026-11-16 with the Hacklet debug build. On the emulator Hacklet_Verify_API_37 (Android 17): save a story, create a category, move the story into it with Edit, rename it, create and delete a second category; all of it survived a force stop and a reinstall, with no Service connections setup and nothing listening on port 8787. The database is `files/servelets/hn-bookmarks/bookmarks/data.sqlite3`. Requests took 240 ms after a cold start (203 ms opening the module) and 4 to 25 ms warm. Clear data empties Saved, and Remove deletes the servelet directory. On the developer's phone (Samsung SM-M307F, Android 11) the same journey up to the force stop passed: 533 to 583 ms cold, 11 to 19 ms warm. Clear data and Remove were not run on the phone, and the test bookmark and the category Books remain there. The applet has no category reordering, so that step does not apply.
+Local servelet, 2026-11-16 (decision-0015): implemented. The `bookmarks` service is the `hn-bookmarks` servelet; the Node backend moved to `legacy/`. Verified 2026-11-16 with the Hacklet debug build. On the emulator Hacklet_Verify_API_37 (Android 17): save a story, create a category, move the story into it with Edit, rename it, create and delete a second category; all of it survived a force stop and a reinstall, with no Service connections setup and nothing listening on port 8787. The database is `files/servelets/hn-bookmarks/bookmarks/data.sqlite3`. Requests took 240 ms after a cold start (203 ms opening the module) and 4 to 25 ms warm. Clear data empties Saved, and Remove deletes the servelet directory. On the developer's phone (Android phone, Android 11) the same journey up to the force stop passed: 533 to 583 ms cold, 11 to 19 ms warm. Clear data and Remove were not run on the phone, and the test bookmark and the category Books remain there. The applet has no category reordering, so that step does not apply.
 
 Native-feel revamp, 2026-11-15 (decisions 0011 to 0014): the UI kit (Stage motion, toasts, progress bar, pull to refresh, busy feedback), a header row per screen, one skeleton per destination, the tab bar on tab roots only, vote and write outcomes as toasts, Remove with Undo and the website cue after article domains. Fallback fixes: "No results" and "No comments yet" wait for their readers. Routes, readers, commands, storage and the service are unchanged. `typecheck`, `check` and `build` pass. Checked on a phone as the Native feel section says (Home, discussion, Back, Saved's error, Me); the rest is checked statically only. Review fixes: Saved shows its error with Try again instead of "No saved stories" when the read failed with nothing saved; vote, Add a comment, Read N more and Sign out report a rejected command; the vote arrows' hit area is 48×48. Not checked on a device.
 
-UX polish, 2026-11-15, on the Samsung SM-M307F with the Hacklet debug build of `fix/applet-ux-polish`: skeletons fade in and shimmer; Saved and Categories errors offer Try again; Search and Home after a search show their own screen at once (SDK router pending pushes). Verified on the device except a successful retry, because the bookmarks service was not running.
+UX polish, 2026-11-15, on an Android phone with the Hacklet debug build of `fix/applet-ux-polish`: skeletons fade in and shimmer; Saved and Categories errors offer Try again; Search and Home after a search show their own screen at once (SDK router pending pushes). Verified on the device except a successful retry, because the bookmarks service was not running.
 
-App icon and drawer entry (decision-0010), 2026-11-12, checked on 2026-11-13 on the Samsung SM-M307F (Android 11), signed in, with the Hacklet debug build of the same branch. The app drawer shows a Hacker News entry with the ribbon on orange; it opens the applet in its own window with the feed. Its Recents card shows the icon and accent. The pinned shortcut from Hacklet's "Add to home screen" opens the feed. The Hacklet applet grid, Applet info and the splash show the icon on its orange accent, after a Hacklet fix: the transparent icon had been drawn alone, white on white. Not checked: notifications, which this applet does not use. `check` passes with the icon.
+App icon and drawer entry (decision-0010), 2026-11-12, checked on 2026-11-13 on an Android phone (Android 11), signed in, with the Hacklet debug build of the same branch. The app drawer shows a Hacker News entry with the ribbon on orange; it opens the applet in its own window with the feed. Its Recents card shows the icon and accent. The pinned shortcut from Hacklet's "Add to home screen" opens the feed. The Hacklet applet grid, Applet info and the splash show the icon on its orange accent, after a Hacklet fix: the transparent icon had been drawn alone, white on white. Not checked: notifications, which this applet does not use. `check` passes with the icon.
 
 Open SDK review fixes ([review](review-open-sdk-migration.md) findings 2 to 4), 2026-11-12. Implemented: "No such user", "didn't show its submit form" and a feed's "Nothing here yet" show only once the screen's own watch has read the current page, with the skeleton until then; Sign out counts `CONTEXT_REPLACED`, and an unknown outcome followed by a signed-out page, as done; the `account` reader answers signed out on HN's bare login page. `typecheck` for the applet, `check`, `build` and 13 tests pass. Not run on a device. Finding 1 (Back shows a skeleton) is being fixed in the SDK.
 
-Open SDK migration (decision-0009), checked on 2026-11-12 on the Samsung SM-M307F (Android 11), signed in, with the Hacklet debug build of the same branch. `typecheck`, `check`, `build` and `npm test` (13 tests over the page module's readers and commands and the route table) pass. On the phone: the Top feed with vote arrows and Save buttons, a thread with nested comments and Add a comment, Back to the feed, the Me tab with the account card and its lists, Guidelines, Search with story results, the Post form with Post disabled while empty, and More loading page 2. Saved showed "Couldn't load saved stories" because the bookmarks service was not running. Not repeated, because they write to HN: vote, post and sign out. Choosing Home from the Saved overlay first closes the overlay and needs a second tap; the router keeps the earlier SDK's `select` rule, so this predates the migration.
+Open SDK migration (decision-0009), checked on 2026-11-12 on an Android phone (Android 11), signed in, with the Hacklet debug build of the same branch. `typecheck`, `check`, `build` and `npm test` (13 tests over the page module's readers and commands and the route table) pass. On the phone: the Top feed with vote arrows and Save buttons, a thread with nested comments and Add a comment, Back to the feed, the Me tab with the account card and its lists, Guidelines, Search with story results, the Post form with Post disabled while empty, and More loading page 2. Saved showed "Couldn't load saved stories" because the bookmarks service was not running. Not repeated, because they write to HN: vote, post and sign out. Choosing Home from the Saved overlay first closes the overlay and needs a second tap; the router keeps the earlier SDK's `select` rule, so this predates the migration.
 
-Browser capabilities, checked on 2026-11-10 on the Samsung SM-M307F (Android 11) with revision 13, signed in to the disposable test account. Evidence kind: device with the real website; the window, location prompt and PDF on the outside page were started by a script run through WebView DevTools, with a user gesture. No code change was needed. `check`, `typecheck` and `build` pass. Results of the plan below:
+Browser capabilities, checked on 2026-11-10 on an Android phone (Android 11) with revision 13, signed in to the disposable test account. Evidence kind: device with the real website; the window, location prompt and PDF on the outside page were started by a script run through WebView DevTools, with a user gesture. No code change was needed. `check`, `typecheck` and `build` pass. Results of the plan below:
 
 1. Sign-in: verified. No new sign-in was needed after the update. The session lasted after Hacklet was force-stopped. Signing out from the Me tab showed HN's login page as the website; signing in returned to the Me tab. Not rechecked: Gmail Only's and X's sessions after that sign-out.
 2. Links in: failed in Hacklet. An item link shared from Chrome while Hacklet is on Home, and the same link in Home's "Open a link", opens in Hacker News without a choice, but as HN's page under the website bar with the banner "Hacker News doesn't have a screen for this page"; Done then shows the item screen. An `hn.algolia.com/?query=rust` link behaves the same, and Done shows the results screen. A link shared while Hacker News is open loads in the context but the Me tab stays on screen. Back from a shared link goes to Hacklet Home, and a second Back to Chrome. See the platform issues below; the Hacklet update below resolves them.
@@ -196,11 +200,11 @@ Hacklet update, checked on 2026-11-10 on the same phone with revision 15, no app
 - Sign-in: applets share one website sign-in by default. The plan's wording, that each applet now has its own sign-in, was wrong. With the Applet info switch "Use a separate sign-in" on, Hacker News opened signed out, at HN's login page; turning it off asked "Sign Hacker News out of its separate sign-in?", and after Sign out the applet was signed in again with the shared session.
 - Links that open a window on the revealed website, through test links added by WebView DevTools and tapped on the phone: a `target=_blank` link to HN loads in the same context; one to `x.com` opens X with its own screen; one to `example.com` opens as a sheet under the website bar, and Back closes it to HN's page.
 
-2026-11-09, writes and Saved on a phone: `typecheck`, `check`, `build` and `npm test` passed (revision 9). On the Samsung SM-M307F, signed in: story and comment vote and unvote, checked in HN's own page; one post submitted, which opened the New list; sign-out, after which the Me tab shows its login page again (it showed a blank page before), and sign-in again. Add a comment opened a blank page because HN's `/reply` page does not answer stories; it now shows HN's item page at its comment box, and Done returns to the thread. No comment was submitted. With the service running: save with a new category, edit, rename and delete a category, and remove a story. Known limit: the applet has no edit or delete for the user's own posts, and HN refuses to delete a post that has replies.
+2026-11-09, writes and Saved on a phone: `typecheck`, `check`, `build` and `npm test` passed (revision 9). On an Android phone, signed in: story and comment vote and unvote, checked in HN's own page; one post submitted, which opened the New list; sign-out, after which the Me tab shows its login page again (it showed a blank page before), and sign-in again. Add a comment opened a blank page because HN's `/reply` page does not answer stories; it now shows HN's item page at its comment box, and Done returns to the thread. No comment was submitted. With the service running: save with a new category, edit, rename and delete a category, and remove a story. Known limit: the applet has no edit or delete for the user's own posts, and HN refuses to delete a post that has replies.
 
-2026-11-09, busy threads (decision-0008): `typecheck`, `check`, `build` and `npm test` passed. On the Samsung SM-M307F, signed in, a 1,105-comment thread showed as the item screen with 200 comments. "Read 912 more comments on Hacker News" opened HN's page at comment 201, and Done returned to the end of the thread. Hide and Show worked, and a profile then Back kept the scroll. Search now hides Next page when the results fit on one page. Remaining risk: 200 unusually long comments can still pass the page limit.
+2026-11-09, busy threads (decision-0008): `typecheck`, `check`, `build` and `npm test` passed. On an Android phone, signed in, a 1,105-comment thread showed as the item screen with 200 comments. "Read 912 more comments on Hacker News" opened HN's page at comment 201, and Done returned to the end of the thread. Hide and Show worked, and a profile then Back kept the scroll. Search now hides Next page when the results fit on one page. Remaining risk: 200 unusually long comments can still pass the page limit.
 
-2026-11-09, search (decision-0007): `typecheck`, `check`, `build` and `npm test` passed. On a Samsung SM-M307F (Android 11), signed out: search from the tab, story and comment results with highlighting, both filters and sorts, Next page (page 2), opening a discussion and Back with the scroll kept, and the empty state. Not tested: a slow or offline search site.
+2026-11-09, search (decision-0007): `typecheck`, `check`, `build` and `npm test` passed. On an Android phone (Android 11), signed out: search from the tab, story and comment results with highlighting, both filters and sorts, Next page (page 2), opening a discussion and Back with the scroll kept, and the empty state. Not tested: a slow or offline search site.
 
 2026-11-08, full migration (decision-0006):
 
@@ -259,3 +263,156 @@ The Comments feed uses a measured window for rich-text rows. Resizing the header
 ## Visible data and idle work
 
 Comments reads use the measured list range. The full key order keeps the scrollbar and More in place. Covered pages may rest after the interaction tail.
+
+## Native migration acceptance
+
+Reference commit `589d188`, release 0.6.1, locked SDK and kit 0.0.5.
+The observed 0.6.1 release bundle has SHA-256 `066e7cf8fa4e92a49e72e1f14bf341a2a790d28468a821330d5acfbec6a02625`.
+The locked local build has SHA-256 `347ceb7a9a22ddb211b4f304a9c3561d2d87a86e2c2cdeb718eb43eb590583a2`.
+Only `bundle.compat.builtAt` differed in the parsed JSON. Compare against the shipped bundle
+in the frozen 0.7.2 Dev build at platform commit `75fe925`. Use a clean disposable emulator
+install for each build. Repeat each pending case at parity time, with matching synthetic data
+for private or changing content. The live observations below do not establish visual parity.
+The route, interaction, native feel and data rows below use the preconditions, steps and
+expected results in the corresponding tables at that commit, in their original order.
+L rows exercise lifecycle and accessibility across screens. Capture the same synthetic
+input, viewport, theme and font scale for both runs. Record evidence by ID, with
+a separate result for each build. Prior device notes do not count as this baseline.
+Keep account-changing actions on controlled pages. Preserve each ID when adding cases.
+
+| ID | Case | Web reference | Kotlin embedded |
+| --- | --- | --- | --- |
+| R01 | search | Live Stories / Popularity / All time results | Live query, Stories and Comments populated |
+| R02 | account | Pending | Pending |
+| R03 | home, news | Top stories opened in Dev | Live Top rows in Compose. Emulator checked mapping /news to Home. Direct launch pending. |
+| R04 | newest, front, newcomments, ask, show, shownew, asknew, jobs, best, active, from | Pending | Live New rows and refresh passed. Other paths pending |
+| R05 | submitted, threads, favorites | Pending | Public profile Posts, Comments and Favorites loaded on emulator |
+| R06 | hidden, upvoted | Pending | Both lists displayed for the matching fixture owner and refused the wrong owner |
+| R07 | item | Comment rail opened discussion, Back restored Home | Live large thread scrolled. Back restored Top. Small branch folded and expanded Direct item launch passed on API 37. A second link reused the same Activity and left the open editor untouched. |
+| R08 | user | Pending | Live author profile opened Posts. Back restored discussion Profile link validation and restored profile after an item launch passed. |
+| R09 | formatdoc, faq, guidelines, lists, leaders | Pending | Live Guidelines and FAQ displayed. Other information routes pending |
+| R10 | submit | Pending | Pending |
+| R11 | submit-result | Pending | A controlled /r navigation showed rejection without disclosing the other author’s fields. No live POST |
+| R12 | Other HN URLs | Pending | Pending |
+| R13 | Other origins | Pending | Pending |
+| I01 | Home tab | Pending | API 37 checked Back from Saved, Search and Me to the selected Ask feed, then normal exit. |
+| I02 | Saved and Me tabs | Empty Saved and signed-out Me opened | Signed-out Me and populated Saved verified |
+| I03 | Search field (Search tab or results) | Pending | Typed query settled and retained focus. Delayed prefix work now checks whether the IME already submitted the query. Previous results stay visible as bounded read-only snippets during a query change. Stories display excerpts and empty story searches offer comment search. Repeated literal highlighting passed on the emulator. Live visual parity pending. |
+| I04 | Results: eight types, Popularity or Date and six periods including custom dates | Pending | Stories and Comments at Popularity and All time. Remaining filters pending |
+| I05 | Results: numbered pages and arrows | Pending | Samsung custom range, Next, scroll to footer, Back restored page one footer, Next reopened page two at the top. Emulator also restored duplicate visits after recreation. |
+| I06 | Results: story or comment links | Pending | Primary website target opened over Search and returned with renewed proof in the emulator fixture. Live comment links pending |
+| I07 | Feed chips (Top, New, Best, Ask, Show, Jobs, Past, Comments) | Pending | Visited all eight chips. Verified public story lists and Comments navigation |
+| I08 | Story title, comments, user | Pending | Emulator verified discussion, profile, Reader and next root. Samsung preserved the Reader position on resume, and Comments then Read returned to the top. API 37 checked comment jumps. |
+| I09 | Save (swipe left, long press, or tap the saved label) | Pending | Left swipe opened Save. Cancel restored the feed. Story actions and saved marker verified |
+| I10 | Upvote and unvote (stories and comments, signed in only) | Pending | Emulator fixture confirmed upvote and kept ineffective unvote uncertain |
+| I11 | More (feed) | Pending | More loaded the next Posts page. Back restored the scrolled list at More |
+| I12 | Load more comments | Pending | Pending |
+| I13 | Next page of comments | Pending | The next link waits for all local parts. Multi-page live verification remains open. |
+| I14 | Open the other N comments on the website | Pending | Website handoff implemented. Signed-out readers open the thread without an exact offset. Live check pending. |
+| I15 | Comment `[–]` and `[+n]` toggle | Pending | Collapse hid nested comments. Reopening exposed the author link |
+| I16 | Same-page comment link | Pending | Emulator test expanded linked ancestors while preserving an unrelated collapsed root |
+| I17 | Reply or add a comment | Pending | Reply fields prepared in emulator fixture. Added parent context, formatting, form reveal and explicit clipboard fallback. Emulator checks cover selection boundaries and changed text after preparation. Manual handoff still needs visual verification. The fixture verified that a changed reply can be prepared after reloading the form, and the review warning survives storage until dismissed. Older website content requires explicit confirmation before replacement. Parent context is optional. The open reply uses the editor handoff instead of a second status shortcut. Keep editing prompts for a fresh form. Occupied-form and Unicode paste regressions passed. Offline access still requires live account proof. The Android control test pressed reload, discard, prepare, confirm, review, return and keep editing. Pending reply reviews no longer offer a shortcut bypass. Search matches individual quoted terms and limits excerpts to two lines. |
+| I18 | Long press, swipe | Pending | Pending |
+| I19 | Profile Submissions, Comments, Favorites | Pending | Posts populated. Other tabs pending |
+| I20 | Post | Pending | Local preparation, unidentified form handoff, review return and changed fields covered on emulator. Submission outcome pending. Signed-out users can draft locally with a title count and guidelines. The account-switch fixture verified separate guest storage and no pending submission. |
+| I21 | Me: Profile, lists, Guidelines, FAQ | Pending | Read live Guidelines and FAQ. Signed-in fixture restored Me after FAQ. |
+| I22 | Me: Settings (signed in or out) | Four palettes and three sizes listed, Back restored Me | Settings, Solarized Dark and Large survived restart |
+| I23 | Me: Sign in (signed out) | Pending | Website login and return verified without credentials |
+| I24 | Post: Sign in | Pending | Login, return and Back to Home verified |
+| I25 | Me: Sign out | Pending | The fixture followed logout to a signed-out page and cleared the account |
+| I26 | Saved: folder chips with counts (All, Unfiled, each folder), search in the store, the filled bookmark (Edit) | Pending | Saved shows folder names or Unfiled. Counts, folder filter and edit verified. Search pending. |
+| I27 | Saved: Manage folders (folder button in the header) | Pending | Pending |
+| I28 | Refresh button and pull to refresh (every routed screen; Saved and Categories reread the service) | Pending | Pull gesture exercised. Samsung Feed options → Refresh returned live rows. Saved and folder refresh still pending. |
+| I29 | Save editor: Save, Save changes, Remove from Saved | Pending | Save, remove and undo with note verified |
+| U01 | Theme tokens per theme (`solarized-light`, `solarized-dark`, `white`, `black`), applied before the first paint; HN's density and orange kept (decisions 0002, 0034) | Pending | Pending |
+| U02 | Screen motion through the SDK `ScreenStack` (decision-0033): screens under the front one stay mounted, so Back shows them at their scroll position; each screen reads its own route and status | Pending | Pending |
+| U03 | Instant taps: rows and links open on the finger's lift; a discussion opened from a list draws the story at once, with the comment skeleton under it (decision-0033) | Pending | Observed title and domain with Loading before discussion delivery on emulator and phone |
+| U04 | Tab bar on tab roots only; Back on details; reselect returns to start or scrolls to top | Pending | API 37 fixture checks tab root Back. Visual reselection and keyboard checks pending. |
+| U05 | Menu corner clear on every screen | Pending | Pending |
+| U06 | One skeleton per destination, delayed fade, then one opacity breath | Pending | Pending |
+| U07 | Content wins over loading; a failed refresh keeps content with "Couldn't refresh" | Pending | API 37 checked consecutive refresh errors and a new ordinary read. Only errors from a refresh get the prefix. Browser notices dismiss independently. |
+| U08 | Stale first: kept data shows at once with the progress bar, never a skeleton; Home's feed and the account are kept on the phone for the next start (decision-0017) | Pending | Emulator checks a public feed preview after leaving a discussion. No private list or action eligibility retained. |
+| U09 | Empty and "not found" states only after the screen's feeds delivered on a settled page | Pending | Pending |
+| U10 | Errors with Try again and View website | Pending | Startup retry recovered via the accessibility control. The controlled draft-return flow passed twice with the updated SDK. Terminal account subscription injection remains open. |
+| U11 | Progress bar for work on shown content (after 250 ms) | Pending | Pending |
+| U12 | Pull to refresh and a labeled Refresh button | Pending | Pending |
+| U13 | Busy feedback of at least 800 ms and an outcome on every command | Pending | API 37 fixture checks the 800 ms minimum on Flag and Hide. Automatic receipt recovery skips the delay. Other command durations not individually measured. |
+| U14 | Removals offer Undo | Pending | Pending |
+| U15 | Website cue on every control that shows the website | Pending | Pending |
+| U16 | Toast region raised above the tab bar | Pending | Pending |
+| U17 | Reduced motion covers `*`, `*::before` and `*::after` | Pending | Pending |
+| U18 | Pressed states, compact metadata targets, no tap flash or text selection on controls | Pending | Story actions now have a 48 dp wide target. Press and focus checks pending. |
+| D01 | `library` service, `/v1/namespaces/hn/bookmarks/{itemId}` | Pending | Cold reopen and undo verified |
+| D02 | `library` service, `/v1/namespaces/hn/folders/{id}` | Pending | Create and filter verified. Rename and delete pending |
+| D03 | Local storage `hn:saved-ids:v1` | Pending | Restored from service on cold Home |
+| D04 | Applet storage `settings`, key `app` | Pending | Pending |
+| D05 | Local storage `hn.reply.*` | Pending | Draft writer coalescing and discard passed in post fixture. Reply uses the same writer with a parent-specific key. Reply recreation pending |
+| D06 | Local storage `hn:saved-labels:v1` | Pending | Pending |
+| D07 | Local storage `hn.theme.1` | Pending | Pending |
+| L01 | Cold launch and warm restore with scroll anchor | Pending | Pending |
+| L02 | First-frame palette and system appearance switch | Pending | Pending |
+| L03 | Layout at narrow width and landscape | Pending | Pending |
+| L04 | Large text, TalkBack order, motion disabled | Pending | Pending |
+| L05 | Rotation during search and reply editing | Pending | Activity recreation restored search filters and the latest draft text. A forced revision conflict preserved local edits and saved after explicit resolution. |
+| L06 | Offline open and refresh retry | Pending | Offline launch showed saved rows without action controls. Try Again restored live counts and actions |
+| L07 | Account switch during a pending action | Pending | Owner change cleared review after uncertain vote. In-flight switch pending |
+| L08 | Unknown outcome after process death | Pending | Pending |
+| L09 | Private cache expiry without a live owner | Pending | Personal lists are memory-only. Runtime private expiry tested separately |
+| L10 | Drawer, Recents, website return and shortcuts | Pending | Fixture covered the website while stopped and restored proof on resume. Launcher and shortcut checks pending |
+| I30 | setHidden | Pending | A missing row stayed uncertain. Unhide required the exact story and signed inverse control. Undo is offered after live Hidden evidence for the exact owner and item. The emulator confirmed that a missing row alone cannot trigger Undo and the offered reversal still requires confirmation. |
+| I31 | setFlagged | Pending | Fixture confirmed the inverse Flag control |
+
+### Comparison sources and procedures
+
+Use the frozen release live signed out for R01, R03, R04, R07 to R09, R12, R13,
+I01 to I08, I11 to I16, I19, I21 to I24, I28, U01 to U05, U12, U15 to U18,
+D04, D07, L01 to L04 and L10. Stop at the sign-in page. Use local disposable
+library data for I09, I26, I27, I29, U14, D01 to D03 and D06.
+
+Use controlled DOM fixtures on Android for R02, R05, R06, R10, R11, I10, I17,
+I18, I20, I25, I30, I31, U06 to U11, U13, D05 and L05 to L09. Run the frozen
+web UI and adapter against synthetic pages in a test-only Dev build with exact
+HTTPS request interception, external traffic denied and fake accounts A and B.
+Keep this build separate from the unmodified timing reference. Compare equivalent
+Kotlin runs against the same inputs. Record adapter-only results separately.
+A missing fixture or unreachable path remains a gap. Never infer a live pass.
+
+- I30 and I31. Start with a fresh signed-in synthetic story. Long press, choose
+  Hide or Flag, confirm once and verify the inverse control on a new document.
+  Undo and verify the original control. Repeat with missing evidence and require
+  an uncertain result without replay.
+- L01. Scroll Home to a known row, background and resume. Check the same anchor.
+  Stop the process and reopen, recording the cold start separately.
+- L02. Save each palette, relaunch and toggle system appearance. Check the first
+  frame and that only automatic settings follow the system.
+- L03. Rotate a long discussion at narrow width. Verify readable text and no
+  clipped or overlapping controls.
+- L04. Enlarge text, disable animations and traverse the tabs and first story
+  with TalkBack. Require labels, ordered focus and no motion dependency.
+- L05. Rotate mid-query and mid-draft. Verify retained text and no submission.
+- L06. Disconnect after loading Home. Refresh, reconnect and retry. Check retained
+  content, error feedback and one successful refresh.
+- L07. Delay A's vote, switch to B and release A's response. No A data or success
+  message may reach B.
+- L08. Kill after dispatch but before confirmation. Reopen, inspect the receipt
+  and verify that no second effect occurs.
+- L09. Advance the test clock past 72 hours and withhold live proof. Verify the
+  native cache is empty. Record legacy behavior independently of the new rule.
+- L10. Open through the launcher and shortcut, switch through Recents, reveal
+  the site and return. Check the correct applet, session and Back destination.
+
+## Kotlin migration in progress
+
+The tables above describe the 0.6.1 behavior to preserve. Build 0.7.0 under android. Start with a bounded list from the primary context and select the feed by path and query. Bind discussions to the item and part key. The search origin needs a separate mounted context. Confirm account proof for private views and invalidate both pending and accepted proof on document replacement. The comparison ledger remains pending until each Android journey is observed.
+
+### Factory feedback
+
+- GO-05 now explains how to package the service digest and check the final APK. Verified the build with kit index SHA-256 3fde4d53a431ffd9e5f2f5f1c63b4264f61e4c0a41f8f476ed70e4ef3cd493ff.
+
+- Unchanged data after website review left actions locked. The Kotlin stack now documents the Website signal and rechecking proof. Verified with the unchanged fixture and refreshed kit index SHA-256 4e9ce85b0c9652467a6912656f6b4b3bbdabf17bd3f614c7fe87868123fe53ae.
+
+- Native service binding was missing from the starter workflow. After GO-05, the Kotlin app packages the checked module in moksha-services and uses the public session call. Consulted build-servelet, service and distribution. Kit index SHA-256 90a50bbcb2e564601e786d2b2d1ef48bf9f28cc02c70b1416c996dbc0bcca1a1. The embedded module digest matched the local build and records survived a cold launch.
+
+- The clean Kotlin starter built, but screen navigation alone could not open another website path. The native SDK now exposes loadPath for validated same-origin reads. Keep approved routes in this project.
+- The embedded bridge lost keyed feeds and assumed every snapshot contained a list. DATA-04 describes feedKey and single-value rows after the bridge change.
+- Consulted the kit entry, safety, applet entry, Kotlin, create-applet, adapt-website, discovery, adapter, navigation and data. Keep the page module as the sole source for extraction and command guards.
