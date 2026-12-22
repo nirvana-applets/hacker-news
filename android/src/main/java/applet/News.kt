@@ -154,7 +154,7 @@ private fun Listing(reader: Reader, end: Dp) = Column(Modifier.fillMaxSize()) {
                                 awaitPointerEventScope {
                                     while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
                                 }
-                            }) { Record(it, reader) }
+                            }) { CompositionLocalProvider(LocalInert provides true) { Record(it, reader) } }
                         }
                         else if (reader.failure.isEmpty()) item(key = "loading") { Waiting(reader) }
                     } else if (list.isEmpty()) item(key = "empty") { Nothing(reader) }

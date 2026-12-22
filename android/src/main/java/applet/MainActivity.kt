@@ -75,7 +75,7 @@ open class MainActivity : ComponentActivity() {
         root.addView(primary)
         root.addView(search)
         fun screen(searching: Boolean) = ComposeView(this).apply {
-            setContent { if (reader.searching == searching) ThemedNews(reader, settings) }
+            setContent { if (searching == (reader.searching && !reader.lent)) ThemedNews(reader, settings) }
         }
         val view = screen(false)
         var results: View? = null
@@ -580,7 +580,10 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
             }
             if (signal is SessionSignal.Website && signal.context == "primary") {
                 inWebsite = signal.visible
+                lent = signal.visible && searching
                 if (signal.visible) {
+                    // Search covers the main website until that website is ready to be seen.
+                    if (searching) active?.launch(start = CoroutineStart.UNDISPATCHED) { surface(false) }
                     // The account can change on the website.
                     forgetKept()
                     accountWatch?.cancel()
@@ -621,6 +624,9 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
     private var pendingAccountRecovery = false
     private var verifyingAccount = false
     private var inWebsite = false
+    /** Search shows on the main website's sheet while that website is in front. */
+    var lent by mutableStateOf(false)
+        private set
     private var strayed = false
     /** The context whose website covers the applet's screens. */
     private var website: String? = null
@@ -860,14 +866,8 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
                     return@launch
                 }
                 loaded = target != null
-                val fromSearch = searching && context == "primary"
-                if (fromSearch) surface(false)
-                try {
-                    // False means the person cancelled it, or the browser already explains the failure.
-                    strayed = session.showWebsite(context, target?.let(::signIn) ?: sheet("", "")) && target != null
-                } finally {
-                    if (fromSearch && !inWebsite && searching) surface(true)
-                }
+                // False means the person cancelled it, or the browser already explains the failure.
+                strayed = session.showWebsite(context, target?.let(::signIn) ?: sheet("", "")) && target != null
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) { recordFailure(error); unavailable() }
         }
@@ -1154,7 +1154,8 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
         val loaded = mutableMapOf<Int, List<JSONObject>>()
         var requested = 0
         fun publishLoaded() {
-            val head = detail ?: return
+            // Comments can arrive first. They belong under their own story, never under the kept copy of it.
+            val head = detail?.takeIf { it !== displayed?.detail } ?: return
             val expected = minOf(restoredParts, head.optInt("parts", 1).coerceAtLeast(1))
             if ((0 until expected).any { it !in loaded }) return
             val contiguous = (0 until requested).takeWhile { it in loaded }
