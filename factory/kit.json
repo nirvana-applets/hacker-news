@@ -38,9 +38,9 @@
     "common/adapter.md": "2560a6872603faf6e6589727b30447feb81551fa31f95532f4bfede0a8fc2537",
     "common/data.md": "428d9427fd3baa043f0d3c8647f90580b250bb440595697350741303d3917d3c",
     "common/actions.md": "b4f68a452054d5aedd06f254d591f5e32257e9272a5a8b59dc3acd79640ae619",
-    "common/navigation.md": "011f15a36511da4c0d38499b36937fd3d60e88bf0cbbb55584f091bb39125240",
-    "common/design.md": "1f462a65d7164d676dbc0fd3ea632eb10fed9e371f26e15bdc653b24f613ba37",
-    "common/performance.md": "cc2ca208cec6bb94243c1bc67faed9442f891719ca51cafc51a6ab6e440700a2",
+    "common/navigation.md": "0eaaea3d11f2b60b032d828ec51b806cfdad9cb7c571afa4eaf00634e4fd6d35",
+    "common/design.md": "8d7f228e8b0e5b4a8fa18cc71f9d2e9877e91bc74f79089b87d28b7008e509d0",
+    "common/performance.md": "4c47035af97bc71716c83c156127e57d130f4fac831e0d5cd6625726600b312b",
     "common/media.md": "f92408b67b2307edfededd8eafeb3b49a35efd0a75cddd16b112c573de0dd6f1",
     "common/debug.md": "450a4db5fc17b709d378cf4fffb4a413ab4d0ebd2dcec35c5be9523eeb27e7b0",
     "common/verification.md": "3bf1beb06333227c48f067029dbc9e93395c1b2ede899107262e2ae05329f933",
@@ -56,7 +56,7 @@
     "skills/profile-performance/SKILL.md": "29aa40f95d954882951107894195f496722acf5e523cc4f7a582c01012c0c45d",
     "skills/debug-run/SKILL.md": "7b84722ba0a9a9d9b66b3bce538296917c3d853e57a1b396d10d95d3b624a98c",
     "skills/verify-applet/SKILL.md": "a2206d7ad8a96dd23f1e2d5be5942a35298f44bb39b8022ddad7fc17ac8555db",
-    "stacks/kotlin.md": "c4732c1d9de54eded7b6dae2295d7aa00601af78779b53441227f68aa76d4cb1",
+    "stacks/kotlin.md": "dab3f1af806c148d24b68634303c374d9016ae981748e1e8d356458d54718285",
     "examples/kotlin.kt": "72ee5c7be53d86be47a5dbc86db6490290568f0430b776cb869feb6e4bf12a62"
   }
 }
