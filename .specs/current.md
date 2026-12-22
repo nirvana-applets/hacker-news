@@ -8,13 +8,18 @@ Standalone runs independently. Lite connects to the renderer in Moksha after con
 
 ## Follow a journey
 
+Screens share [controls and spacing](../android/src/main/java/applet/Kit.kt) across all four themes. Loading rows keep their final layout and show known details such as the story title immediately. Pages slide and tabs fade unless system animations are off. Reselecting a top-level tab scrolls to the top or focuses the query on Search.
+
+On Back, the applet can show a previously read page at its old position while it refreshes. It restores an in-memory preview only for the same account and only within 15 minutes of the original read. Previews exclude private routes, action flags and form values. Changing accounts clears them, including the preview on screen.
+
 | Journey | Source and behavior |
 | --- | --- |
 | Home and discussion | [The page entry](../android/page.ts) starts [the adapter](../src/page/module.ts). [HN readers](../src/page/hn.ts) extract stories and comments. [MainActivity](../android/src/main/java/applet/MainActivity.kt) connects feeds, routes and history to [News](../android/src/main/java/applet/News.kt) and [Discussion](../android/src/main/java/applet/Discussion.kt). Check item identity and scroll restoration on Back. |
 | Search | [Search](../android/src/main/java/applet/Search.kt) uses the lazy Algolia context and [its own reader](../src/page/search.ts). Keep query, filters and page together. A new page starts at the top. Back restores the previous visit. A late response must not replace a newer query. |
-| Save | [Library](../android/src/main/java/applet/Library.kt) calls the local library service. [The service builder](../tools/service.mjs) verifies the companion revision and packages the bookmarks module. Check persistence after reopening the same installation. Saving locally does not vote or favorite on the website. |
-| Post, reply and account actions | The primary context owns the Hacker News session. [Actions](../android/src/main/java/applet/Actions.kt) and [Composer](../android/src/main/java/applet/Composer.kt) coordinate with [forms](../src/page/forms.ts) and [evidence](../src/page/evidence.ts). Verify the account, document and target. Reconcile a pending receipt before any retry. Never submit on restoration. |
-| Sign-in and unsupported pages | Let the user use the website. On return recheck the active account before showing private rows or enabling a write. A search result cannot authorize an action in the primary context. |
+| Save | [Library](../android/src/main/java/applet/Library.kt) calls the local library service. [The service builder](../tools/service.mjs) verifies the companion revision and packages the bookmarks module. Swipe left on an unsaved story to save it immediately, then optionally add a note or choose a folder. In Saved, tap the bookmark to remove the story. Undo restores it. Check persistence after reopening the same installation. Saving locally does not vote or favorite on the website. |
+| Post, reply and account actions | The primary context owns the Hacker News session. [Actions](../android/src/main/java/applet/Actions.kt) and [Composer](../android/src/main/java/applet/Composer.kt) coordinate with [forms](../src/page/forms.ts) and [evidence](../src/page/evidence.ts). Verify the account, document and target. Review posts and replies on the website. Reconcile a pending receipt before any retry. Never submit on restoration. |
+| Sign-in and unsupported pages | The platform lowers the applet into a sheet once the site has painted. Sign-in returns automatically when the site reaches the requested destination. Closing the site also returns to the applet. Recheck the account on return before showing private rows or enabling a write. A search result cannot authorize an action in the primary context. |
+| Outside links | Links open above the same sheet in a separate browser page without the Hacker News session. A file offer requires a tap before another app opens. Back dismisses the offer first, then closes the page without retracing website history. |
 
 ## Acceptance
 
