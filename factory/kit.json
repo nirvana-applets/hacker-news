@@ -29,7 +29,7 @@
   "contractHash": "2b5804a09e9d03e0a8ab5c52ecf43084919bc3780344e5964fd652e7356e5f04",
   "files": {
     "AGENTS.md": "3a4d57781d5c04abd9782325245f30cbdbeaa2b0847e197fa8dff2925c3d2a51",
-    "applets/AGENTS.md": "e75df9c543d018b563390998d579f4e52ed0a92d6a387c3765dbed32275e68a9",
+    "applets/AGENTS.md": "e97b9e4fc64fcc16d2cad9af92205a886f54462cd774e35349779022bf156470",
     "servelets/AGENTS.md": "10bfda385d0fbd6898c12f82e1fce100ac3450fad83865c9065595d05da91c32",
     "servelets/service.md": "dd99725b3cb917cb379c8a20469bdefa44b9f3b5a1151e7f7183d6ded56f8b14",
     "servelets/verify.md": "518eb04bab7987361c2520de4c54daebf2a59c0985d6b25c102dcc5575a5deb8",
@@ -45,7 +45,7 @@
     "common/debug.md": "450a4db5fc17b709d378cf4fffb4a413ab4d0ebd2dcec35c5be9523eeb27e7b0",
     "common/verification.md": "d62a9e4cf14cf34d29a1013bfff0802d76deff3e7a0d1d15b1a857076de30ed3",
     "common/records.md": "51432633d43e4d844fcc9b4fb688901db5f6dffdde192a15c5d265992b5366b8",
-    "common/distribution.md": "8bc23023b40fa8a5c2a526eb4ca594ba3d1fee3c9e4c14f4b2d45cdb57481667",
+    "common/distribution.md": "2afae7dcda1f707b458674260c5a1b9447c89bc7c5192f9ef99f0ebe40d64485",
     "skills/scope-and-inspect/SKILL.md": "25b83a087eeae06e42c68db4d8c429e0e46dc947e5e057d15a0c840fb794b004",
     "skills/create-applet/SKILL.md": "5e0dba5f6d99a579e6e9daf409f4298655f832ed684041e1d1a586e41e4d58a7",
     "skills/adapt-website/SKILL.md": "877c642ec43b37ee4a9bbe8181c07df72cb58ae6b09f60a506f5a8d5ffc2fa70",
