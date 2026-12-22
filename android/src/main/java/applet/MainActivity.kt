@@ -166,7 +166,8 @@ open class MainActivity : ComponentActivity() {
 
     private fun resumeReader() {
         val client = session ?: return
-        if (!started || foreground != null) return
+        // A failed session shows Recovery. Attaching it again would let Back wait on a closed website.
+        if (!started || foreground != null || client.failure.value != null) return
         foreground = scope.launch {
             reader.attach(client, this)
             awaitCancellation()
@@ -468,6 +469,10 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
         // after the foreground subscriptions have already been cancelled.
         active = scope
         if (guard == null) guard = client.onSignal { signal ->
+            if (signal is SessionSignal.Website) {
+                if (signal.visible) website = signal.context
+                else if (website == signal.context) website = null
+            }
             if (signal is SessionSignal.Website && signal.context == "primary") {
                 inWebsite = signal.visible
                 if (signal.visible) {
@@ -505,6 +510,8 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
     private var pendingAccountRecovery = false
     private var verifyingAccount = false
     private var inWebsite = false
+    /** The context whose website covers the applet's screens. */
+    private var website: String? = null
     var form by mutableStateOf<JSONObject?>(null)
         private set
 
@@ -594,7 +601,15 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
     }
 
     fun back(): Boolean {
-        if (actions.decision != null) actions.decision = null
+        val showing = website
+        val scope = active
+        if (showing != null && scope != null) scope.launch {
+            // Same as Return to applet. The applet's own history stays behind the website.
+            try { session.showWebsite(showing, false) }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (error: Exception) { recordFailure(error) }
+        }
+        else if (actions.decision != null) actions.decision = null
         else if (storyMenu != null) storyMenu = null
         else if (options) options = false
         else if (reading) closeArticle()
