@@ -143,7 +143,11 @@ fun JSONObject.folderIds() = optJSONArray("folderIds")?.strings()?.toSet().orEmp
 fun JSONObject.story(): JSONObject {
     val snapshot = getJSONObject("snapshot")
     require(snapshot.text("kind") == "hn.story" && snapshot.optInt("v") == 1 && snapshot.text("itemId") == text("itemId"))
-    return JSONObject(snapshot.toString()).put("id", getString("itemId"))
+    val story = JSONObject(snapshot.toString()).put("id", getString("itemId"))
+    // Snapshots keep the link but not its domain.
+    if (story.text("domain").isEmpty()) runCatching { java.net.URI(story.text("articleUrl")).host }.getOrNull()
+        ?.let { story.put("domain", it.removePrefix("www.")) }
+    return story
 }
 
 class LibraryError(message: String) : Exception(message)
