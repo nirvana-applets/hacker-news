@@ -1,9 +1,9 @@
-import type { PageRecordInput, PageRuntime } from "hacklet/sdk/page";
+import type { PageRecordInput, PageRuntime } from "@moksha/page";
 import { accountProfile } from "../adapter/account.ts";
 import { feedComments, more, stories } from "../adapter/feed.ts";
 import { sections } from "../adapter/info.ts";
 import { head, threadParts } from "../adapter/item.ts";
-import { entityPage, loginForm, moreLink } from "../adapter/read.ts";
+import { account as mainAccount, entityPage, loginForm, moreLink } from "../adapter/read.ts";
 import { FORM, form } from "../adapter/submit.ts";
 import { profile } from "../adapter/user.ts";
 import { FEEDS, THREAD_MAX, THREAD_PARTS, threadPartKey, type ItemValue, type PagingValue, type SessionValue } from "../shared/feeds.ts";
@@ -34,8 +34,11 @@ function sessionOf(doc: Document): SessionValue | null {
   if (loginForm(doc)) return false;
   const path = doc.location.pathname;
   const main = doc.querySelector("#hnmain");
-  if (!main || path === "/submit" || path === "/r") return null;
-  return accountProfile.read(main) ?? false;
+  if (!main || ((path === "/submit" || path === "/r") && !main.querySelector("#me"))) return null;
+  const owner = accountProfile.read(main);
+  if (owner) return owner;
+  // A partially rendered header or a missing account label does not prove logout.
+  return main.querySelector(".pagetop a[href^='login'], .pagetop a[href^='/login']") ? false : null;
 }
 
 /**
@@ -77,7 +80,12 @@ export function publishHn(page: PageRuntime, doc: Document, key: string) {
   }
   if (path === "/submit" || path === "/r") {
     const element = doc.querySelector(FORM);
-    page.feed(FEEDS.form, key).set(element ? form.read(element) : null);
+    const owner = mainAccount(doc);
+    const result = element ? (owner ? { ...form.read(element), owner } : { unidentified: true }) : null;
+    page.feed(FEEDS.form, key).set(result);
+    // The original editor can remain mounted across navigation to the rejection
+    // page. Never send a different account's field values to that editor.
+    if (path === "/r" && element) page.feed(FEEDS.form, "/submit").set({ rejected: true });
     return;
   }
   if (["/formatdoc", "/newsfaq.html", "/newsguidelines.html", "/lists", "/leaders"].includes(path)) {
@@ -89,7 +97,17 @@ export function publishHn(page: PageRuntime, doc: Document, key: string) {
   const link = doc.querySelector("a.morelink");
   const paging: PagingValue = { more: link ? moreLink(link) : null };
   const complete = paging.more === null;
-  page.feed(FEEDS.stories, key).publish(main ? records(main.querySelectorAll(stories.items), stories.read) : [], { complete });
+  // Private lists and parameterized routes never share the public startup feed.
+  const front = ["/", "/newest", "/best", "/ask", "/show", "/jobs", "/front"].includes(key);
+  const list = main ? records(main.querySelectorAll(stories.items), stories.read) : [];
+  // Signed-in lists can omit hidden stories. Only a positive login link
+  // identifies a public ordering safe for the next launch.
+  if (front) {
+    const publicView = session === false && !loginForm(doc);
+    page.feed(FEEDS.front, key).publish(list.map(row => ({
+      key: row.key, value: { ...row.value as object, publicView },
+    })), { complete });
+  } else page.feed(FEEDS.stories, key).publish(list, { complete });
   page.feed(FEEDS.comments, key).publish(main ? records(main.querySelectorAll(feedComments.items), feedComments.read) : [], { complete });
   page.feed(FEEDS.paging, key).set(paging);
 }

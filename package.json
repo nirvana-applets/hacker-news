@@ -1,22 +1,24 @@
 {
-  "name": "@hacklet/applet-hacker-news",
-  "version": "0.6.1",
+  "name": "@nirvana-applets/hacker-news",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "hacklet applet check .",
-    "build": "hacklet applet build .",
+    "check": "node \"$MOKSHA_HOME/packages/cli/bin/moksha.mjs\" applet check android",
+    "build": "node \"$MOKSHA_HOME/packages/cli/bin/moksha.mjs\" applet build android",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "prebuild": "node tools/service.mjs",
+    "verify:source": "node \"$MOKSHA_HOME/packages/cli/bin/moksha.mjs\" applet kit verify factory --target kotlin && npm run typecheck && npm test && npm run check",
+    "verify:android": "node tools/verify.mjs"
   },
   "dependencies": {
-    "hacklet": "0.0.5",
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "@moksha/page": "file:../../../packages/page",
+    "@moksha/core": "file:../../../packages/core",
+    "@moksha/contracts": "file:../../../contracts"
   },
   "devDependencies": {
-    "@types/react": "19.3.0",
-    "@types/react-dom": "19.3.0",
-    "linkedom": "0.18.15"
+    "linkedom": "0.18.15",
+    "typescript": "7.0.2"
   }
 }

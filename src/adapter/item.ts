@@ -1,4 +1,4 @@
-import { list, one } from "hacklet/sdk/page";
+import { list, one } from "@moksha/page";
 import { validItemId, type CommentEntry, type ItemHead, type RestOfThread } from "../model.ts";
 import { comment, richText, story, type CommandResult } from "./read.ts";
 
@@ -105,7 +105,7 @@ export function showComment(doc: Document, args: unknown): CommandResult {
 }
 
 /** HN's comment box on an item page. HN's `/reply` page only answers comments, not stories. */
-const commentForm = (table: Element | null) => table?.querySelector("form[action='comment']");
+const commentForm = (table: Element | null) => table?.querySelector("form[action='comment'], form[action='/comment']");
 
 /**
  * An item page. HN renders the thread flat: each comment row carries its depth in

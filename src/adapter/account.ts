@@ -1,4 +1,4 @@
-import { one } from "hacklet/sdk/page";
+import { one } from "@moksha/page";
 import type { AccountData } from "../model.ts";
 import { account, clean, type CommandResult } from "./read.ts";
 

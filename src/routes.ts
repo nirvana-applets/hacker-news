@@ -1,5 +1,10 @@
-import type { UrlGuard } from "hacklet/sdk/page";
-import type { RouterRoute } from "hacklet/sdk/router";
+import type { UrlGuard } from "@moksha/page";
+import type { Route } from "@moksha/contracts";
+
+type RouterRoute = Route & {
+  ready: { reader: string };
+  requiresAccount?: boolean;
+};
 
 const HN = { reader: "ready.hn" };
 /** An item or profile: HN's layout, or HN's bare "No such item." or "No such user." answer. */

@@ -1,0 +1,166 @@
+{
+  "appletId": "hn-bookmarks",
+  "revision": "1",
+  "target": "kotlin",
+  "entry": "MainActivity",
+  "origins": [
+    "https://news.ycombinator.com",
+    "https://hn.algolia.com"
+  ],
+  "contexts": [
+    {
+      "id": "primary",
+      "startUrl": "https://news.ycombinator.com/",
+      "lazy": false
+    },
+    {
+      "id": "search",
+      "startUrl": "https://hn.algolia.com/",
+      "lazy": true
+    }
+  ],
+  "routes": [
+    "home",
+    "feed",
+    "item",
+    "user",
+    "info",
+    "search",
+    "results",
+    "reader",
+    "saved",
+    "categories",
+    "save",
+    "post",
+    "reply",
+    "me",
+    "settings"
+  ],
+  "pageModule": "reader.js",
+  "capabilities": [
+    "storage",
+    "services",
+    "diagnostics"
+  ],
+  "feeds": {
+    "list_stories": {
+      "context": "primary"
+    },
+    "list_comments": {
+      "context": "primary"
+    },
+    "list_paging": {
+      "context": "primary"
+    },
+    "item_head": {
+      "context": "primary"
+    },
+    "item_thread": {
+      "context": "primary"
+    },
+    "user_profile": {
+      "context": "primary"
+    },
+    "info_page": {
+      "context": "primary"
+    },
+    "submit_form": {
+      "context": "primary"
+    },
+    "search_hits": {
+      "context": "search"
+    },
+    "search_meta": {
+      "context": "search"
+    },
+    "session": {
+      "context": "primary"
+    },
+    "front_stories": {
+      "context": "primary",
+      "cache": "public",
+      "launchFields": [
+        "id",
+        "title",
+        "domain",
+        "rank",
+        "submitter",
+        "age",
+        "score",
+        "comments"
+      ],
+      "launchWhen": "publicView"
+    }
+  },
+  "commands": {
+    "setHidden": {
+      "context": "primary",
+      "actionClass": "toggle",
+      "accountReader": "account",
+      "evidenceReader": "toggleEvidence"
+    },
+    "setFlagged": {
+      "context": "primary",
+      "actionClass": "toggle",
+      "accountReader": "account",
+      "evidenceReader": "toggleEvidence"
+    },
+    "prepareReply": {
+      "context": "primary",
+      "actionClass": "once",
+      "accountReader": "account",
+      "evidenceReader": "formEvidence"
+    },
+    "setVoted": {
+      "context": "primary",
+      "actionClass": "toggle",
+      "accountReader": "account",
+      "evidenceReader": "toggleEvidence"
+    },
+    "loadMore": {
+      "context": "primary",
+      "actionClass": "once",
+      "accountReader": "account"
+    },
+    "showRest": {
+      "context": "primary",
+      "actionClass": "once",
+      "accountReader": "account"
+    },
+    "showCommentForm": {
+      "context": "primary",
+      "actionClass": "once",
+      "accountReader": "account"
+    },
+    "showComment": {
+      "context": "primary",
+      "actionClass": "once",
+      "accountReader": "account"
+    },
+    "setField": {
+      "context": "primary",
+      "actionClass": "once",
+      "accountReader": "account"
+    },
+    "submit": {
+      "context": "primary",
+      "actionClass": "once",
+      "accountReader": "account"
+    },
+    "signOut": {
+      "context": "primary",
+      "actionClass": "once",
+      "accountReader": "account"
+    },
+    "preparePost": {
+      "context": "primary",
+      "actionClass": "once",
+      "accountReader": "account",
+      "evidenceReader": "formEvidence"
+    }
+  },
+  "services": [
+    "library"
+  ],
+  "classification": "memory"
+}

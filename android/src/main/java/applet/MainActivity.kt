@@ -1,0 +1,1012 @@
+package applet
+
+import android.os.Bundle
+import android.content.Intent
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.ScrollState
+import android.widget.FrameLayout
+import android.view.View
+import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.SystemBarStyle
+import androidx.activity.OnBackPressedCallback
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.graphics.toArgb
+import computer.nirvana.moksha.client.SessionSignal
+import computer.nirvana.moksha.contracts.Bounds
+import computer.nirvana.moksha.contracts.Query
+import computer.nirvana.moksha.runtime.DebugControls
+import computer.nirvana.moksha.runtime.DebugLayer
+import computer.nirvana.moksha.runtime.DebugRuns
+import computer.nirvana.moksha.runtime.DebugStage
+import computer.nirvana.moksha.client.ClientFailure
+import computer.nirvana.moksha.sdk.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collectLatest
+import org.json.JSONObject
+
+// Treat incoming links as public navigation only. Never pass through unknown paths or query parameters.
+internal fun publicDestination(intent: Intent): String? {
+    if (intent.action != Intent.ACTION_VIEW) return null
+    val value = intent.dataString ?: return null
+    if (value.length > 256) return null
+    val origin = "https://news.ycombinator.com"
+    if (!value.startsWith(origin)) return null
+    val path = value.removePrefix(origin)
+    return when {
+        path.matches(Regex("/item[?]id=[1-9][0-9]{0,19}(#[1-9][0-9]{0,19})?")) -> path.substringBefore('#')
+        path.matches(Regex("/user[?]id=[A-Za-z0-9_-]{1,64}")) -> path
+        else -> null
+    }
+}
+
+open class MainActivity : ComponentActivity() {
+    protected open val configurationHash: String get() = Bindings.CONFIG
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var session: Session? = null
+    private val drafts by lazy { androidx.lifecycle.ViewModelProvider(this)[DraftStore::class.java] }
+    internal val reader by lazy { Reader(drafts, packageName) }
+    private var started = false
+    private var foreground: Job? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val restored = savedInstanceState?.getBundle("reader")
+        if (restored != null) reader.restore(restored)
+        else publicDestination(intent)?.let { reader.startAt(it) }
+        val settings = Appearance(getSharedPreferences("appearance", MODE_PRIVATE))
+        val nightMode = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
+        val palette = settings.palette(nightMode == android.content.res.Configuration.UI_MODE_NIGHT_YES)
+        val background = palette.paper.toArgb()
+        val bars = if (palette.dark) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0)
+        enableEdgeToEdge(bars, bars)
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(background))
+        DebugControls.install(this)
+        val root = FrameLayout(this).apply { setBackgroundColor(background) }
+        setContentView(root)
+        val primary = FrameLayout(this)
+        val search = FrameLayout(this).apply { visibility = View.INVISIBLE }
+        root.addView(primary)
+        root.addView(search)
+        fun screen(searching: Boolean) = ComposeView(this).apply {
+            setContent { if (reader.searching == searching) ThemedNews(reader, settings) }
+        }
+        val view = screen(false)
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            private var closing = false
+            override fun handleOnBackPressed() {
+                if (closing || reader.back()) return
+                closing = true
+                scope.launch {
+                    val progress = launch {
+                        delay(250)
+                        android.widget.Toast.makeText(this@MainActivity, "Saving draft…", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                    val saved = try { drafts.flush() } finally { progress.cancel() }
+                    if (saved) finish()
+                    else if (!isDestroyed && !isFinishing) {
+                        android.app.AlertDialog.Builder(this@MainActivity)
+                            .setMessage("A draft has unsaved changes. Leaving now will lose them.")
+                            .setNegativeButton("Stay", null)
+                            .setOnDismissListener { closing = false }
+                            .setPositiveButton("Leave anyway") { _, _ -> finish() }
+                            .show()
+                    }
+                }
+            }
+        })
+        scope.launch {
+            try {
+                val opened = Session.open(this@MainActivity, configurationHash, Bindings.MODULE)
+                session = opened
+                drafts.bind(opened, scope)
+                opened.mount("primary", primary, view, background) {
+                    if (!reader.searching) reader.failure = "Couldn’t read the website"
+                }
+                reader.surface = { searching ->
+                    if (searching && search.childCount == 0) {
+                        opened.mount("search", search, screen(true), background) {
+                            if (reader.searching) reader.failure = "Couldn’t read search results"
+                        }
+                    }
+                    // Keep the covered primary browser eligible for account checks.
+                    // The opaque search layer is above it and owns accessibility focus.
+                    primary.importantForAccessibility = if (searching) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                        else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                    search.visibility = if (searching) View.VISIBLE else View.INVISIBLE
+                }
+                resumeReader()
+                opened.failure.collect { error ->
+                    if (error != null && !isDestroyed) {
+                        reader.detach()
+                        foreground?.cancel()
+                        root.post {
+                            if (!isDestroyed && session === opened) {
+                                root.removeAllViews()
+                                root.addView(ComposeView(this@MainActivity).apply {
+                                    setContent {
+                                        Recovery(error.code.name) { recreate() }
+                                    }
+                                })
+                            }
+                        }
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (!isDestroyed) {
+                    root.removeAllViews()
+                    root.addView(ComposeView(this@MainActivity).apply {
+                        setContent { Recovery("Startup failed") { recreate() } }
+                    })
+                }
+            }
+        }
+    }
+
+    private var incoming: Job? = null
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val destination = publicDestination(intent) ?: return
+        incoming?.cancel()
+        incoming = scope.launch {
+            val source = reader.path
+            if (reader.canFollowLink() && drafts.flush() && reader.path == source && reader.canFollowLink()) {
+                if (source != destination) reader.followLink(destination)
+            } else if (!isFinishing && !isDestroyed) {
+                android.widget.Toast.makeText(this@MainActivity, "Finish the current edit or action before opening this link.",
+                    android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun resumeReader() {
+        val client = session ?: return
+        if (!started || foreground != null) return
+        foreground = scope.launch {
+            reader.attach(client, this)
+            awaitCancellation()
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBundle("reader", reader.snapshot())
+        super.onSaveInstanceState(outState)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        started = true
+        resumeReader()
+    }
+
+    override fun onStop() {
+        started = false
+        foreground?.cancel()
+        foreground = null
+        reader.detach()
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        drafts.unbind()
+        scope.cancel()
+        reader.close()
+        session?.close()
+        super.onDestroy()
+    }
+}
+
+data class Feed(val label: String, val title: String, val path: String)
+val feeds = listOf(
+    Feed("Top", "Top stories", "/"), Feed("New", "New stories", "/newest"),
+    Feed("Best", "Best stories", "/best"), Feed("Ask", "Ask HN", "/ask"),
+    Feed("Show", "Show HN", "/show"), Feed("Jobs", "Jobs", "/jobs"),
+    Feed("Past", "Past stories", "/front"), Feed("Comments", "Comments", "/newcomments")
+)
+
+fun JSONObject.text(name: String): String = if (isNull(name)) "" else optString(name)
+
+class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwner: String? = null) {
+    private fun recordFailure(error: Exception) {
+        val code = (error as? ClientFailure)?.code ?: return
+        DebugRuns.current(debugOwner ?: return)?.event(DebugLayer.UI, DebugStage.ERROR, code = code)
+    }
+
+    fun draft(address: String): Draft = drafts.editor(address)
+
+    private lateinit var session: Session
+    private var active: CoroutineScope? = null
+    private var watch: Job? = null
+    private data class Destination(val path: String, val readerOffset: Int)
+    private val history = mutableStateListOf<Destination>()
+    var path by mutableStateOf("/")
+        private set
+    var surface: suspend (Boolean) -> Unit = {}
+    val searching get() = path == "@search"
+    var search by mutableStateOf(Search())
+    var results by mutableStateOf<JSONObject?>(null)
+    var account by mutableStateOf("")
+        private set
+    var signedOut by mutableStateOf(false)
+        private set
+    val actions = Actions(this)
+    fun foreground() = active
+    private var guard: java.io.Closeable? = null
+    private var epoch = ""
+    private var generation by mutableLongStateOf(0L)
+    private fun revoke() {
+        generation++
+        account = ""
+        actions.invalidate()
+        form = null
+        if (route in listOf("/hidden", "/upvoted")) {
+            rows = null
+            more = ""
+            storyMenu = null
+        }
+    }
+    val library = Library()
+    var storyMenu by mutableStateOf<JSONObject?>(null)
+    var editing by mutableStateOf<JSONObject?>(null)
+    fun save(story: JSONObject) {
+        storyMenu = null
+        editing = story
+        open("@save")
+    }
+    var home = "/"
+    private data class Visit(val page: Int, val position: LazyListState)
+    private val pages = mutableListOf<Visit>()
+    private var searchPosition by mutableStateOf(LazyListState())
+
+    var previousResults by mutableStateOf<List<String>>(emptyList())
+        private set
+
+    fun searchFor(next: Search, push: Boolean = false) {
+        if (!searching || next == search) return
+        if (push) {
+            if (pages.size == 24) pages.removeAt(0)
+            pages.add(Visit(search.page, searchPosition))
+        } else {
+            pages.clear()
+        }
+        storyMenu = null
+        previousResults = rows?.take(60)?.mapNotNull { row ->
+            row.text("title").ifBlank {
+                row.optJSONArray("parts")?.optJSONObject(0)?.text("text").orEmpty()
+            }.take(240).takeIf { it.isNotBlank() }
+        } ?: previousResults
+        results = null
+        searchPosition = LazyListState()
+        search = next
+        read(true)
+    }
+
+    val personalScroll = ScrollState(0)
+    var focusSearch by mutableIntStateOf(0)
+        private set
+
+    fun tab(destination: String) {
+        if (destination == path && !pushed) {
+            when (destination) {
+                "@search" -> focusSearch++
+                "@me" -> active?.launch { personalScroll.animateScrollTo(0) }
+                else -> active?.launch { scroll.animateScrollToItem(0) }
+            }
+            return
+        }
+        history.clear()
+        pages.clear()
+        open(destination, false)
+    }
+
+    val route get() = path.substringBefore('?')
+    var detail by mutableStateOf<JSONObject?>(null)
+    private val profiles = linkedMapOf<String, JSONObject>()
+    var profile by mutableStateOf<JSONObject?>(null)
+    var reading by mutableStateOf(false)
+        private set
+    var articleScroll by mutableStateOf(ScrollState(0))
+        private set
+    private val readerOffset get() = if (reading && route == "/item") articleScroll.value else -1
+    fun openArticle() = resumeArticle(0)
+    fun closeArticle() = resumeArticle(-1)
+
+    private fun resumeArticle(offset: Int) {
+        reading = offset >= 0 && route == "/item"
+        articleScroll = ScrollState(offset.coerceAtLeast(0))
+    }
+    var parts by mutableIntStateOf(1)
+    var partsLoaded by mutableIntStateOf(0)
+    val collapsed = mutableStateMapOf<String, Boolean>()
+    private val positions = linkedMapOf<String, LazyListState>()
+    val scroll get() = if (searching) searchPosition else positions.getOrPut(path) {
+        if (positions.size >= 24) positions.remove(positions.keys.first())
+        LazyListState()
+    }
+    var options by mutableStateOf(false)
+    var previewAge by mutableStateOf<Long?>(null)
+        private set
+    var openingStory by mutableStateOf<JSONObject?>(null)
+        private set
+    // Only the seven public story feeds can enter this short-lived preview.
+    // Never retain a personalized order, action flags, forms or private routes.
+    private data class Preview(val saved: Long, val stories: List<JSONObject>)
+    private val recent = mutableMapOf<String, Preview>()
+
+    private fun rememberPublicFeed() {
+        val source = rows ?: return
+        if (previewAge != null || chosen?.path != path || route == "/newcomments") return
+        if (source.isEmpty() || source.any { !it.optBoolean("publicView") }) {
+            recent.remove(path)
+            return
+        }
+        val fields = listOf("id", "title", "domain", "rank", "submitter", "age", "score", "comments")
+        recent[path] = Preview(android.os.SystemClock.elapsedRealtime(), source.take(60).map { row ->
+            JSONObject().apply { for (field in fields) put(field, row.text(field)) }
+        })
+    }
+
+    private fun restorePublicFeed() {
+        val saved = recent[path] ?: return
+        val age = android.os.SystemClock.elapsedRealtime() - saved.saved
+        if (age !in 0L..300_000L || account.isNotEmpty()) {
+            recent.remove(path)
+            return
+        }
+        currentRows = saved.stories
+        previewAge = age
+    }
+
+    private var currentRows by mutableStateOf<List<JSONObject>?>(null)
+    var rows: List<JSONObject>?
+        get() = currentRows
+        set(value) {
+            currentRows = value
+            previewAge = null
+            refreshing = false
+        }
+    var more by mutableStateOf("")
+    private var noticeText by mutableStateOf("")
+    var notice: String
+        get() = noticeText
+        set(value) {
+            noticeText = value
+            offerReload = false
+        }
+    var offerReload by mutableStateOf(false)
+        private set
+    private var refreshRead = false
+    var accountUnavailable by mutableStateOf(false)
+        private set
+    private var problem by mutableStateOf("")
+    var failure: String
+        get() = problem
+        set(value) {
+            problem = if (refreshRead && value.isNotEmpty()) "Couldn’t refresh. $value" else value
+            if (value.isNotEmpty()) refreshing = false
+        }
+    val chosen get() = feeds.firstOrNull { it.path == path.substringBefore('?') }
+    val pushed get() = history.isNotEmpty()
+
+    // Android may persist this bundle. Never include account names from private
+    // lists, proof, form contents, drafts, page snapshots or pending operations.
+    private var reloadAfterRestore = false
+    private fun restorable(key: String) = when (key.substringBefore('?')) {
+        "/hidden", "/upvoted" -> "@me"
+        "/submit" -> "@post"
+        "@save" -> "@saved"
+        else -> key
+    }
+
+    fun snapshot() = Bundle().apply {
+        putString("path", restorable(path))
+        putString("home", home)
+        putStringArrayList("history", ArrayList(history.map { restorable(it.path) }))
+        putIntArray("articles", history.map { it.readerOffset }.toIntArray())
+        putInt("readerOffset", readerOffset)
+        // All visits share one query. Persist only page and anchor per visit.
+        val visits = pages + Visit(search.page, searchPosition)
+        putIntArray("visits", visits.flatMap {
+            listOf(it.page, it.position.firstVisibleItemIndex, it.position.firstVisibleItemScrollOffset)
+        }.toIntArray())
+        putBundle("search", search.snapshot())
+        putInt("parts", parts)
+        for ((key, position) in positions) if (key == restorable(key)) {
+            putIntArray("scroll:$key", intArrayOf(position.firstVisibleItemIndex, position.firstVisibleItemScrollOffset))
+        }
+    }
+
+    internal fun canFollowLink() = !inWebsite && !actions.busy && actions.decision == null &&
+        actions.review == null && actions.prepared.isEmpty() && actions.failedReply.isEmpty() &&
+        path != "/submit" && !path.startsWith("@reply:")
+
+    internal fun followLink(destination: String) {
+        storyMenu = null
+        if (active == null) reloadAfterRestore = true
+        open(destination)
+    }
+
+    internal fun startAt(destination: String) {
+        check(active == null && history.isEmpty())
+        path = destination
+        reloadAfterRestore = true
+    }
+
+    fun restore(state: Bundle) {
+        path = state.getString("path", "/")
+        home = state.getString("home", "/")
+        history.clear()
+        val offsets = state.getIntArray("articles")
+        state.getStringArrayList("history").orEmpty().forEachIndexed { index, route ->
+            history.add(Destination(route, offsets?.getOrNull(index) ?: -1))
+        }
+        resumeArticle(state.getInt("readerOffset", -1))
+        pages.clear()
+        state.getIntArray("visits")?.asList()?.chunked(3)?.forEach { (page, index, offset) ->
+            pages.add(Visit(page, LazyListState(index, offset)))
+        }
+        if (pages.isNotEmpty()) searchPosition = pages.removeAt(pages.lastIndex).position
+        search = state.getBundle("search")?.let { Search.restore(it) } ?: Search()
+        parts = state.getInt("parts", 1)
+        for (key in state.keySet().filter { it.startsWith("scroll:") }) {
+            val anchor = state.getIntArray(key) ?: continue
+            positions[key.removePrefix("scroll:")] = LazyListState(anchor[0], anchor[1])
+        }
+        reloadAfterRestore = path != "/"
+    }
+
+    fun attach(client: Session, scope: CoroutineScope) {
+        session = client
+        library.session = client
+        actions.client = client
+        // Keep listening while stopped. A renderer failure may cover the website
+        // after the foreground subscriptions have already been cancelled.
+        active = scope
+        if (guard == null) guard = client.onSignal { signal ->
+            if (signal is SessionSignal.Website && signal.context == "primary") {
+                inWebsite = signal.visible
+                if (signal.visible) {
+                    accountWatch?.cancel()
+                    revoke()
+                } else {
+                    active?.let { foreground ->
+                        if (searching) foreground.launch { surface(true) }
+                        observeAccount(foreground)
+                        if (path == "/submit" || route in listOf("/hidden", "/upvoted")) read(false)
+                    }
+                }
+            }
+            if (signal is SessionSignal.Account && signal.context == "primary") {
+                if (!signal.verified || account.isNotEmpty() && epoch.isNotEmpty() && signal.epoch != epoch) revoke()
+                epoch = signal.epoch
+            }
+        }
+        if (!inWebsite) observeAccount(scope)
+        read(reloadAfterRestore)
+        reloadAfterRestore = false
+        scope.launch {
+            snapshotFlow { rows != null }.first { it }
+            try {
+                library.load()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Saved and the editor offer explicit retries. Keep the feed readable.
+            }
+        }
+    }
+
+    private var accountWatch: Job? = null
+    private var inWebsite = false
+    var form by mutableStateOf<JSONObject?>(null)
+        private set
+
+    private fun observeAccount(scope: CoroutineScope) {
+        accountWatch?.cancel()
+        accountUnavailable = false
+        accountWatch = scope.launch {
+            val query = Query("primary", "session", emptyMap(), "memory", emptyList(), "memory")
+            try {
+                session.observe(query, Bounds(0, 1)) { JSONObject(it) }.use { subscription ->
+                    subscription.states.collect { state ->
+                        signedOut = false
+                        // A failed watch will never produce another account. Close it
+                        // so the next explicit refresh can acquire a new subscription.
+                        if (state is FeedState.Failed) throw state.failure
+                        if (state is FeedState.Rows) {
+                            val value = state.items.singleOrNull()?.value?.opt("value")
+                            signedOut = value == false
+                            val name = (value as? JSONObject)?.text("name").orEmpty()
+                            if (account.isNotEmpty() && account != name) revoke()
+                            if (!validUser(name)) {
+                                revoke()
+                                if (signedOut) actions.signedOutObserved()
+                                return@collect
+                            }
+                            // Switching users revokes the previous proof during verification.
+                            // Discard that answer and challenge again only for the same publication.
+                            repeat(2) {
+                                val stamp = generation
+                                val verified = session.verifyAccount("primary")
+                                currentCoroutineContext().ensureActive()
+                                if (subscription.states.value !== state) return@collect
+                                if (stamp == generation) {
+                                    if (!verified) revoke()
+                                    else if (account != name) {
+                                        recent.clear()
+                                        if (previewAge != null) rows = null
+                                        account = name
+                                        actions.recover()
+                                    }
+                                    return@collect
+                                }
+                            }
+                            revoke()
+                        } else revoke()
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (error: Exception) {
+                currentCoroutineContext().ensureActive()
+                recordFailure(error)
+                revoke()
+                accountUnavailable = true
+            }
+        }
+    }
+
+    fun retryAccount() {
+        val scope = active ?: return
+        if (!inWebsite && accountUnavailable) observeAccount(scope)
+    }
+
+    fun close() {
+        guard?.close()
+        guard = null
+        detach()
+    }
+
+    fun detach() {
+        rememberPublicFeed()
+        accountWatch?.cancel()
+        accountWatch = null
+        active = null
+        previousResults = emptyList()
+        revoke()
+        signedOut = false
+        rows = null
+        more = ""
+    }
+
+    fun back(): Boolean {
+        if (actions.decision != null) actions.decision = null
+        else if (storyMenu != null) storyMenu = null
+        else if (options) options = false
+        else if (reading) closeArticle()
+        else if (searching && pages.isNotEmpty()) {
+            val previous = pages.removeAt(pages.lastIndex)
+            searchPosition = previous.position
+            search = search.copy(page = previous.page)
+            read(true)
+        } else if (pushed) {
+            val previous = history.removeAt(history.lastIndex)
+            open(previous.path, false)
+            resumeArticle(previous.readerOffset)
+        } else if (path != home) tab(home)
+        else return false
+        return true
+    }
+
+    fun open(next: String, push: Boolean = true) {
+        if (next != path) {
+            previousResults = emptyList()
+            rememberPublicFeed()
+        }
+        if (push) {
+            if (history.size == 48) history.removeAt(0)
+            history.add(Destination(path, readerOffset))
+        }
+        closeArticle()
+        if (next != path) {
+            form = null
+            collapsed.clear()
+            parts = 1
+        }
+        profile?.let { profiles[it.text("name")] = it }
+        if (profiles.size > 48) profiles.remove(profiles.keys.first())
+        profile = if (next.substringBefore('?') in listOf("/submitted", "/threads", "/favorites"))
+            profiles[next.substringAfter("id=", "").substringBefore('&')] else null
+        if (!push && history.isEmpty() && feeds.any { it.path == next }) home = next
+        val leftInfo = route in listOf("/newsfaq.html", "/newsguidelines.html", "/formatdoc")
+        path = next
+        options = false
+        read(true, leftInfo = leftInfo)
+    }
+
+    fun fullComment(id: String) {
+        if (!id.matches(Regex("[1-9][0-9]{0,19}"))) return
+        revealOnSite("showComment", JSONObject().put("id", id), "/item?id=$id")
+    }
+
+    fun showCommentForm() {
+        if (path.startsWith("@reply:")) revealOnSite("showCommentForm", JSONObject(), null)
+    }
+
+    fun showRest(after: String) {
+        revealOnSite("showRest", JSONObject().put("after", after.ifEmpty { null }), null)
+    }
+
+    private fun revealOnSite(command: String, args: JSONObject, fallback: String?) {
+        val stamp = generation
+        val source = path
+        if (account.isEmpty() || searching || actions.busy || actions.review != null) {
+            site(fallback)
+            return
+        }
+        active?.launch {
+            val scrolled = try {
+                if (!session.verifyAccount("primary") || stamp != generation || source != path) return@launch
+                val operation = computer.nirvana.moksha.runtime.Submission("primary", command, "scroll",
+                    java.util.UUID.randomUUID().toString(), java.util.UUID.randomUUID().toString(), "0")
+                val result = session.perform(operation, args, Json).await()
+                if (result.status == "confirmed") session.markReviewed(operation)
+                result.status == "confirmed"
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) { false }
+            if (stamp == generation && path == source) site(if (scrolled) null else fallback)
+        }
+    }
+
+    fun site(target: String? = null) {
+        val source = path
+        active?.launch {
+            var loaded = false
+            fun unavailable() {
+                if (path != source) return
+                notice = "Website unavailable"
+                offerReload = loaded
+            }
+            try {
+                val context = if (searching && target == null) "search" else "primary"
+                if (target != null && !session.loadPath("primary", target)) {
+                    unavailable()
+                    return@launch
+                }
+                loaded = target != null
+                val fromSearch = searching && context == "primary"
+                if (fromSearch) surface(false)
+                try {
+                    if (!session.showWebsite(context)) unavailable()
+                } finally {
+                    if (fromSearch && !inWebsite && searching) surface(true)
+                }
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (error: Exception) { recordFailure(error); unavailable() }
+        }
+    }
+
+    private suspend fun observe(name: String, key: String, limit: Int, update: (List<JSONObject>) -> Unit) {
+        val context = if (name.startsWith("search_")) "search" else "primary"
+        val policy = if (name == "front_stories") "public" else "memory"
+        val query = Query(context, name, mapOf("feedKey" to key), policy, emptyList(), policy)
+        session.observe(query, Bounds(0, limit)) { JSONObject(it) }.use { sub ->
+            sub.states.collect { state ->
+                when (state) {
+                    is FeedState.Rows -> {
+                        currentCoroutineContext().ensureActive()
+                        val current = when {
+                            context == "search" -> searching && key == search.key
+                            name == "item_head" && path.startsWith("@reply:") ->
+                                key == "/item?id=" + path.substringAfter(':')
+                            else -> key.substringBefore('#') == path
+                        }
+                        if (current) {
+                            if (state.cached && (rows != null || account.isNotEmpty())) return@collect
+                            update(state.items.map { it.value })
+                            if (state.cached) previewAge = state.ageMs
+                        }
+                    }
+                    is FeedState.Failed -> {
+                        if (name == "front_stories" && previewAge != null) {
+                            rows = null
+                            restorePublicFeed()
+                        }
+                        if (name == "item_head" && path.startsWith("@reply:")) detail = null
+                        else failure = "Couldn’t read this page"
+                    }
+                    else -> Unit
+                }
+            }
+        }
+    }
+
+    var refreshing by mutableStateOf(false)
+        private set
+
+    fun refresh() {
+        retryAccount()
+        if (refreshing) return
+        options = false
+        read(true, retain = route !in listOf("/hidden", "/upvoted") && rows != null)
+    }
+
+    private fun read(load: Boolean, retain: Boolean = false, leftInfo: Boolean = false) {
+        watch?.cancel()
+        val key = path
+        openingStory = null
+        notice = ""
+        refreshRead = retain
+        refreshing = retain
+        if (!retain) {
+            // Keep the Reader offset, but reload account-dependent vote controls.
+            detail = null
+            rows = null
+            more = ""
+            restorePublicFeed()
+        }
+        failure = ""
+        watch = active?.launch {
+            try {
+                surface(searching && !inWebsite)
+                if (key.startsWith("@reply:") || key == "/submit") {
+                    val target = if (key == "/submit") key else "/item?id=" + key.substringAfter(':')
+                    if (load) {
+                        revoke()
+                        if (!session.loadPath("primary", target)) failure = "Couldn’t reach the form"
+                    }
+                    if (key.startsWith("@reply:") && failure.isEmpty()) {
+                        observe("item_head", target, 1) { records ->
+                            detail = records.firstOrNull()?.optJSONObject("value")
+                        }
+                    } else if (key == "/submit" && failure.isEmpty()) {
+                        observe("submit_form", key, 1) { records ->
+                            form = records.firstOrNull()?.optJSONObject("value")
+                        }
+                    }
+                    return@launch
+                }
+                if (key.startsWith("@") && !searching) {
+                    // Only replace documents known to lack a top bar. On resume the
+                    // mounted page can contain an unsaved form or a rejection.
+                    if (load && leftInfo && key in listOf("@me", "@post")) {
+                        if (inWebsite || path != key) return@launch
+                        // FAQ, guidelines and formatting help have no account bar.
+                        // Do not let a late signal from the previous page skip the live read.
+                        revoke()
+                        signedOut = false
+                        if (!session.loadPath("primary", "/")) {
+                            failure = "Couldn’t check the current account"
+                            return@launch
+                        }
+                    }
+                    if (load && key in listOf("@me", "@post") && account.isEmpty() && !signedOut) {
+                        // Restart the fallback on re-entry if navigating away cancelled it.
+                        // A quiet page may never send a second update after a failed proof.
+                        // Replace only the account subscription, never reload a form or retry a write.
+                        delay(2500)
+                        if (path == key && !inWebsite && account.isEmpty() && !signedOut) {
+                            active?.let { observeAccount(it) }
+                        }
+                    }
+                    return@launch
+                }
+                if (searching) {
+                    val request = search
+                    results = null
+                    if (!session.loadPath("search", request.path)) {
+                        failure = "Couldn’t open search"
+                        return@launch
+                    }
+                    // Restore against the final list shape, including the total and page controls.
+                    var pendingHits: List<JSONObject>? = null
+                    var metaReady = false
+                    fun publishResults() {
+                        val values = pendingHits ?: return
+                        if (!metaReady) return
+                        previousResults = emptyList()
+                        rows = values
+                        failure = ""
+                    }
+                    coroutineScope {
+                        launch {
+                            delay(15000)
+                            if (rows == null || refreshing) failure = "Search is taking longer than usual"
+                        }
+                        launch {
+                            observe("search_meta", request.key, 1) {
+                                results = it.firstOrNull()?.optJSONObject("value")
+                                metaReady = true
+                                publishResults()
+                            }
+                        }
+                        observe("search_hits", request.key, 60) { hits ->
+                            pendingHits = hits.mapNotNull { it.optJSONObject("story") ?: it.optJSONObject("comment") }
+                            publishResults()
+                        }
+                    }
+                    return@launch
+                }
+                val restricted = route in listOf("/hidden", "/upvoted")
+                if (restricted && load) revoke()
+                if (load && !session.loadPath("primary", key)) {
+                    failure = "This page can’t be opened"
+                    return@launch
+                }
+                coroutineScope {
+                    launch {
+                        delay(15000)
+                        if (rows == null || refreshing || previewAge != null) failure = "Hacker News is taking longer than usual"
+                    }
+                    when (route) {
+                        "/item" -> {
+                            discussion(key)
+                            return@coroutineScope
+                        }
+                        "/user" -> {
+                            observe("user_profile", key, 1) { values ->
+                                val user = values.firstOrNull()?.optJSONObject("value")
+                                val name = user?.text("name")
+                                if (name != null && name == key.substringAfter("id=") && validUser(name)) {
+                                    profile = user
+                                    open("/submitted?id=" + name, false)
+                                } else rows = emptyList()
+                            }
+                            return@coroutineScope
+                        }
+                        "/newsguidelines.html", "/newsfaq.html", "/formatdoc", "/lists", "/leaders" -> {
+                            observe("info_page", key, 1) {
+                                detail = it.firstOrNull()?.optJSONObject("value")
+                                rows = emptyList()
+                            }
+                            return@coroutineScope
+                        }
+                    }
+                    if (restricted) {
+                        val owner = android.net.Uri.parse(key).getQueryParameter("id")
+                        if (owner == null || !validUser(owner)) {
+                            failure = "Invalid account"
+                            return@coroutineScope
+                        }
+                        snapshotFlow { account to generation }.collectLatest { (name, stamp) ->
+                            rows = null
+                            more = ""
+                            if (name == owner) coroutineScope {
+                                fun current() = account == owner && generation == stamp && key == path && !inWebsite
+                                launch {
+                                    observe("list_paging", key, 1) { values ->
+                                        val link = values.firstOrNull()?.optJSONObject("value")?.optJSONObject("more")?.text("url")
+                                        if (current()) more = nextPage(key, link)
+                                    }
+                                }
+                                observe("list_stories", key, 60) {
+                                    if (current()) {
+                                        rows = it
+                                        failure = ""
+                                    }
+                                }
+                            } else if (name.isNotBlank()) failure = "This list belongs to another account."
+                        }
+                        return@coroutineScope
+                    }
+                    launch {
+                        observe("list_paging", key, 1) { values ->
+                            val link = values.firstOrNull()?.optJSONObject("value")?.optJSONObject("more")?.text("url")
+                            more = nextPage(key, link)
+                        }
+                    }
+                    val feed = when {
+                        route in listOf("/newcomments", "/threads") -> "list_comments"
+                        feeds.any { it.path == key } -> "front_stories"
+                        else -> "list_stories"
+                    }
+                    observe(feed, key, 60) { rows = it; failure = "" }
+                }
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (error: Exception) { recordFailure(error); failure = "Couldn’t open this feed" }
+        }
+    }
+
+    fun user(name: String) {
+        if (validUser(name)) open("/user?id=" + name)
+    }
+
+    private fun validUser(name: String) = name.matches(Regex("[A-Za-z0-9_-]{1,64}"))
+
+    fun nextRoot() {
+        val comments = visibleThread(rows ?: return, collapsed)
+        val roots = comments.indices.filter { comments[it].optInt("depth") == 0 }
+        if (roots.isEmpty()) return
+        val offset = (if (detail == null) 0 else 1) + (if (failure.isEmpty()) 0 else 1)
+        val current = scroll.firstVisibleItemIndex - offset
+        val next = if (scroll.canScrollForward) roots.firstOrNull { it > current } else null
+        scroll.requestScrollToItem((next ?: roots.first()) + offset)
+    }
+
+    fun revealComment(id: String): Boolean {
+        if (route != "/item" || id.isBlank()) return false
+        val comments = rows ?: return false
+        val target = comments.indexOfFirst { it.text("id") == id }
+        if (target == -1) return false
+        closeArticle()
+        var depth = comments[target].optInt("depth")
+        collapsed.remove(id)
+        for (index in target - 1 downTo 0) {
+            if (depth == 0) break
+            val row = comments[index]
+            if (row.optInt("depth") < depth) {
+                depth = row.optInt("depth")
+                collapsed.remove(row.text("id"))
+            }
+        }
+        val index = visibleThread(comments, collapsed).indexOfFirst { it.text("id") == id }
+        if (index < 0) return false
+        val offset = (if (detail == null) 0 else 1) + (if (failure.isEmpty()) 0 else 1)
+        scroll.requestScrollToItem(index + offset)
+        return true
+    }
+
+    fun item(id: String) {
+        if (!id.matches(Regex("[1-9][0-9]{0,19}"))) return
+        val story = rows?.firstOrNull { it.text("id") == id && it.text("title").isNotBlank() }
+        open("/item?id=" + id)
+        if (detail == null && story != null) openingStory = JSONObject().put("title", story.text("title"))
+            .put("domain", story.text("domain"))
+    }
+
+    private suspend fun discussion(key: String) = coroutineScope {
+        partsLoaded = 0
+        val restoredParts = parts.coerceIn(1, 12)
+        val loaded = mutableMapOf<Int, List<JSONObject>>()
+        var requested = 0
+        fun publishLoaded() {
+            val head = detail ?: return
+            val expected = minOf(restoredParts, head.optInt("parts", 1).coerceAtLeast(1))
+            if ((0 until expected).any { it !in loaded }) return
+            val contiguous = (0 until requested).takeWhile { it in loaded }
+            partsLoaded = contiguous.size
+            more = if (contiguous.size >= head.optInt("parts", 1)) nextPage(key, head.optJSONObject("more")?.text("url")) else ""
+            rows = contiguous.flatMap { loaded.getValue(it) }.distinctBy { it.text("id") }
+            failure = ""
+        }
+        launch {
+            observe("item_head", key, 1) { values ->
+                openingStory = null
+                detail = values.firstOrNull()?.optJSONObject("value")
+                more = ""
+                publishLoaded()
+            }
+        }
+        snapshotFlow { parts }.collect { count ->
+            while (requested < count.coerceAtMost(12)) {
+                val index = requested++
+                launch {
+                    delay(15000)
+                    if (index !in loaded && index < (detail?.optInt("parts") ?: 0))
+                        failure = "Comments are taking longer than usual"
+                }
+                launch {
+                    observe("item_thread", if (index == 0) key else "$key#$index", 200) { comments ->
+                        loaded[index] = comments
+                        publishLoaded()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun nextPage(key: String, url: String?): String {
+        val page = runCatching { java.net.URI(url ?: return "") }.getOrNull() ?: return ""
+        if (page.scheme != "https" || page.rawAuthority != "news.ycombinator.com" ||
+            page.rawPath !in setOf(key.substringBefore('?'), "/news".takeIf { key == "/" })) return ""
+        val query = page.rawQuery ?: return ""
+        if (query.split('&').any { it.substringBefore('=') !in setOf("p", "next", "n", "day", "id", "site") }) return ""
+        return page.rawPath + "?" + query
+    }
+}
