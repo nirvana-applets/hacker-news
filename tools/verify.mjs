@@ -14,7 +14,7 @@ if (!home || !sdk || !serial || !/^emulator-\d+$/.test(serial) || values.device 
     values.application !== 'computer.nirvana.moksha.dev' || values.suite !== 'hn') {
   throw Error('Use the assigned emulator, Dev application, hn suite and local SDK paths.');
 }
-const { runtimeMatrix } = await import(pathToFileURL(resolve(home, 'packages/cli/tools/applet/runtime-matrix.mjs')));
+const { runtimeMatrix } = await import(pathToFileURL(resolve(home, 'cli/tools/applet/runtime-matrix.mjs')));
 const modes = runtimeMatrix({ supported: ['embedded', 'shared'],
   purpose: values.release ? 'release' : 'development', runtime: values.runtime });
 if (values.release && !/^[0-9a-f]{64}$/.test(process.env.MOKSHA_RUNTIME_RELEASE_SHA256 ?? ''))
@@ -37,7 +37,7 @@ function inspect(flavor, id, buildType, artifact) {
   const folder = resolve('android/build/outputs/apk', flavor, buildType);
   const metadata = JSON.parse(readFileSync(resolve(folder, 'output-metadata.json')));
   if (metadata.applicationId !== id + ({ developer: '.dev', fixture: '.fixture.dev', release: '' })[buildType] || metadata.elements.length !== 1 ||
-      metadata.elements[0].versionName !== '0.7.0') throw Error('Unexpected applet identity or version');
+      metadata.elements[0].versionCode !== 1 || metadata.elements[0].versionName !== '0.7.0') throw Error('Unexpected applet identity or version');
   const apk = resolve(folder, metadata.elements[0].outputFile);
   const asset = name => execFileSync('unzip', ['-p', apk, 'assets/moksha-services/' + name], { maxBuffer: 32 * 1024 * 1024 });
   if (hash(asset('library.wasm')) !== checked || asset('library.wasm.sha256').toString() !== checked)
@@ -57,7 +57,7 @@ for (const mode of modes) {
   inspect(flavor, id, 'developer');
   requireEmpty(fixture, fixture + '.test', ...(shared ? [service] : []));
   if (shared) {
-    const runtimeApk = resolve(home, 'android/runtime-service/build/outputs/apk/developer/runtime-service-developer.apk');
+    const runtimeApk = resolve(home, 'apps/runtime/build/outputs/apk/developer/runtime-service-developer.apk');
     const actual = execFileSync(resolve(sdk, 'cmdline-tools/latest/bin/apkanalyzer'),
       ['manifest', 'application-id', runtimeApk], { encoding: 'utf8' }).trim();
     if (actual !== service || !adb('install', '--no-incremental', '-R', runtimeApk).endsWith('Success'))
@@ -94,7 +94,7 @@ for (const mode of modes) {
 }
 if (values.release) {
   run('npm', ['run', 'prebuild']);
-  const output = execFileSync(process.execPath, [resolve(home, 'packages/cli/bin/moksha.mjs'),
+  const output = execFileSync(process.execPath, [resolve(home, 'cli/bin/moksha.mjs'),
     'applet', 'build', 'android', '--release', '--json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
   const { artifacts } = JSON.parse(output).result;
   if (artifacts.length !== modes.length) throw Error('Wrong release artifact count');
