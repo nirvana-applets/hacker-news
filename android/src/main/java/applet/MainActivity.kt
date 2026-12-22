@@ -11,6 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
 import androidx.activity.OnBackPressedCallback
 import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.AndroidUiDispatcher
@@ -79,7 +80,7 @@ open class MainActivity : ComponentActivity() {
         }
         val view = screen(false)
         var results: View? = null
-        reader.turn = { move -> root.turn(move, results?.takeIf { reader.searching } ?: view) }
+        reader.turn = { move -> root.turn(move, results?.takeIf { reader.searching && !reader.lent } ?: view) }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             private var closing = false
             override fun handleOnBackPressed() {
@@ -111,17 +112,20 @@ open class MainActivity : ComponentActivity() {
                 opened.mount("primary", primary, view, background) {
                     if (!reader.searching) reader.failure = "Couldn’t read the website"
                 }
+                reader.raise = { searching ->
+                    // Keep the covered primary browser eligible for account checks.
+                    // The opaque search layer is above it and owns accessibility focus.
+                    primary.importantForAccessibility = if (searching) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                        else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                    search.visibility = if (searching) View.VISIBLE else View.INVISIBLE
+                }
                 reader.surface = { searching ->
                     if (searching && search.childCount == 0) {
                         opened.mount("search", search, screen(true).also { results = it }, background) {
                             if (reader.searching) reader.failure = "Couldn’t read search results"
                         }
                     }
-                    // Keep the covered primary browser eligible for account checks.
-                    // The opaque search layer is above it and owns accessibility focus.
-                    primary.importantForAccessibility = if (searching) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-                        else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
-                    search.visibility = if (searching) View.VISIBLE else View.INVISIBLE
+                    reader.raise(searching)
                 }
                 resumeReader()
                 opened.failure.collect { error ->
@@ -306,6 +310,8 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
     var path by mutableStateOf("/")
         private set
     var surface: suspend (Boolean) -> Unit = {}
+    /** Puts search, or the main layer, in front at once. */
+    var raise: (Boolean) -> Unit = {}
     val searching get() = path == "@search"
     var search by mutableStateOf(Search())
     var results by mutableStateOf<JSONObject?>(null)
@@ -580,17 +586,15 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
             }
             if (signal is SessionSignal.Website && signal.context == "primary") {
                 inWebsite = signal.visible
-                lent = signal.visible && searching
                 if (signal.visible) {
-                    // Search covers the main website until that website is ready to be seen.
-                    if (searching) active?.launch(start = CoroutineStart.UNDISPATCHED) { surface(false) }
+                    if (searching) active?.launch(start = CoroutineStart.UNDISPATCHED) { lend(true) }
                     // The account can change on the website.
                     forgetKept()
                     accountWatch?.cancel()
                     revoke()
                 } else {
                     active?.let { foreground ->
-                        if (searching) foreground.launch { surface(true) }
+                        if (searching) foreground.launch { lend(false) }
                         observeAccount(foreground)
                         val elsewhere = strayed
                         strayed = false
@@ -624,9 +628,22 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
     private var pendingAccountRecovery = false
     private var verifyingAccount = false
     private var inWebsite = false
-    /** Search shows on the main website's sheet while that website is in front. */
+    /**
+     * The main website's layer draws search from the moment a page there starts to open, so that its
+     * progress, its failure and its cancel control are in view. The next search takes it back.
+     */
     var lent by mutableStateOf(false)
         private set
+
+    private suspend fun lend(on: Boolean) {
+        if (lent != on) {
+            lent = on
+            Snapshot.sendApplyNotifications()
+            // Both layers draw their new content in this frame, so search never blinks.
+            withContext(AndroidUiDispatcher.Main) { withFrameNanos { raise(searching && !lent) } }
+        }
+        surface(searching && !lent)
+    }
     private var strayed = false
     /** The context whose website covers the applet's screens. */
     private var website: String? = null
@@ -826,8 +843,10 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
         val source = path
         active?.launch {
             // The browser itself explains a page that cannot be reached.
-            try { session.openLink(if (searching) "search" else "primary", url, sheet(title, detail)) }
-            catch (cancelled: CancellationException) { throw cancelled }
+            try {
+                if (searching) lend(false)
+                session.openLink(if (searching) "search" else "primary", url, sheet(title, detail))
+            } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) {
                 recordFailure(error)
                 if (path == source) notice = "Couldn’t open this link"
@@ -866,8 +885,11 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
                     return@launch
                 }
                 loaded = target != null
+                if (searching) lend(context == "primary")
                 // False means the person cancelled it, or the browser already explains the failure.
-                strayed = session.showWebsite(context, target?.let(::signIn) ?: sheet("", "")) && target != null
+                // A retry there can still bring the page up later, so the screen counts as left already.
+                strayed = target != null
+                session.showWebsite(context, target?.let(::signIn) ?: sheet("", ""))
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) { recordFailure(error); unavailable() }
         }
@@ -938,7 +960,7 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
         failure = ""
         watch = active?.launch {
             try {
-                surface(searching && !inWebsite)
+                if (inWebsite) surface(searching && !lent) else lend(false)
                 if (key.startsWith("@reply:") || key == "/submit") {
                     val target = if (key == "/submit") key else "/item?id=" + key.substringAfter(':')
                     if (load) {
