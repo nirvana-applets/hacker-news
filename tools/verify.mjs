@@ -61,7 +61,7 @@ for (const mode of modes) {
     const actual = execFileSync(resolve(sdk, 'cmdline-tools/latest/bin/apkanalyzer'),
       ['manifest', 'application-id', runtimeApk], { encoding: 'utf8' }).trim();
     if (actual !== service || !adb('install', '--no-incremental', '-R', runtimeApk).endsWith('Success'))
-      throw Error('Could not install the disposable Moksha Dev');
+      throw Error('Could not install the disposable Moksha (Dev)');
   }
   let failure;
   try {
@@ -82,7 +82,7 @@ for (const mode of modes) {
   } finally {
     if (shared) {
       try {
-        if (!adb('uninstall', service).endsWith('Success')) throw Error('Moksha Dev cleanup failed');
+        if (!adb('uninstall', service).endsWith('Success')) throw Error('Moksha (Dev) cleanup failed');
       } catch (error) {
         if (failure) throw new AggregateError([failure, error], 'Fixture and cleanup both failed');
         throw error;

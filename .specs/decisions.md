@@ -335,3 +335,7 @@ Load comment bodies around the measured viewport while keeping the ordered comme
 ## decision-0056 · Back leaves the website first
 
 2026-12-22, phone finding. While the website is showing, Back returns to the applet, as Return to applet does. Before, Back changed the applet's route behind the visible website, which loaded the front page in it. Pages opened inside the website are not walked one by one.
+
+## decision-0057 · Mark developer builds, and let people hide the badge
+
+2026-12-22, user request. Developer builds are named Hacker News (Dev). Release builds stay Hacker News. The Lite badge sits in the bottom right corner of the icon. It is a white wheel on maroon in release builds and a maroon wheel on white in developer builds, which follows the two Moksha icons. Moksha can hide the badge. Lite declares one launcher alias with the badge and one without it, and the SDK enables one of them. A launcher may remove the home screen shortcut when the alias changes. Extends decision-0055.
