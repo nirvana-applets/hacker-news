@@ -13,10 +13,10 @@
     "verify:android": "node tools/verify.mjs"
   },
   "dependencies": {
-    "@nirvanacp/moksha": "0.9.0"
+    "@nirvanacp/moksha": "0.11.0"
   },
   "devDependencies": {
-    "@nirvanacp/cli": "0.9.0",
+    "@nirvanacp/cli": "0.11.0",
     "linkedom": "0.18.15",
     "typescript": "7.0.2"
   }

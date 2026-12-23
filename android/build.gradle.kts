@@ -57,10 +57,10 @@ androidComponents.beforeVariants { it.enable = it.buildType in setOf("developer"
 dependencies {
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.test.runner)
-    implementation("computer.nirvana.moksha:sdk-kotlin:0.9.0")
-    implementation("computer.nirvana.moksha:diagnostics:0.9.0")
-    add("standaloneRuntimeOnly", "computer.nirvana.moksha:provider-embedded:0.9.0")
-    add("liteRuntimeOnly", "computer.nirvana.moksha:provider-shared:0.9.0")
+    implementation("computer.nirvana.moksha:sdk-kotlin:0.11.0")
+    implementation("computer.nirvana.moksha:diagnostics:0.11.0")
+    add("standaloneRuntimeOnly", "computer.nirvana.moksha:provider-embedded:0.11.0")
+    add("liteRuntimeOnly", "computer.nirvana.moksha:provider-shared:0.11.0")
     implementation(libs.androidx.activity)
     implementation(libs.compose.foundation)
 }

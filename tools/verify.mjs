@@ -15,7 +15,7 @@ if (!sdk || !serial || !/^emulator-\d+$/.test(serial) || values.device !== seria
     values.application !== 'computer.nirvana.moksha.dev' || values.suite !== 'hn') {
   throw Error('Use the assigned emulator, Dev application, hn suite and Android SDK path.');
 }
-const { runtimeMatrix } = await import(pathToFileURL(resolve(cli, 'tools/applet/runtime-matrix.mjs')));
+const { runtimeMatrix } = await import(pathToFileURL(resolve(cli, 'src/applet/runtime-matrix.mjs')));
 const modes = runtimeMatrix({ supported: ['embedded', 'shared'],
   purpose: values.release ? 'release' : 'development', runtime: values.runtime });
 if (modes.includes('shared') && !runtimeApk) throw Error('Set MOKSHA_RUNTIME_APK to the matching Moksha (Dev) APK');
