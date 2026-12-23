@@ -183,7 +183,7 @@ fun LibraryScreen(reader: Reader, end: Dp) = key(reader.path) {
                     LazyColumn(Modifier.fillMaxSize(), if (waiting) rememberLazyListState() else reader.scroll, PaddingValues(bottom = end)) {
                         if (waiting) { if (error.isEmpty()) item { Loading { repeat(6) { StoryBones(it) } } } }
                         else if (library.entries.isEmpty() && error.isEmpty()) item {
-                            if (library.query.isEmpty()) Empty("Saved", "No saved stories here", "Swipe a story to the left, or use the bookmark in its discussion.")
+                            if (library.query.isEmpty()) Empty("Saved", "No saved stories here", "Tap the bookmark under a story, or swipe the story to the left.")
                             else Empty("Search", "No matches", "Try other words.")
                         }
                         items(library.entries, key = { it.getString("itemId") }) { record ->

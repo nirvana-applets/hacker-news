@@ -1,9 +1,11 @@
 package applet
 
+import android.net.Uri
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.CircleShape
@@ -15,7 +17,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
@@ -257,15 +262,20 @@ private fun Waiting(reader: Reader) {
 
 @Composable
 internal fun StoryBones(index: Int) {
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        Column(Modifier.weight(1f).padding(start = Gutter, top = 12.dp, bottom = 12.dp)) {
-            Bone(.4f, size = 13)
-            Bone(.96f, Modifier.padding(top = 3.dp), 16)
-            if (index % 3 != 1) Bone(.55f + index % 4 * .1f, size = 16)
-            Box(Modifier.height(30.dp), contentAlignment = Alignment.CenterStart) { Bone(.62f, size = 13) }
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.height(IntrinsicSize.Min)) {
+            Column(Modifier.weight(1f).padding(start = Gutter, top = 10.dp)) {
+                Bone(.6f, size = 13)
+                Bone(.96f, Modifier.padding(top = 1.dp), 16)
+                if (index % 3 != 1) Bone(.55f + index % 4 * .1f, size = 16)
+            }
+            Box(Modifier.width(64.dp).padding(top = 6.dp), Alignment.TopCenter) {
+                BoneShape(36.dp, 36.dp, shape = RoundedCornerShape(11.dp))
+            }
         }
-        Column(Modifier.width(64.dp).fillMaxHeight(), Arrangement.Center, Alignment.CenterHorizontally) {
-            BoneShape(20.dp, 20.dp, shape = RoundedCornerShape(6.dp))
+        Row(Modifier.fillMaxWidth().height(38.dp).padding(start = Gutter, end = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            repeat(4) { Box(Modifier.weight(1f)) { BoneShape(if (it < 2) 44.dp else 18.dp, 18.dp, shape = RoundedCornerShape(6.dp)) } }
+            Box(Modifier.width(36.dp)) { BoneShape(18.dp, 18.dp, shape = RoundedCornerShape(6.dp)) }
         }
     }
     Divider(Modifier.padding(start = Gutter))
@@ -348,52 +358,101 @@ internal fun Points(row: JSONObject, reader: Reader) {
 
 @Composable
 internal fun Quiet(text: String, modifier: Modifier = Modifier, color: Color = muted, weight: FontWeight = FontWeight.Normal,
-                   size: Int = 13, action: (() -> Unit)? = null) {
+                   size: Int = 13, above: Dp = 0.dp, action: (() -> Unit)? = null) {
     Label(text, modifier.clip(RoundedCornerShape(6.dp))
-        .then(if (action == null) Modifier else Modifier.clickable(role = Role.Button, onClick = action)), size, color, weight, 1)
+        .then(if (action == null) Modifier else Modifier.clickable(role = Role.Button, onClick = action)).padding(top = above), size, color, weight, 1)
 }
 
+/** An icon in the tray under a story, with its number. Without an action it only shows the number. */
+@Composable
+private fun TrayItem(symbol: String, description: String, modifier: Modifier, number: String = "", tint: Color = muted,
+                     filled: Boolean = false, action: (() -> Unit)?) {
+    Row(modifier.height(38.dp).clip(RoundedCornerShape(12.dp))
+        .then(if (action == null) Modifier else Modifier.clickable(role = Role.Button, onClick = action))
+        .clearAndSetSemantics {
+            contentDescription = description
+            if (action != null) { role = Role.Button; onClick { action(); true } }
+        }.padding(start = 12.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
+        Box(Modifier.graphicsLayer { alpha = if (action == null) .5f else 1f }) { Symbol(symbol, tint, 18, filled) }
+        // At the largest text sizes four digits do not fit beside the next icon.
+        val value = number.toIntOrNull()?.takeIf { it >= 1000 && LocalDensity.current.fontScale > 1.5f }
+        if (number.isNotEmpty()) Label(if (value == null) number else "${value / 1000}.${value / 100 % 10}k", size = 13, color = tint, weight = FontWeight.Medium, lines = 1)
+    }
+}
+
+/** Everything to do with a story, in one line of evenly spaced icons. The first sits under the title and the last
+ *  under the article button. The vote keeps its place while the account is still being checked. */
+@Composable
+private fun Tray(row: JSONObject, reader: Reader, remove: (() -> Unit)?) {
+    val context = LocalContext.current
+    val id = row.text("id")
+    val score = count(row.text("score"))
+    val voted = row.optBoolean("voted")
+    val signIn: (() -> Unit)? = if (!reader.signedOut || reader.path.startsWith("@")) null
+        else ({ reader.site("/login?goto=" + Uri.encode(reader.path.drop(1).ifEmpty { "news" })) })
+    val vote = voteOn(row, reader) ?: signIn.takeIf { score.isNotEmpty() }
+    val comments = row.text("comments")
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (score.isNotEmpty() || vote != null) TrayItem("Vote", (when { vote == null -> "Score"; vote == signIn -> "Sign in to upvote"; voted -> "Unvote"; else -> "Upvote" }) +
+            if (score.isEmpty()) "" else ", $score points", Modifier.weight(1f), score, if (voted) accent else muted, voted, vote)
+        // A job post has no discussion. A bookmark does not keep the number.
+        if (comments.isNotBlank() || remove != null) TrayItem("Discussion", comments.replace('\u00a0', ' ').ifBlank { "Discussion" },
+            Modifier.weight(1f), if (comments.isBlank()) "" else count(comments).ifEmpty { "0" }) { reader.item(id) }
+        val saved = remove != null || id in reader.library.ids
+        TrayItem("Saved", if (remove != null) "Remove bookmark" else if (saved) "Edit bookmark" else "Save", Modifier.weight(1f),
+            tint = if (saved) accent else muted, filled = saved, action = remove ?: { reader.keep(row) })
+        TrayItem("Share", "Share discussion", Modifier.weight(1f)) { share(context, "https://news.ycombinator.com/item?id=$id") }
+        TrayItem("More", "Story actions", Modifier.width(48.dp)) { reader.storyMenu = row }
+    }
+}
+
+/** Compose grows small touch targets to 48dp. Above a title that growth would take the title's own taps. */
+@Composable
+private fun ExactTouch(content: @Composable () -> Unit) {
+    val base = LocalViewConfiguration.current
+    val exact = remember(base) { object : ViewConfiguration by base { override val minimumTouchTargetSize = DpSize.Zero } }
+    CompositionLocalProvider(LocalViewConfiguration provides exact, content = content)
+}
+
+/** The story opens its discussion. The button beside the title opens the article itself. */
 @Composable
 internal fun Story(row: JSONObject, reader: Reader, note: String = "", remove: (() -> Unit)? = null) {
     val id = row.text("id")
-    val open = { reader.item(id) }
     val vote = voteOn(row, reader)?.takeIf { !row.optBoolean("voted") }
     Swipeable(right = vote?.let { Swipe("Vote", it) }, left = Swipe(if (remove == null) "Saved" else "Close", remove ?: { reader.keep(row) })) {
-        Row(Modifier.fillMaxWidth().background(card).held("Story actions") { reader.storyMenu = row }
-            .clickable(role = Role.Button, onClick = open).height(IntrinsicSize.Min)) {
-            Column(Modifier.weight(1f).padding(start = Gutter, top = 12.dp, bottom = 6.dp)) {
-                val domain = row.text("domain")
-                val rank = row.text("rank").trimEnd('.')
-                Row {
-                    if (rank.isNotEmpty()) Label("$rank  ", size = 13, color = muted, weight = FontWeight.Bold)
-                    Quiet(domain.ifBlank { "Hacker News" }, action = if (!domain.matches(Regex("[a-zA-Z0-9.-]{1,253}"))) null
-                        else ({ reader.open("/from?site=$domain") }))
-                }
-                StoryTitle(row, reader, Modifier.padding(top = 2.dp))
-                if (reader.searching && row.text("excerpt").isNotBlank())
-                    SearchMatch(row.text("excerpt"), reader.search.query, Modifier.padding(top = 4.dp), excerpt = true)
-                if (note.isNotEmpty()) Label(note, Modifier.padding(top = 4.dp), 14, muted, lines = 3)
-                Row(Modifier.fillMaxWidth().heightIn(min = 30.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                    Points(row, reader)
+        Column(Modifier.fillMaxWidth().background(card).held("Story actions") { reader.storyMenu = row }
+            .clickable(role = Role.Button) { reader.item(id) }) {
+            Row {
+                val linked = row.text("articleUrl").isNotBlank()
+                Column(Modifier.weight(1f).padding(start = Gutter, end = if (linked) 0.dp else Gutter)) {
+                    val domain = row.text("domain")
+                    val rank = row.text("rank").trimEnd('.')
                     val author = row.text("submitter")
-                    if (author.isNotBlank()) Quiet(author, Modifier.weight(1f, false)) { reader.user(author) }
-                    if (row.text("age").isNotBlank()) Label(compactAge(row.text("age")), size = 13, color = muted, lines = 1)
-                    if (remove == null && id in reader.library.ids) Row(Modifier.semantics(true) { contentDescription = "Saved" }) { Symbol("Saved", accent, 14, true) }
+                    ExactTouch {
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            if (rank.isNotEmpty()) Label("$rank  ", size = 13, color = muted, weight = FontWeight.Bold)
+                            Quiet(domain.ifBlank { "Hacker News" }, Modifier.weight(1f, false), above = 10.dp,
+                                action = if (!domain.matches(Regex("[a-zA-Z0-9.-]{1,253}"))) null else ({ reader.open("/from?site=$domain") }))
+                            if (author.isNotBlank()) {
+                                Label(" · ", Modifier.clearAndSetSemantics { }, 13, muted)
+                                Quiet(author, Modifier.widthIn(max = 120.dp), above = 10.dp) { reader.user(author) }
+                            }
+                            val age = row.text("age")
+                            if (age.isNotBlank()) Label(" · " + compactAge(age), Modifier.clearAndSetSemantics { contentDescription = age }, 13, muted, lines = 1)
+                        }
+                    }
+                    StoryTitle(row, reader, Modifier.padding(top = 1.dp))
+                    if (reader.searching && row.text("excerpt").isNotBlank())
+                        SearchMatch(row.text("excerpt"), reader.search.query, Modifier.padding(top = 4.dp), excerpt = true)
+                    if (note.isNotEmpty()) Label(note, Modifier.padding(top = 4.dp), 14, muted, lines = 3)
+                }
+                // The touch target reaches past the visible button.
+                if (linked) Box(Modifier.width(64.dp).height(42.dp).clickable(remember { MutableInteractionSource() }, null, role = Role.Button) { reader.article(row) }
+                    .semantics { contentDescription = "Open article" }.padding(top = 6.dp), Alignment.Center) {
+                    Box(Modifier.size(36.dp).background(surface, RoundedCornerShape(11.dp)), Alignment.Center) { Symbol("Website", accent, 18) }
                 }
             }
-            if (remove != null) {
-                Box(Modifier.width(64.dp).fillMaxHeight(), Alignment.Center) { IconAction("Saved", "Remove bookmark", accent, true, action = remove) }
-                return@Row
-            }
-            val comments = row.text("comments")
-            Column(Modifier.width(64.dp).fillMaxHeight().then(if (comments.isBlank()) Modifier else
-                Modifier.clickable(role = Role.Button, onClick = open).semantics { contentDescription = comments }),
-                Arrangement.Center, Alignment.CenterHorizontally) {
-                if (comments.isNotBlank()) {
-                    Symbol("Discussion", muted, 20)
-                    Label(count(comments).ifEmpty { "0" }, Modifier.padding(top = 2.dp), 12, muted, FontWeight.Medium)
-                }
-            }
+            Tray(row, reader, remove)
         }
     }
     Divider(Modifier.background(card).padding(start = Gutter))

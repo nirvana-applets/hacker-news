@@ -78,9 +78,8 @@ private fun Reader.link(value: String, title: String = "", detail: String = "") 
 
 @Composable
 fun StoryTitle(row: JSONObject, reader: Reader, modifier: Modifier = Modifier) {
-    val click = modifier.clip(RoundedCornerShape(6.dp)).clickable { reader.article(row) }
-    if (reader.searching) SearchMatch(row.text("title"), reader.search.query, click)
-    else Label(row.text("title"), click, 16, weight = FontWeight.Medium)
+    if (reader.searching) SearchMatch(row.text("title"), reader.search.query, modifier)
+    else Label(row.text("title"), modifier, 16, weight = FontWeight.Medium)
 }
 
 internal fun Reader.article(story: JSONObject) {
@@ -197,7 +196,7 @@ fun Comment(row: JSONObject, reader: Reader) {
             Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Row(Modifier.weight(1f), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Quiet(author.ifEmpty { "Deleted" }, Modifier.weight(1f, false), if (author.isEmpty()) muted else ink, FontWeight.Bold, 14,
-                if (author.isBlank()) null else ({ reader.user(author) }))
+                action = if (author.isBlank()) null else ({ reader.user(author) }))
             if (author.isNotEmpty() && author == reader.detail?.optJSONObject("head")?.optJSONObject("story")?.text("submitter")) Tag("OP")
             if (reader.account.isNotEmpty()) {
                 if (author == reader.account) Tag("You")

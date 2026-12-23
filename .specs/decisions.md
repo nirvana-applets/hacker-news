@@ -361,3 +361,7 @@ Load comment bodies around the measured viewport while keeping the ordered comme
 ## decision-0062 · Placeholders and motion
 
 2026-12-23, user request. A loading screen shows dimmed bars in the layout of the rows that will replace them, together with anything already known, such as the story title. Moving between pages slides, and switching tabs fades. The applet follows the system setting that removes animations.
+
+## decision-0063 · Open the article from the row, act from a tray
+
+2026-12-23, user request. A story row opens the discussion, including a tap on its title, which used to open the article. The article has its own button at the right, where the comments icon was. Vote, comments, bookmark, share and story actions sit in an evenly spaced line under the title. Swipes and the long press stay as shortcuts. The bookmark and vote no longer depend on a gesture people have to discover. Extends decision-0060.
