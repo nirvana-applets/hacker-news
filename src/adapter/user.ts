@@ -1,4 +1,4 @@
-import { one } from "@moksha/page";
+import { one } from "@nirvanacp/moksha/page";
 import { clean, linkify, richText } from "./read.ts";
 import type { TextPart, UserData } from "../model.ts";
 

@@ -1,4 +1,4 @@
-import type { CommandSteps } from "@moksha/page";
+import type { CommandSteps } from "@nirvanacp/moksha/page";
 import { ORIGIN, TITLE_LIMIT, itemIdOf, validItemId } from "../model.ts";
 import { account } from "../adapter/read.ts";
 import { FORM } from "../adapter/submit.ts";

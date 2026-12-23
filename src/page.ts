@@ -1,4 +1,4 @@
-import { definePageModule } from "@moksha/page";
+import { definePageModule } from "@nirvanacp/moksha/page";
 import { accountProfile } from "./adapter/account.ts";
 import { more, stories } from "./adapter/feed.ts";
 import { sections } from "./adapter/info.ts";

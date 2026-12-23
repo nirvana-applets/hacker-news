@@ -8,19 +8,15 @@ Read [the current specification](.specs/current.md) for a screen-by-screen sourc
 
 ## Local build
 
-Use Node 24.15.0, npm 11.14.1, Go 1.26.2, JDK 17 and the Android and Rust toolchains specified by Moksha. Set ANDROID_HOME. Check out Moksha at the revision in the source workflow, this project in its applets/nirvana-applets/hacker-news directory and the companion repository in applets/servelets at the revision in [the service builder](tools/service.mjs). The companion checkout must be clean. From the Moksha root run
+Use Node 24.15.0, npm 11.14.1, Go 1.26.2, JDK 17 and the Android SDK. Set ANDROID_HOME. The Moksha SDK and CLI come from npm and the Android libraries from Maven Central, at the versions in package.json and [the Gradle build](android/build.gradle.kts). Keep those versions the same. Check out the companion repository at the revision in [the service builder](tools/service.mjs). It must be clean. Set MOKSHA_SERVELETS_DIR to the directory that contains bookmarks, or keep both projects in the Moksha workspace, where it is found at ../../servelets. From this directory run
 
 ```sh
-export MOKSHA_HOME="$PWD"
-npm ci
-npm run build:local
-cd applets/nirvana-applets/hacker-news
 npm ci
 npm run verify:source
 npm run build
 ```
 
-The build checks and packages the service, generates the local Kotlin SDK and bindings, and builds the developer APK in android/build/outputs/apk/standalone/developer. Use `npm run build -- --runtime shared` for android/build/outputs/apk/lite/developer. Each variant has its own sign-in, drafts, bookmarks and settings. Do not assemble directly against stale generated files. MOKSHA_SERVELETS_DIR can point to another parent directory containing bookmarks.
+The build checks and packages the service, generates the Kotlin bindings, and builds the developer APK in android/build/outputs/apk/standalone/developer. Lite developer builds trust one Moksha (Dev) app, so set MOKSHA_RUNTIME_APK to its APK. Then use `npm run build -- --runtime shared` for android/build/outputs/apk/lite/developer. Each variant has its own sign-in, drafts, bookmarks and settings. Do not assemble directly against stale generated files.
 
 ## Verify an emulator
 
@@ -30,7 +26,7 @@ Set ANDROID_SERIAL to an assigned emulator with empty fixture slots. Run
 npm run verify:android -- --suite hn --device "$ANDROID_SERIAL" --application computer.nirvana.moksha.dev
 ```
 
-Ordinary feature checks run Standalone. Append `--runtime shared` for Lite or `--runtime all` for integration. Lite tests require an empty Moksha (Dev) slot. The verifier installs Moksha (Dev) for the fixture and removes it afterwards. For release verification append `--release` with MOKSHA_RUNTIME_RELEASE_SHA256 set to the digest of the public Moksha certificate. This runs both fixtures and builds unsigned release APKs. Signing and publication are separate.
+Ordinary feature checks run Standalone. Append `--runtime shared` for Lite or `--runtime all` for integration. Lite tests require MOKSHA_RUNTIME_APK and an empty Moksha (Dev) slot. The verifier installs that APK for the fixture and removes it afterwards. For release verification append `--release` with MOKSHA_RUNTIME_RELEASE_SHA256 set to the digest of the public Moksha certificate. This runs both fixtures and builds unsigned release APKs. Signing and publication are separate.
 
 The fixture uses a separate application ID. Its WebView serves synthetic account and form pages for write tests. No login or real site mutation is required. The source workflow checks the adapter, manifest, kit and tests without access to the private companion checkout. The APK and emulator gate runs locally before release.
 

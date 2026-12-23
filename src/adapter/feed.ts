@@ -1,4 +1,4 @@
-import { list, one } from "@moksha/page";
+import { list, one } from "@nirvanacp/moksha/page";
 import { comment, moreLink, story, type CommandResult } from "./read.ts";
 
 /**

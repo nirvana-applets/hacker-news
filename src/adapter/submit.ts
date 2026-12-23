@@ -1,4 +1,4 @@
-import { one } from "@moksha/page";
+import { one } from "@nirvanacp/moksha/page";
 import { TITLE_LIMIT, type SubmitForm } from "../model.ts";
 import { clean, loginForm, type CommandResult } from "./read.ts";
 
