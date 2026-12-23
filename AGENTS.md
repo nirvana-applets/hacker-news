@@ -1,12 +1,12 @@
 # Hacker News
 
-Start with [current behavior](.specs/current.md), [the project manifest](android/moksha.json), [Factory](factory/AGENTS.md) and its [applet entry](factory/applets/AGENTS.md). Confirm the Kotlin kit matches the selected Moksha SDK. The [source workflow](.github/workflows/android-check.yml) pins its own platform revision. For explicit workspace integration report any difference. Refresh generated guidance only from the matching kit.
+Start with [current behavior](.specs/current.md), [the project manifest](android/moksha.json), [Factory](factory/AGENTS.md) and its [applet entry](factory/applets/AGENTS.md). Confirm the Kotlin kit matches the selected Moksha SDK. The Moksha SDK and CLI come from npm and the Android libraries from Maven Central. Keep their versions the same in package.json and [the Gradle build](android/build.gradle.kts). The [source workflow](.github/workflows/android-check.yml) installs the same npm packages and needs no Moksha checkout. Refresh generated guidance only from the matching kit.
 
 ## Work by responsibility
 
 - Change screens and navigation in `android/src/main/java/applet`. Change website readers, guards and evidence in `src/page`. Keep the primary Hacker News and lazy Algolia contexts separate. The Android entry starts the page agent once.
 - Check the service pin in `tools/service.mjs` for Saved. Treat the companion checkout as a separate owner. Keep project decisions in .specs and record each change in .changelog. Preserve published artifacts byte for byte.
-- Run npm scripts at this repository root with MOKSHA_HOME set. They target android. Use [the build guide](README.md#local-build) for source checks and the assigned emulator. Use one provider for routine changes and both for distribution changes and releases. Exercise votes, moderation, submission and sign-out only on controlled fixtures.
+- Run `npm ci` and the npm scripts at this repository root. They target android and use the installed `moksha` command. Builds need a clean companion checkout, found through MOKSHA_SERVELETS_DIR or the workspace layout. Lite developer builds and Lite device checks also need MOKSHA_RUNTIME_APK, the path of a Moksha (Dev) APK. Use [the build guide](README.md#local-build) for source checks and the assigned emulator. Use one provider for routine changes and both for distribution changes and releases. Exercise votes, moderation, submission and sign-out only on controlled fixtures.
 - Use the matching platform's device and branch rules. Keep verification separate from publication. Report the revision, provider, evidence and gaps. Treat archived comparisons and past decisions as history.
 
 ## Private Android releases on macOS
