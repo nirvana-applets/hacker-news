@@ -1,8 +1,13 @@
 # Hacker News
 
-Read [.specs/current.md](.specs/current.md) first. Follow [Factory](factory/AGENTS.md) for the Kotlin applet. Use one distribution for everyday work and verify both Standalone and Lite for releases. Keep product decisions in .specs and record each change in .changelog. Refresh the generated kit from the matching local Moksha build. Run applet commands from android and kit verification from this directory.
+Start with [current behavior](.specs/current.md), [the project manifest](android/moksha.json), [Factory](factory/AGENTS.md) and its [applet entry](factory/applets/AGENTS.md). Confirm the Kotlin kit matches the selected Moksha SDK. The [source workflow](.github/workflows/android-check.yml) pins its own platform revision. For explicit workspace integration report any difference. Refresh generated guidance only from the matching kit.
 
-Use the public page SDK for the website adapter and the Kotlin SDK for the foreground. Keep the two origins separate. Exercise votes, moderation, submission and sign-out only on controlled fixtures. Preserve published artifacts byte for byte.
+## Work by responsibility
+
+- Change screens and navigation in `android/src/main/java/applet`. Change website readers, guards and evidence in `src/page`. Keep the primary Hacker News and lazy Algolia contexts separate. The Android entry starts the page agent once.
+- Check the service pin in `tools/service.mjs` for Saved. Treat the companion checkout as a separate owner. Keep project decisions in .specs and record each change in .changelog. Preserve published artifacts byte for byte.
+- Run npm scripts at this repository root with MOKSHA_HOME set. They target android. Use [the build guide](README.md#local-build) for source checks and the assigned emulator. Use one provider for routine changes and both for distribution changes and releases. Exercise votes, moderation, submission and sign-out only on controlled fixtures.
+- Use the matching platform's device and branch rules. Keep verification separate from publication. Report the revision, provider, evidence and gaps. Treat archived comparisons and past decisions as history.
 
 ## Private Android releases on macOS
 

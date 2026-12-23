@@ -1,4 +1,4 @@
-import type { CommandSteps } from "@moksha/page";
+import type { CommandSteps } from "@nirvanacp/moksha/page";
 import { ORIGIN, validItemId, validUserName } from "../model.ts";
 
 type Operation = "hide" | "flag";

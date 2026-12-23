@@ -1,5 +1,7 @@
 # Hacker News decisions
 
+Use [the current specification](current.md) for the active implementation. Historical decisions can refer to paths or behavior that existed only at their original revision.
+
 ## decision-0001: Adopt current applet baseline
 
 - Date and origin: 2026-11-01T19:25:00+05:30, agent adoption of existing code, README and recorded user choices. This is the record creation date, not a claimed date for every inherited decision.
@@ -270,7 +272,7 @@ Load comment bodies around the measured viewport while keeping the ordered comme
 
 - Date and origin: 2026-12-15; the user's action sheet screenshot. Mapping of unavailable items by the agent.
 - Choice and rationale: a long press on a story row opens a sheet screen with Upvote or Unvote, Save to folder, Share, Copy link, Open article, View on HN, Hide and Flag; swipe right votes and swipe left opens Save. "Open in browser" is Open article in the same context, because `links.openExternal` does not open browsers. Hide and Flag are new commands that click HN's own links under the `setVoted` guard, shown only where HN's row offers them; Hide offers Undo where HN shows `un-hide`, and Flag asks first. Votes keep decision-0038.
-- Evidence and supersession: [interactions](../hacklet/factory/applets/guides/interactions.md) Share and Open in another app; [module](../src/page/module.ts) `setVoted`. Supersedes none.
+- Evidence and supersession: [interactions](../factory/common/actions.md) Share and Open in another app; [module](../src/page/module.ts) `setVoted`. Supersedes none.
 
 ## decision-0043: Profile tabs are the routed lists
 
@@ -294,7 +296,7 @@ Load comment bodies around the measured viewport while keeping the ordered comme
 
 - Date and origin: 2026-12-15; the user's request for parity with mobile `hn.algolia.com`, and the live site as explored: top stories on an empty query, search as you type, types All, Stories, Comments, Ask HN, Show HN, Launch HN, Jobs and Polls, Popularity or Date, All time, Last 24h, Past week, Past month, Past year or a custom range, numbered pages and the Algolia attribution.
 - Choice and rationale: all of it, read from the site's own Algolia responses as today (decision-0007), with attribution of each response extended to type, sort and range. Search moves to a lazy `search` context so that opening the tab shows top stories without taking Home off its feed, and so typing can drive the site's own router with same-document navigation. It is the applet's second context and the only extra one; hits open inside it. The site's settings page (hits per page, default filters) is not copied.
-- Evidence and supersession: [page search](../src/page/search.ts); [navigation](../hacklet/factory/applets/guides/navigation.md#lazy-contexts). Supersedes the single context of decision-0024 for search only, and the two types and two sorts of decision-0007.
+- Evidence and supersession: [page search](../src/page/search.ts); [navigation](../factory/common/navigation.md). Supersedes the single context of decision-0024 for search only, and the two types and two sorts of decision-0007.
 
 ## decision-0047 · Use the existing session for results and discussions
 
@@ -339,3 +341,27 @@ Load comment bodies around the measured viewport while keeping the ordered comme
 ## decision-0057 · Mark developer builds, and let people hide the badge
 
 2026-12-22, user request. Developer builds are named Hacker News (Dev). Release builds stay Hacker News. The Lite badge sits in the bottom right corner of the icon. It is a white wheel on maroon in release builds and a maroon wheel on white in developer builds, which follows the two Moksha icons. Moksha can hide the badge. Lite declares one launcher alias with the badge and one without it, and the SDK enables one of them. A launcher may remove the home screen shortcut when the alias changes. Extends decision-0055.
+
+## decision-0058 · Show the website above a lowered applet
+
+2026-12-23, user request. A website page, whether opened by a link or needed for sign-in, forms and review, appears above the applet, which lowers into a sheet at the bottom of the screen. The page is shown once it has painted. The platform draws this for every applet. An outside link opens in its own page and never in the signed-in Hacker News context. A link that turns out to be a file asks before another app opens it. Extends decision-0056: Back still closes the website at once, whatever was opened inside it.
+
+## decision-0059 · Keep read pages in memory
+
+2026-12-23, user request. Going back shows the page as it was and refreshes it quietly. Kept pages live in memory only, belong to one account and are dropped when the account changes, including one that is on screen at that moment. This changes the earlier rule for personalized order, which may now be kept for the same account while the app is open. Action flags, form values and private routes are still never kept.
+
+## decision-0060 · Save at once, explain afterwards
+
+2026-12-23, user experience review. Swiping a story to the left saves it immediately and then offers a note or folder. In Saved, the bookmark on a row removes the story and offers Undo. Before, saving opened a form first and the saved row had no visible way to remove it.
+
+## decision-0061 · Return after sign-in
+
+2026-12-23, user experience review. When sign-in reaches the page that ends it, the website lowers by itself and the applet checks the account. The account proof stays locked while the website is visible, as before. Closing the website by hand works the same way at any time.
+
+## decision-0062 · Placeholders and motion
+
+2026-12-23, user request. A loading screen shows dimmed bars in the layout of the rows that will replace them, together with anything already known, such as the story title. Moving between pages slides, and switching tabs fades. The applet follows the system setting that removes animations.
+
+## decision-0063 · Open the article from the row, act from a tray
+
+2026-12-23, user request. A story row opens the discussion, including a tap on its title, which used to open the article. The article has its own button at the right, where the comments icon was. Vote, comments, bookmark, share and story actions sit in an evenly spaced line under the title. Swipes and the long press stay as shortcuts. The bookmark and vote no longer depend on a gesture people have to discover. Extends decision-0060.

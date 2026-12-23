@@ -1,4 +1,4 @@
-import { list, one } from "@moksha/page";
+import { list, one } from "@nirvanacp/moksha/page";
 import { validItemId, type CommentEntry, type ItemHead, type RestOfThread } from "../model.ts";
 import { comment, richText, story, type CommandResult } from "./read.ts";
 

@@ -11,9 +11,15 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
 import androidx.activity.OnBackPressedCallback
 import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.AndroidUiDispatcher
+import computer.nirvana.moksha.client.PageMove
+import computer.nirvana.moksha.client.Pages
 import computer.nirvana.moksha.client.SessionSignal
+import computer.nirvana.moksha.runtime.WebsiteSheet
 import computer.nirvana.moksha.contracts.Bounds
 import computer.nirvana.moksha.contracts.Query
 import computer.nirvana.moksha.runtime.DebugControls
@@ -64,16 +70,27 @@ open class MainActivity : ComponentActivity() {
         enableEdgeToEdge(bars, bars)
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(background))
         DebugControls.install(this)
-        val root = FrameLayout(this).apply { setBackgroundColor(background) }
+        val root = Pages(this, 0x1f000000).apply { setBackgroundColor(background) }
         setContentView(root)
         val primary = FrameLayout(this)
         val search = FrameLayout(this).apply { visibility = View.INVISIBLE }
         root.addView(primary)
         root.addView(search)
         fun screen(searching: Boolean) = ComposeView(this).apply {
-            setContent { if (reader.searching == searching) ThemedNews(reader, settings) }
+            setContent { if (searching == (reader.searching && !reader.lent)) ThemedNews(reader, settings) }
         }
         val view = screen(false)
+        // Show the screen's shape while the session opens. Nothing in it reacts until then.
+        startingUp = restored == null
+        if (restored == null) {
+            view.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            primary.descendantFocusability = FrameLayout.FOCUS_BLOCK_DESCENDANTS
+            primary.addView(view)
+            primary.addView(View(this).apply { isClickable = true })
+        }
+        var results: View? = null
+        reader.turn = { move -> root.turn(move, results?.takeIf { reader.searching && !reader.lent } ?: view) }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             private var closing = false
             override fun handleOnBackPressed() {
@@ -102,29 +119,37 @@ open class MainActivity : ComponentActivity() {
                 val opened = Session.open(this@MainActivity, configurationHash, Bindings.MODULE)
                 session = opened
                 drafts.bind(opened, scope)
+                primary.removeAllViews()
+                primary.descendantFocusability = FrameLayout.FOCUS_BEFORE_DESCENDANTS
+                view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
                 opened.mount("primary", primary, view, background) {
                     if (!reader.searching) reader.failure = "Couldn’t read the website"
                 }
-                reader.surface = { searching ->
-                    if (searching && search.childCount == 0) {
-                        opened.mount("search", search, screen(true), background) {
-                            if (reader.searching) reader.failure = "Couldn’t read search results"
-                        }
-                    }
+                reader.raise = { searching ->
                     // Keep the covered primary browser eligible for account checks.
                     // The opaque search layer is above it and owns accessibility focus.
                     primary.importantForAccessibility = if (searching) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
                         else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
                     search.visibility = if (searching) View.VISIBLE else View.INVISIBLE
                 }
+                reader.surface = { searching ->
+                    if (searching && search.childCount == 0) {
+                        opened.mount("search", search, screen(true).also { results = it }, background) {
+                            if (reader.searching) reader.failure = "Couldn’t read search results"
+                        }
+                    }
+                    reader.raise(searching)
+                }
                 resumeReader()
                 opened.failure.collect { error ->
                     if (error != null && !isDestroyed) {
+                        reader.turn = {}
                         reader.detach()
                         foreground?.cancel()
                         root.post {
                             if (!isDestroyed && session === opened) {
                                 root.removeAllViews()
+                                view.disposeComposition()
                                 root.addView(ComposeView(this@MainActivity).apply {
                                     setContent {
                                         Recovery(error.code.name) { recreate() }
@@ -139,6 +164,7 @@ open class MainActivity : ComponentActivity() {
             } catch (_: Exception) {
                 if (!isDestroyed) {
                     root.removeAllViews()
+                    view.disposeComposition()
                     root.addView(ComposeView(this@MainActivity).apply {
                         setContent { Recovery("Startup failed") { recreate() } }
                     })
@@ -223,11 +249,84 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
     private lateinit var session: Session
     private var active: CoroutineScope? = null
     private var watch: Job? = null
-    private data class Destination(val path: String, val readerOffset: Int)
+    /** Animates the change from the page on screen to the next one. Call it before the state changes. */
+    var turn: (PageMove) -> Unit = {}
+    private fun move(move: PageMove) { if (website == null) turn(move) }
+    /** The colours and reading size now on screen, for the header that stays above a website. */
+    internal var look: Palette? = null
+
+    // What a page showed when the person left it, so Back has it at once. It lives in memory only, for this
+    // account, without vote, reply or moderation controls. The live page replaces it.
+    private class Kept(val path: String, val owner: String, val saved: Long, val rows: List<JSONObject>, val detail: JSONObject?,
+                       val results: JSONObject?, val more: String, val parts: Int, val collapsed: Map<String, Boolean>)
+    private class Destination(val path: String, val readerOffset: Int, var kept: Kept? = null)
+    private var returning: Kept? = null
+    /** The kept page on screen, until live rows replace it. */
+    private var displayed: Kept? = null
+
+    /** Runs for every field of a long discussion while the person waits for the next page. */
+    private fun control(key: String) = key == "voted" || key == "publicView" ||
+        key.length > 3 && key.startsWith("can") && key[3] in 'A'..'Z'
+
+    private fun plain(value: Any?): Any? = when (value) {
+        is JSONObject -> JSONObject().apply {
+            for (key in value.keys()) if (!control(key)) put(key, plain(value.get(key)))
+        }
+        is org.json.JSONArray -> org.json.JSONArray().apply { for (i in 0 until value.length()) put(plain(value.get(i))) }
+        else -> value
+    }
+
+    private fun keep(): Kept? {
+        val source = rows?.takeIf { it.isNotEmpty() || detail != null } ?: return null
+        if (route in listOf("/hidden", "/upvoted", "/submit") || path.startsWith("@") && !searching) return null
+        // Repeated visits to a page that never became live must not make it look newer.
+        val saved = android.os.SystemClock.elapsedRealtime() - (previewAge ?: 0)
+        return Kept(path, known, saved, source.map { plain(it) as JSONObject }, detail?.let { plain(it) as JSONObject },
+            results, more, parts, collapsed.toMap())
+    }
+
+    private fun restoreKept(): Boolean {
+        val kept = returning ?: return false
+        returning = null
+        val age = android.os.SystemClock.elapsedRealtime() - kept.saved
+        if (kept.path != path || age !in 0L..900_000L || known != kept.owner) return false
+        currentRows = kept.rows
+        detail = kept.detail
+        more = kept.more
+        parts = kept.parts
+        collapsed.putAll(kept.collapsed)
+        if (searching) results = kept.results
+        previewAge = age
+        displayed = kept
+        return true
+    }
+
+    private fun forgetKept() {
+        returning = null
+        for (index in history.indices) history[index].kept = null
+        pages.forEach { it.kept = null }
+    }
+
+    /** The last account this process saw. An unverified moment between two pages does not change it. */
+    private var known = ""
+        set(value) {
+            if (field == value) return
+            field = value
+            forgetKept()
+            // The page on screen was kept for someone else. The read in progress brings the live one.
+            val old = displayed ?: return
+            if (detail === old.detail) detail = null
+            if (searching && results === old.results) results = null
+            more = ""
+            rows = null
+            restorePublicFeed()
+        }
     private val history = mutableStateListOf<Destination>()
     var path by mutableStateOf("/")
         private set
     var surface: suspend (Boolean) -> Unit = {}
+    /** Puts search, or the main layer, in front at once. */
+    var raise: (Boolean) -> Unit = {}
     val searching get() = path == "@search"
     var search by mutableStateOf(Search())
     var results by mutableStateOf<JSONObject?>(null)
@@ -254,33 +353,49 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
     val library = Library()
     var storyMenu by mutableStateOf<JSONObject?>(null)
     var editing by mutableStateOf<JSONObject?>(null)
+    /** The story saved a moment ago, while its note and folder are still on offer. */
+    var kept by mutableStateOf<JSONObject?>(null)
+    /** Saves at once. A story that is already saved opens its bookmark instead. */
+    fun keep(story: JSONObject) {
+        if (story.text("id") in library.ids) return save(story)
+        storyMenu = null
+        active?.launch {
+            try {
+                library.load()
+                if (story.text("id") !in library.ids) library.save(story, null, "", emptySet())
+                kept = story
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                notice = "Couldn’t save this story. Try again."
+            }
+        }
+    }
     fun save(story: JSONObject) {
         storyMenu = null
+        kept = null
         editing = story
         open("@save")
     }
     var home = "/"
-    private data class Visit(val page: Int, val position: LazyListState)
+    private class Visit(val page: Int, val position: LazyListState, var kept: Kept? = null)
     private val pages = mutableListOf<Visit>()
     private var searchPosition by mutableStateOf(LazyListState())
 
-    var previousResults by mutableStateOf<List<String>>(emptyList())
+    var previousResults by mutableStateOf<List<JSONObject>>(emptyList())
         private set
 
     fun searchFor(next: Search, push: Boolean = false) {
         if (!searching || next == search) return
         if (push) {
             if (pages.size == 24) pages.removeAt(0)
-            pages.add(Visit(search.page, searchPosition))
+            pages.add(Visit(search.page, searchPosition, keep()))
+            move(PageMove.FORWARD)
         } else {
             pages.clear()
         }
         storyMenu = null
-        previousResults = rows?.take(60)?.mapNotNull { row ->
-            row.text("title").ifBlank {
-                row.optJSONArray("parts")?.optJSONObject(0)?.text("text").orEmpty()
-            }.take(240).takeIf { it.isNotBlank() }
-        } ?: previousResults
+        previousResults = rows?.take(60)?.map { plain(it) as JSONObject } ?: previousResults
         results = null
         searchPosition = LazyListState()
         search = next
@@ -295,14 +410,16 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
         if (destination == path && !pushed) {
             when (destination) {
                 "@search" -> focusSearch++
-                "@me" -> active?.launch { personalScroll.animateScrollTo(0) }
-                else -> active?.launch { scroll.animateScrollToItem(0) }
+                // The session scope has no frame clock, which an animation needs.
+                "@me" -> active?.launch(AndroidUiDispatcher.Main) { personalScroll.animateScrollTo(0) }
+                else -> active?.launch(AndroidUiDispatcher.Main) { scroll.animateScrollToItem(0) }
             }
             return
         }
-        history.clear()
-        pages.clear()
-        open(destination, false)
+        go(destination, false, PageMove.SWAP) {
+            history.clear()
+            pages.clear()
+        }
     }
 
     val route get() = path.substringBefore('?')
@@ -314,8 +431,14 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
     var articleScroll by mutableStateOf(ScrollState(0))
         private set
     private val readerOffset get() = if (reading && route == "/item") articleScroll.value else -1
-    fun openArticle() = resumeArticle(0)
-    fun closeArticle() = resumeArticle(-1)
+    fun openArticle() {
+        move(PageMove.FORWARD)
+        resumeArticle(0)
+    }
+    fun closeArticle() {
+        if (reading) move(PageMove.BACK)
+        resumeArticle(-1)
+    }
 
     private fun resumeArticle(offset: Int) {
         reading = offset >= 0 && route == "/item"
@@ -346,7 +469,7 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
             recent.remove(path)
             return
         }
-        val fields = listOf("id", "title", "domain", "rank", "submitter", "age", "score", "comments")
+        val fields = listOf("id", "title", "domain", "articleUrl", "rank", "submitter", "age", "score", "comments")
         recent[path] = Preview(android.os.SystemClock.elapsedRealtime(), source.take(60).map { row ->
             JSONObject().apply { for (field in fields) put(field, row.text(field)) }
         })
@@ -363,12 +486,15 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
         previewAge = age
     }
 
+    private var cachedRows = false
     private var currentRows by mutableStateOf<List<JSONObject>?>(null)
     var rows: List<JSONObject>?
         get() = currentRows
         set(value) {
             currentRows = value
+            displayed = null
             previewAge = null
+            cachedRows = false
             refreshing = false
         }
     var more by mutableStateOf("")
@@ -476,13 +602,20 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
             if (signal is SessionSignal.Website && signal.context == "primary") {
                 inWebsite = signal.visible
                 if (signal.visible) {
+                    if (searching) active?.launch(start = CoroutineStart.UNDISPATCHED) { lend(true) }
+                    // The account can change on the website.
+                    forgetKept()
                     accountWatch?.cancel()
                     revoke()
                 } else {
                     active?.let { foreground ->
-                        if (searching) foreground.launch { surface(true) }
+                        if (searching) foreground.launch { lend(false) }
                         observeAccount(foreground)
+                        val elsewhere = strayed
+                        strayed = false
                         if (path == "/submit" || route in listOf("/hidden", "/upvoted")) read(false)
+                        // The website left the page this screen shows. Load it again behind the rows on screen.
+                        else if (elsewhere && !path.startsWith("@")) refresh()
                     }
                 }
             }
@@ -496,6 +629,7 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
         reloadAfterRestore = false
         scope.launch {
             snapshotFlow { rows != null }.first { it }
+            startingUp = false
             try {
                 library.load()
             } catch (e: CancellationException) {
@@ -510,6 +644,32 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
     private var pendingAccountRecovery = false
     private var verifyingAccount = false
     private var inWebsite = false
+    /**
+     * The main website's layer draws search from the moment a page there starts to open, so that its
+     * progress, its failure and its cancel control are in view. The next search takes it back.
+     */
+    var lent by mutableStateOf(false)
+        private set
+
+    private suspend fun lend(on: Boolean) {
+        if (lent != on) {
+            lent = on
+            Snapshot.sendApplyNotifications()
+            // Both layers draw their new content in this frame, so search never blinks.
+            withContext(AndroidUiDispatcher.Main) { withFrameNanos { raise(searching && !lent) } }
+        }
+        surface(searching && !lent)
+    }
+    private var strayed = false
+    /** Only the page asked for last may open, whichever browser it is in. */
+    private var leaving: Job? = null
+    private var asked: String? = null
+
+    /** A page still opening in the other browser, or retried there, must not come up over this one. */
+    private suspend fun ask(context: String) {
+        asked?.takeIf { it != context }?.let { session.showWebsite(it, false) }
+        asked = context
+    }
     /** The context whose website covers the applet's screens. */
     private var website: String? = null
     var form by mutableStateOf<JSONObject?>(null)
@@ -535,7 +695,10 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
                             if (account.isNotEmpty() && account != name) revoke()
                             if (!validUser(name)) {
                                 revoke()
-                                if (signedOut) actions.signedOutObserved()
+                                if (signedOut) {
+                                    known = ""
+                                    actions.signedOutObserved()
+                                }
                                 return@collect
                             }
                             // Switching users revokes the previous proof during verification.
@@ -554,8 +717,9 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
                                     pendingAccountRecovery = !verified
                                     if (!verified) revoke()
                                     else if (account != name) {
+                                        // A public preview stays readable until the live page replaces it.
                                         recent.clear()
-                                        if (previewAge != null) rows = null
+                                        known = name
                                         account = name
                                         actions.recover()
                                     }
@@ -590,8 +754,10 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
 
     fun detach() {
         rememberPublicFeed()
+        returning = keep()
         accountWatch?.cancel()
         accountWatch = null
+        asked = null
         active = null
         previousResults = emptyList()
         revoke()
@@ -615,28 +781,39 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
         else if (reading) closeArticle()
         else if (searching && pages.isNotEmpty()) {
             val previous = pages.removeAt(pages.lastIndex)
+            move(PageMove.BACK)
+            returning = previous.kept
             searchPosition = previous.position
             search = search.copy(page = previous.page)
             read(true)
         } else if (pushed) {
             val previous = history.removeAt(history.lastIndex)
-            open(previous.path, false)
+            go(previous.path, false, PageMove.BACK) { returning = previous.kept }
             resumeArticle(previous.readerOffset)
         } else if (path != home) tab(home)
         else return false
         return true
     }
 
-    fun open(next: String, push: Boolean = true) {
+    fun open(next: String, push: Boolean = true) =
+        go(next, push, if (push) PageMove.FORWARD else if (next != path) PageMove.SWAP else null)
+
+    private fun go(next: String, push: Boolean, change: PageMove?, prepare: () -> Unit = {}) {
+        if (change != null) move(change)
+        leaving?.cancel()
         if (next != path) {
             previousResults = emptyList()
             rememberPublicFeed()
         }
+        returning = null
         if (push) {
             if (history.size == 48) history.removeAt(0)
-            history.add(Destination(path, readerOffset))
+            history.add(Destination(path, readerOffset, keep()))
+            // Older pages load again. Only the nearest ones are worth the memory.
+            history.getOrNull(history.size - 9)?.kept = null
         }
-        closeArticle()
+        prepare()
+        resumeArticle(-1)
         if (next != path) {
             form = null
             collapsed.clear()
@@ -673,6 +850,8 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
             site(fallback)
             return
         }
+        leaving?.cancel()
+        val request = Job().also { leaving = it }
         active?.launch {
             val scrolled = try {
                 if (!session.verifyAccount("primary") || stamp != generation || source != path) return@launch
@@ -684,13 +863,48 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (_: Exception) { false }
-            if (stamp == generation && path == source) site(if (scrolled) null else fallback)
+            if (request.isActive && stamp == generation && path == source) site(if (scrolled) null else fallback)
         }
+    }
+
+    /** Opens another website over the applet. It shares nothing with the Hacker News session. */
+    fun visit(url: String, title: String = "", detail: String = "") {
+        val source = path
+        leaving?.cancel()
+        leaving = active?.launch {
+            // The browser itself explains a page that cannot be reached.
+            try {
+                if (searching) lend(false)
+                val context = if (searching) "search" else "primary"
+                ask(context)
+                session.openLink(context, url, sheet(title, detail))
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (error: Exception) {
+                recordFailure(error)
+                if (path == source) notice = "Couldn’t open this link"
+            }
+        }
+    }
+
+    /** The site goes to the page in `goto` once the person has signed in, and then the applet comes back. */
+    private fun signIn(target: String): WebsiteSheet? {
+        if (!target.startsWith("/login?goto=")) return null
+        return WebsiteSheet("Sign in", "Hacker News", look?.card?.toArgb(), look?.accent?.toArgb(),
+            "/" + android.net.Uri.decode(target.substringAfter('=')))
+    }
+
+    private fun sheet(title: String, detail: String): WebsiteSheet {
+        val story = detail.isEmpty() && title.isEmpty()
+        val head = this.detail?.optJSONObject("head")?.optJSONObject("story").takeIf { story && route == "/item" }
+        return WebsiteSheet(title.ifEmpty { head?.text("title") ?: screenTitle() },
+            if (head != null) facts(head) else detail.ifEmpty { "Hacker News" },
+            look?.card?.let { it.toArgb() }, look?.accent?.let { it.toArgb() })
     }
 
     fun site(target: String? = null) {
         val source = path
-        active?.launch {
+        leaving?.cancel()
+        leaving = active?.launch {
             var loaded = false
             fun unavailable() {
                 if (path != source) return
@@ -699,18 +913,17 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
             }
             try {
                 val context = if (searching && target == null) "search" else "primary"
+                ask(context)
                 if (target != null && !session.loadPath("primary", target)) {
                     unavailable()
                     return@launch
                 }
                 loaded = target != null
-                val fromSearch = searching && context == "primary"
-                if (fromSearch) surface(false)
-                try {
-                    if (!session.showWebsite(context)) unavailable()
-                } finally {
-                    if (fromSearch && !inWebsite && searching) surface(true)
-                }
+                if (searching) lend(context == "primary")
+                // False means the person cancelled it, or the browser already explains the failure.
+                // A retry there can still bring the page up later, so the screen counts as left already.
+                strayed = target != null
+                session.showWebsite(context, target?.let(::signIn) ?: sheet("", ""))
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) { recordFailure(error); unavailable() }
         }
@@ -734,11 +947,14 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
                         if (current) {
                             if (state.cached && (rows != null || account.isNotEmpty())) return@collect
                             update(state.items.map { it.value })
-                            if (state.cached) previewAge = state.ageMs
+                            if (state.cached) {
+                                previewAge = state.ageMs
+                                cachedRows = true
+                            }
                         }
                     }
                     is FeedState.Failed -> {
-                        if (name == "front_stories" && previewAge != null) {
+                        if (name == "front_stories" && previewAge != null && cachedRows) {
                             rows = null
                             restorePublicFeed()
                         }
@@ -773,12 +989,12 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
             detail = null
             rows = null
             more = ""
-            restorePublicFeed()
+            if (!restoreKept()) restorePublicFeed()
         }
         failure = ""
         watch = active?.launch {
             try {
-                surface(searching && !inWebsite)
+                if (inWebsite) surface(searching && !lent) else lend(false)
                 if (key.startsWith("@reply:") || key == "/submit") {
                     val target = if (key == "/submit") key else "/item?id=" + key.substringAfter(':')
                     if (load) {
@@ -826,7 +1042,7 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
                 }
                 if (searching) {
                     val request = search
-                    results = null
+                    if (previewAge == null) results = null
                     if (!session.loadPath("search", request.path)) {
                         failure = "Couldn’t open search"
                         return@launch
@@ -844,7 +1060,7 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
                     coroutineScope {
                         launch {
                             delay(15000)
-                            if (rows == null || refreshing) failure = "Search is taking longer than usual"
+                            if (rows == null || refreshing || previewAge != null) failure = "Search is taking longer than usual"
                         }
                         launch {
                             observe("search_meta", request.key, 1) {
@@ -882,7 +1098,7 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
                                 val name = user?.text("name")
                                 if (name != null && name == key.substringAfter("id=") && validUser(name)) {
                                     profile = user
-                                    open("/submitted?id=" + name, false)
+                                    go("/submitted?id=" + name, false, null)
                                 } else rows = emptyList()
                             }
                             return@coroutineScope
@@ -983,8 +1199,9 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
         if (!id.matches(Regex("[1-9][0-9]{0,19}"))) return
         val story = rows?.firstOrNull { it.text("id") == id && it.text("title").isNotBlank() }
         open("/item?id=" + id)
-        if (detail == null && story != null) openingStory = JSONObject().put("title", story.text("title"))
-            .put("domain", story.text("domain"))
+        if (detail == null && story != null) openingStory = JSONObject().apply {
+            for (name in listOf("title", "domain", "score", "submitter", "age")) put(name, story.text(name))
+        }
     }
 
     private suspend fun discussion(key: String) = coroutineScope {
@@ -993,7 +1210,8 @@ class Reader(private val drafts: DraftStore = DraftStore(), private val debugOwn
         val loaded = mutableMapOf<Int, List<JSONObject>>()
         var requested = 0
         fun publishLoaded() {
-            val head = detail ?: return
+            // Comments can arrive first. They belong under their own story, never under the kept copy of it.
+            val head = detail?.takeIf { it !== displayed?.detail } ?: return
             val expected = minOf(restoredParts, head.optInt("parts", 1).coerceAtLeast(1))
             if ((0 until expected).any { it !in loaded }) return
             val contiguous = (0 until requested).takeWhile { it in loaded }

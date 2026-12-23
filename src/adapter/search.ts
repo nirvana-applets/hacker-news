@@ -1,4 +1,4 @@
-import { one } from "@moksha/page";
+import { one } from "@nirvanacp/moksha/page";
 import { hostOf, itemIdOf, searchOf, searchUrl, type MoreLink, type SearchHit } from "../model.ts";
 import { ageText, clean, hrefOf, richText } from "./read.ts";
 

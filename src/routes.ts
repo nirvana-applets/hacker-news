@@ -1,5 +1,5 @@
-import type { UrlGuard } from "@moksha/page";
-import type { Route } from "@moksha/contracts";
+import type { UrlGuard } from "@nirvanacp/moksha/page";
+import type { Route } from "@nirvanacp/moksha/contracts";
 
 type RouterRoute = Route & {
   ready: { reader: string };

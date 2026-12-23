@@ -1,4 +1,4 @@
-import { readBatch, type PageRecordInput, type PageRuntime } from "@moksha/page";
+import { readBatch, type PageRecordInput, type PageRuntime } from "@nirvanacp/moksha/page";
 import { hit, searchMore, total } from "../adapter/search.ts";
 import { clean, richText } from "../adapter/read.ts";
 import { hostOf, searchOf, searchUrl, safeUrl, validItemId, validUserName, type SearchHit } from "../model.ts";

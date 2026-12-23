@@ -1,12 +1,9 @@
 package applet
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import computer.nirvana.moksha.runtime.Submission
 import computer.nirvana.moksha.sdk.Session
 import java.security.MessageDigest
@@ -27,6 +24,9 @@ class Actions(private val reader: Reader) {
     fun matchesReply(target: String, text: String) = prepared == target && preparedDigest == key(text)
     fun draftKey(owner: String, target: String) = key("$owner/$target")
     var busy by mutableStateOf(false)
+    /** True while a receipt is only looked up. The person asked for nothing, so nothing is shown. */
+    var quiet by mutableStateOf(false)
+        private set
     var message by mutableStateOf("")
     var review by mutableStateOf<Submission?>(null)
     private var generation = 0L
@@ -106,6 +106,7 @@ class Actions(private val reader: Reader) {
         val showUntil = if (choice != null || acknowledge) android.os.SystemClock.elapsedRealtime() + 800 else 0L
         var pendingUndo: Decision? = null
         busy = true
+        quiet = choice == null && !acknowledge
         message = ""
         job = scope.launch {
             try {
@@ -221,15 +222,14 @@ class Actions(private val reader: Reader) {
     }
 }
 
-@Composable
-fun Vote(row: JSONObject, reader: Reader) {
-    if (reader.account.isEmpty() || reader.path.startsWith("@")) return
+/** Asks before voting. Null where this row cannot take a vote. */
+internal fun voteOn(row: JSONObject, reader: Reader): (() -> Unit)? {
+    if (reader.account.isEmpty() || reader.path.startsWith("@")) return null
     val undo = row.optBoolean("voted")
-    if (!undo && !row.optBoolean("canVote")) return
+    if (!undo && !row.optBoolean("canVote")) return null
     val id = row.text("id")
-    val label = if (undo) "Unvote" else "Upvote"
-    Control(label) {
-        reader.actions.ask(label, "setVoted", (if (undo) "unvote:" else "vote:") + id,
+    return {
+        reader.actions.ask(if (undo) "Unvote" else "Upvote", "setVoted", (if (undo) "unvote:" else "vote:") + id,
             JSONObject().put("id", id).put("voted", !undo))
     }
 }
@@ -237,45 +237,38 @@ fun Vote(row: JSONObject, reader: Reader) {
 @Composable
 fun ActionStatus(reader: Reader) {
     val actions = reader.actions
-    actions.decision?.let { choice ->
-        Dialog({ actions.decision = null }) {
-            Column(Modifier.background(card).padding(18.dp)) {
-                Label(choice.label + " as " + choice.owner + "?")
-                FlowRow {
-                    Control("Cancel") { actions.decision = null }
-                    Control(choice.label) { actions.confirm(choice) }
-                }
-            }
+    Sheet(actions.decision, { actions.decision = null }) { choice ->
+        SheetTitle(choice.label + "?", "As " + choice.owner + " on Hacker News")
+        Row(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 8.dp), Arrangement.spacedBy(12.dp)) {
+            Action("Cancel", Modifier.weight(1f)) { actions.decision = null }
+            Action(choice.label, Modifier.weight(1f), Tone.MAIN) { actions.confirm(choice) }
         }
     }
-    if (actions.message.isNotEmpty() || actions.busy) {
-        Column(Modifier.fillMaxWidth().background(surface).padding(horizontal = 16.dp)
-            .semantics { liveRegion = LiveRegionMode.Polite }) {
-            Label(when {
-                actions.busy -> "Checking Hacker News…"
-                actions.verifiedUnhidden() -> "The story now offers Hide. It is no longer hidden."
-                actions.verifiedHidden() -> "This story is in your Hidden list."
-                reader.form?.optBoolean("rejected") == true && actions.review?.command == "submit" ->
-                    "Hacker News returned the form. Review the website message."
-                else -> actions.message
-            })
-            if (!actions.busy) FlowRow {
-                if (actions.review != null) {
-                    if (actions.verifiedHidden()) {
-                        Control("Undo hide") { actions.undoVerifiedHide() }
-                    } else if (actions.review?.target?.startsWith("hide:") == true) {
-                        Control("Check Hidden") { reader.open("/hidden?id=" + reader.account) }
-                    }
-                    val target = actions.review?.target.orEmpty()
-                    if (target.startsWith("unhide:") && !actions.verifiedUnhidden()) {
-                        Control("Check story") { reader.item(target.substringAfter(':')) }
-                    }
-                    // The reply editor records the review warning before revealing this form.
-                    if (actions.review?.command != "prepareReply")
-                        Control("Check website ↗") { reader.site() }
-                    Control("I’ve reviewed this") { actions.acknowledge() }
-                } else Control("Dismiss") { actions.message = "" }
+    val text = when {
+        actions.busy -> if (actions.quiet) "" else "Checking Hacker News…"
+        actions.message.isEmpty() -> ""
+        actions.verifiedUnhidden() -> "The story now offers Hide. It is no longer hidden."
+        actions.verifiedHidden() -> "This story is in your Hidden list."
+        reader.form?.optBoolean("rejected") == true && actions.review?.command == "submit" ->
+            "Hacker News returned the form. Review the website message."
+        else -> actions.message
+    }
+    Notice(text.isNotEmpty(), text) {
+        if (actions.busy) Unit
+        else if (actions.review != null) {
+            if (actions.verifiedHidden()) {
+                Action("Undo hide", tone = Tone.PLAIN) { actions.undoVerifiedHide() }
+            } else if (actions.review?.target?.startsWith("hide:") == true) {
+                Action("Check Hidden", tone = Tone.PLAIN) { reader.open("/hidden?id=" + reader.account) }
             }
-        }
+            val target = actions.review?.target.orEmpty()
+            if (target.startsWith("unhide:") && !actions.verifiedUnhidden()) {
+                Action("Check story", tone = Tone.PLAIN) { reader.item(target.substringAfter(':')) }
+            }
+            // The reply editor records the review warning before revealing this form.
+            if (actions.review?.command != "prepareReply")
+                Action("Check website", tone = Tone.PLAIN) { reader.site() }
+            Action("I’ve reviewed this", tone = Tone.PLAIN) { actions.acknowledge() }
+        } else Action("Dismiss", tone = Tone.PLAIN) { actions.message = "" }
     }
 }

@@ -4,20 +4,19 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node \"$MOKSHA_HOME/cli/bin/moksha.mjs\" applet check android",
-    "build": "node \"$MOKSHA_HOME/cli/bin/moksha.mjs\" applet build android",
+    "check": "moksha applet check android",
+    "build": "moksha applet build android",
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --test test/*.test.mjs",
     "prebuild": "node tools/service.mjs",
-    "verify:source": "node \"$MOKSHA_HOME/cli/bin/moksha.mjs\" applet kit verify factory --target kotlin && npm run typecheck && npm test && npm run check",
+    "verify:source": "moksha applet kit verify factory --target kotlin && npm run typecheck && npm test && npm run check",
     "verify:android": "node tools/verify.mjs"
   },
   "dependencies": {
-    "@moksha/page": "file:../../../sdk/applet/page",
-    "@moksha/core": "file:../../../sdk/applet/shared/core",
-    "@moksha/contracts": "file:../../../contracts/typescript"
+    "@nirvanacp/moksha": "0.9.0"
   },
   "devDependencies": {
+    "@nirvanacp/cli": "0.9.0",
     "linkedom": "0.18.15",
     "typescript": "7.0.2"
   }

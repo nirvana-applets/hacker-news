@@ -9,14 +9,16 @@ const { values } = parseArgs({ options: {
   suite: { type: 'string' }, device: { type: 'string' }, application: { type: 'string' },
   runtime: { type: 'string' }, release: { type: 'boolean' },
 }});
-const { MOKSHA_HOME: home, ANDROID_HOME: sdk, ANDROID_SERIAL: serial } = process.env;
-if (!home || !sdk || !serial || !/^emulator-\d+$/.test(serial) || values.device !== serial ||
+const { MOKSHA_RUNTIME_APK: runtimeApk, ANDROID_HOME: sdk, ANDROID_SERIAL: serial } = process.env;
+const cli = resolve('node_modules/@nirvanacp/cli');
+if (!sdk || !serial || !/^emulator-\d+$/.test(serial) || values.device !== serial ||
     values.application !== 'computer.nirvana.moksha.dev' || values.suite !== 'hn') {
-  throw Error('Use the assigned emulator, Dev application, hn suite and local SDK paths.');
+  throw Error('Use the assigned emulator, Dev application, hn suite and Android SDK path.');
 }
-const { runtimeMatrix } = await import(pathToFileURL(resolve(home, 'cli/tools/applet/runtime-matrix.mjs')));
+const { runtimeMatrix } = await import(pathToFileURL(resolve(cli, 'tools/applet/runtime-matrix.mjs')));
 const modes = runtimeMatrix({ supported: ['embedded', 'shared'],
   purpose: values.release ? 'release' : 'development', runtime: values.runtime });
+if (modes.includes('shared') && !runtimeApk) throw Error('Set MOKSHA_RUNTIME_APK to the matching Moksha (Dev) APK');
 if (values.release && !/^[0-9a-f]{64}$/.test(process.env.MOKSHA_RUNTIME_RELEASE_SHA256 ?? ''))
   throw Error('Set MOKSHA_RUNTIME_RELEASE_SHA256 to 64 lowercase hexadecimal digits without separators');
 const run = (file, args) => execFileSync(file, args, { stdio: 'inherit' });
@@ -57,7 +59,6 @@ for (const mode of modes) {
   inspect(flavor, id, 'developer');
   requireEmpty(fixture, fixture + '.test', ...(shared ? [service] : []));
   if (shared) {
-    const runtimeApk = resolve(home, 'apps/manager/build/outputs/apk/developer/app-developer.apk');
     const actual = execFileSync(resolve(sdk, 'cmdline-tools/latest/bin/apkanalyzer'),
       ['manifest', 'application-id', runtimeApk], { encoding: 'utf8' }).trim();
     if (actual !== service || !adb('install', '--no-incremental', '-R', runtimeApk).endsWith('Success'))
@@ -66,7 +67,7 @@ for (const mode of modes) {
   let failure;
   try {
     const start = Date.now();
-    run(resolve(home, 'android/gradlew'), ['-p', 'android', '--max-workers=2',
+    run(resolve(cli, 'android/gradlew'), ['-p', 'android', '--max-workers=2',
       'connected' + (shared ? 'Lite' : 'Standalone') + 'FixtureAndroidTest']);
     inspect(flavor, id, 'fixture');
     const results = 'android/build/outputs/androidTest-results/connected';
@@ -94,7 +95,7 @@ for (const mode of modes) {
 }
 if (values.release) {
   run('npm', ['run', 'prebuild']);
-  const output = execFileSync(process.execPath, [resolve(home, 'cli/bin/moksha.mjs'),
+  const output = execFileSync(process.execPath, [resolve(cli, 'bin/moksha.mjs'),
     'applet', 'build', 'android', '--release', '--json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
   const { artifacts } = JSON.parse(output).result;
   if (artifacts.length !== modes.length) throw Error('Wrong release artifact count');

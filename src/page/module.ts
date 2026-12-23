@@ -1,7 +1,7 @@
 import { toggleEvidence } from "./evidence.ts";
 import { preparePost, formEvidence } from "./forms.ts";
 import { moderate } from "../adapter/moderation.ts";
-import { definePageModule, value } from "@moksha/page";
+import { definePageModule, value } from "@nirvanacp/moksha/page";
 import { ORIGIN } from "../model.ts";
 import { signOut } from "../adapter/account.ts";
 import { loadMore } from "../adapter/feed.ts";
