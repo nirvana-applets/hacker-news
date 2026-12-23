@@ -341,3 +341,23 @@ Load comment bodies around the measured viewport while keeping the ordered comme
 ## decision-0057 · Mark developer builds, and let people hide the badge
 
 2026-12-22, user request. Developer builds are named Hacker News (Dev). Release builds stay Hacker News. The Lite badge sits in the bottom right corner of the icon. It is a white wheel on maroon in release builds and a maroon wheel on white in developer builds, which follows the two Moksha icons. Moksha can hide the badge. Lite declares one launcher alias with the badge and one without it, and the SDK enables one of them. A launcher may remove the home screen shortcut when the alias changes. Extends decision-0055.
+
+## decision-0058 · Show the website above a lowered applet
+
+2026-12-23, user request. A website page, whether opened by a link or needed for sign-in, forms and review, appears above the applet, which lowers into a sheet at the bottom of the screen. The page is shown once it has painted. The platform draws this for every applet. An outside link opens in its own page and never in the signed-in Hacker News context. A link that turns out to be a file asks before another app opens it. Extends decision-0056: Back still closes the website at once, whatever was opened inside it.
+
+## decision-0059 · Keep read pages in memory
+
+2026-12-23, user request. Going back shows the page as it was and refreshes it quietly. Kept pages live in memory only, belong to one account and are dropped when the account changes, including one that is on screen at that moment. This changes the earlier rule for personalized order, which may now be kept for the same account while the app is open. Action flags, form values and private routes are still never kept.
+
+## decision-0060 · Save at once, explain afterwards
+
+2026-12-23, user experience review. Swiping a story to the left saves it immediately and then offers a note or folder. In Saved, the bookmark on a row removes the story and offers Undo. Before, saving opened a form first and the saved row had no visible way to remove it.
+
+## decision-0061 · Return after sign-in
+
+2026-12-23, user experience review. When sign-in reaches the page that ends it, the website lowers by itself and the applet checks the account. The account proof stays locked while the website is visible, as before. Closing the website by hand works the same way at any time.
+
+## decision-0062 · Placeholders and motion
+
+2026-12-23, user request. A loading screen shows dimmed bars in the layout of the rows that will replace them, together with anything already known, such as the story title. Moving between pages slides, and switching tabs fades. The applet follows the system setting that removes animations.
