@@ -28,6 +28,6 @@ npm run verify:android -- --suite hn --device "$ANDROID_SERIAL" --application co
 
 Ordinary feature checks run Standalone. Append `--runtime shared` for Lite or `--runtime all` for integration. Lite tests require MOKSHA_RUNTIME_APK and an empty Moksha (Dev) slot. The verifier installs that APK for the fixture and removes it afterwards. For release verification append `--release` with MOKSHA_RUNTIME_RELEASE_SHA256 set to the digest of the public Moksha certificate. This runs both fixtures and builds unsigned release APKs. Signing and publication are separate.
 
-The fixture uses a separate application ID. Its WebView serves synthetic account and form pages for write tests. No login or real site mutation is required. The source workflow checks the adapter, manifest, kit and tests without access to the private companion checkout. The APK and emulator gate runs locally before release.
+The fixture uses a separate application ID. Its WebView serves synthetic account and form pages for write tests. No login or real site mutation is required. The source workflow checks the adapter, manifest and tests without access to the private companion checkout. The APK and emulator gate runs locally before release.
 
 The [acceptance ledger](.specs/acceptance.archive.md#native-migration-acceptance) tracks remaining comparisons. Historical bundles in published/ are immutable reference material. The old tag and publication automation has been retired. No workflow here signs or publishes a release.

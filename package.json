@@ -9,7 +9,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --test test/*.test.mjs",
     "prebuild": "node tools/service.mjs",
-    "verify:source": "moksha applet kit verify factory --target kotlin && npm run typecheck && npm test && npm run check",
+    "verify:source": "npm run typecheck && npm test && npm run check",
     "verify:android": "node tools/verify.mjs"
   },
   "dependencies": {

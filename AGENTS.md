@@ -1,6 +1,6 @@
 # Hacker News
 
-Start with [current behavior](.specs/current.md), [the project manifest](android/moksha.json), [Factory](factory/AGENTS.md) and its [applet entry](factory/applets/AGENTS.md). Confirm the Kotlin kit matches the selected Moksha SDK. The Moksha SDK and CLI come from npm and the Android libraries from Maven Central. Keep their versions the same in package.json and [the Gradle build](android/build.gradle.kts). The [source workflow](.github/workflows/android-check.yml) installs the same npm packages and needs no Moksha checkout. Refresh generated guidance only from the matching kit.
+Start with [current behavior](.specs/current.md), [the project manifest](android/moksha.json) and [MStack](mstack/START.md), the applet guidance pinned as a submodule. Run `git submodule update --init -- mstack` if the folder is empty. The Moksha SDK and CLI come from npm and the Android libraries from Maven Central. Keep their versions the same in package.json and [the Gradle build](android/build.gradle.kts). The [source workflow](.github/workflows/android-check.yml) installs the same npm packages and needs no Moksha checkout. Keep project decisions out of mstack/. Review its changes before moving the pin.
 
 ## Work by responsibility
 
