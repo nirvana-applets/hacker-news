@@ -8,7 +8,7 @@ if (execFileSync('git', ['status', '--porcelain', '--', '.'], { cwd: service, en
   throw Error('Build bookmarks from a clean checkout.');
 }
 const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: service, encoding: 'utf8' }).trim();
-if (head !== 'bd6ea259bb336ace86ea8847c95c15c44d6cce6f') throw Error('Unexpected bookmarks source revision.');
+if (head !== '420235b67d9574da7beefe202f899b95e004c58c') throw Error('Unexpected bookmarks source revision.');
 execFileSync(process.execPath, [resolve('node_modules/@nirvanacp/cli/bin/moksha.mjs'), 'servelet', 'check', service],
   { stdio: 'inherit' });
 const assets = resolve('android/build/generated/services/moksha-services');

@@ -15,7 +15,7 @@ if (!sdk || !serial || !/^emulator-\d+$/.test(serial) || values.device !== seria
     values.application !== 'computer.nirvana.moksha.dev' || values.suite !== 'hn') {
   throw Error('Use the assigned emulator, Dev application, hn suite and Android SDK path.');
 }
-const { runtimeMatrix } = await import(pathToFileURL(resolve(cli, 'tools/applet/runtime-matrix.mjs')));
+const { runtimeMatrix } = await import(pathToFileURL(resolve(cli, 'src/applet/runtime-matrix.mjs')));
 const modes = runtimeMatrix({ supported: ['embedded', 'shared'],
   purpose: values.release ? 'release' : 'development', runtime: values.runtime });
 if (modes.includes('shared') && !runtimeApk) throw Error('Set MOKSHA_RUNTIME_APK to the matching Moksha (Dev) APK');
@@ -39,7 +39,7 @@ function inspect(flavor, id, buildType, artifact) {
   const folder = resolve('android/build/outputs/apk', flavor, buildType);
   const metadata = JSON.parse(readFileSync(resolve(folder, 'output-metadata.json')));
   if (metadata.applicationId !== id + ({ developer: '.dev', fixture: '.fixture.dev', release: '' })[buildType] || metadata.elements.length !== 1 ||
-      metadata.elements[0].versionCode !== 1 || metadata.elements[0].versionName !== '0.7.0') throw Error('Unexpected applet identity or version');
+      metadata.elements[0].versionCode !== 1 || metadata.elements[0].versionName !== '0.7.1') throw Error('Unexpected applet identity or version');
   const apk = resolve(folder, metadata.elements[0].outputFile);
   const asset = name => execFileSync('unzip', ['-p', apk, 'assets/moksha-services/' + name], { maxBuffer: 32 * 1024 * 1024 });
   if (hash(asset('library.wasm')) !== checked || asset('library.wasm.sha256').toString() !== checked)

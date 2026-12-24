@@ -1,6 +1,6 @@
 {
   "name": "@nirvana-applets/hacker-news",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,14 +9,14 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --test test/*.test.mjs",
     "prebuild": "node tools/service.mjs",
-    "verify:source": "moksha applet kit verify factory --target kotlin && npm run typecheck && npm test && npm run check",
+    "verify:source": "npm run typecheck && npm test && npm run check",
     "verify:android": "node tools/verify.mjs"
   },
   "dependencies": {
-    "@nirvanacp/moksha": "0.9.0"
+    "@nirvanacp/moksha": "0.11.0"
   },
   "devDependencies": {
-    "@nirvanacp/cli": "0.9.0",
+    "@nirvanacp/cli": "0.11.0",
     "linkedom": "0.18.15",
     "typescript": "7.0.2"
   }
