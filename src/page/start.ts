@@ -46,8 +46,8 @@ export function start(page: PageRuntime) {
     if (!key) return;
     try {
       publishHn(page, doc, key);
-    } catch (error) {
-      console.warn("Hacker News: the page did not read", error);
+    } catch {
+      console.warn("Hacker News: the page did not read");
     }
   };
 
