@@ -1,6 +1,9 @@
 package applet
 
+import android.app.Activity
 import android.content.SharedPreferences
+import androidx.compose.ui.platform.LocalContext
+import computer.nirvana.moksha.runtime.DebugControls
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -79,6 +82,13 @@ fun Personal(reader: Reader, settings: Appearance, end: Dp) {
     }
 }
 
+// Published 0.11.0 draws a launcher. Newer builds let the applet open the menu itself.
+internal val shortcutMenu = try {
+    DebugControls::class.java.getMethod("showSettings", Activity::class.java)
+} catch (_: NoSuchMethodException) {
+    null
+}
+
 @Composable
 private fun Settings(settings: Appearance) {
     val dark = isSystemInDarkTheme()
@@ -100,6 +110,14 @@ private fun Settings(settings: Appearance) {
             Column(Modifier.padding(top = 24.dp)) {
                 Heading("Solarized appearance")
                 Segments(listOf("Auto", "Light", "Dark"), settings.mode) { settings.mode = it; settings.persist() }
+            }
+        }
+    }
+    val activity = LocalContext.current as? Activity
+    if (shortcutMenu != null && activity != null) {
+        Group("Accessibility") {
+            Entry("App shortcuts", symbol = "Settings", arrow = true) {
+                shortcutMenu.invoke(null, activity)
             }
         }
     }

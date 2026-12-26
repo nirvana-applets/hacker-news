@@ -125,8 +125,8 @@ function resultOf(body: string): AlgoliaResult | null {
  */
 export function startSearch(page: PageRuntime) {
   const doc = page.document;
-  /** Keys a tapped response has filled; the DOM fallback leaves them alone. */
-  const tapped = new Set<string>();
+  // Responses and markup are both accepted only for the original document key.
+  let filled = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let observer: MutationObserver | null = null;
   const batch = readBatch(readDom);
@@ -174,20 +174,21 @@ export function startSearch(page: PageRuntime) {
     const next = pages !== null && pageNumber + 1 < pages ? searchUrl({ ...search, page: pageNumber + 1 }) : null;
     if (!hits.length && n !== 0) return;
     const ms = count(result.processingTimeMS);
-    tapped.add(key);
-    stopObserving();
     publish(page, key, hits, {
       pages: pages ?? undefined,
       timing: ms === null ? undefined : `${ms / 1000} seconds`,
       total: n === null ? null : `${n.toLocaleString("en-US")} result${n === 1 ? "" : "s"}`,
       more: next ? { url: next } : null,
     });
+    filled = true;
+    clearTimeout(timer);
+    stopObserving();
   });
 
   /** Reads the drawn results of the search in the URL, unless a response already filled it. */
   function readDom() {
     const key = currentKey();
-    if (!key || tapped.has(key) || key !== documentKey) return;
+    if (!key || filled || key !== documentKey) return;
     // A same-document transition can leave old markup in place. Only trust
     // a fresh document for the original key, with a matching visible input.
     const input = doc.querySelector<HTMLInputElement>(".SearchInput input, input.SearchInput, input[type=search]");
@@ -215,7 +216,7 @@ export function startSearch(page: PageRuntime) {
   /** From now on the drawn results publish as they change, until a response fills the search. */
   function fallBack() {
     const key = currentKey();
-    if (key && tapped.has(key)) return;
+    if (!key || key !== documentKey || filled) return;
     readDom();
     if (observer || !doc.body) return;
     observer = new MutationObserver(batch.schedule);
@@ -225,7 +226,8 @@ export function startSearch(page: PageRuntime) {
   page.onDocument(() => {
     clearTimeout(timer);
     stopObserving();
-    tapped.clear();
+    // An early network response can arrive before the document is ready.
+    if (filled || !documentKey || currentKey() !== documentKey) return;
     if (!page.net.supported) fallBack();
     else timer = setTimeout(fallBack, TAP_WAIT_MS);
   });
